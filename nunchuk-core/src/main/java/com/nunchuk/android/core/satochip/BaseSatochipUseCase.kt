@@ -1,6 +1,7 @@
 package com.nunchuk.android.core.satochip
 
 import android.nfc.tech.IsoDep
+import androidx.annotation.VisibleForTesting
 import com.nunchuk.android.core.util.NFC_CARD_TIMEOUT
 import com.nunchuk.android.usecase.UseCase
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,14 +23,7 @@ abstract class BaseSatochipUseCase<P : BaseSatochipUseCase.Data, R>(
 
     final override suspend fun execute(parameters: P): R = mutex.withLock {
         val isoDep = parameters.isoDep
-        runConnected(
-            connect = {
-                isoDep.timeout = NFC_CARD_TIMEOUT
-                isoDep.connect()
-                isoDep.isConnected
-            },
-            close = isoDep::close,
-        ) {
+        runConnected(connect = { connectSatochip(isoDep) }, close = isoDep::close) {
             withSatochip(isoDep, parameters.pin) { status, session ->
                 executeSatochip(parameters, status, session)
             }
@@ -39,8 +33,20 @@ abstract class BaseSatochipUseCase<P : BaseSatochipUseCase.Data, R>(
     /** Runs on the IO dispatcher with the card selected and, when [Data.pin] is set, unlocked. */
     protected abstract fun executeSatochip(parameters: P, status: SatochipCardStatus, session: SatochipCardSession): R
 
+    /** Runs [executeSatochip] on an already open session, for tests. */
+    @VisibleForTesting
+    internal fun runOnCard(parameters: P, status: SatochipCardStatus, session: SatochipCardSession): R =
+        executeSatochip(parameters, status, session)
+
     /** [pin] null skips PIN verification (status reads, blank-card setup). */
     open class Data(val isoDep: IsoDep, val pin: String?)
+}
+
+/** Connects with the NFC timeout; true when the tag is connected. */
+internal fun connectSatochip(isoDep: IsoDep): Boolean {
+    isoDep.timeout = NFC_CARD_TIMEOUT
+    isoDep.connect()
+    return isoDep.isConnected
 }
 
 /** Connects, runs [block] and always closes; a failed or dropped connection is [SatochipException.CardLost]. */

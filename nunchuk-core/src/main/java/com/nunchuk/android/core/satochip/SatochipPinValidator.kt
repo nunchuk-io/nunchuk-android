@@ -22,7 +22,26 @@ object SatochipPinValidator {
 
     fun isValidPin(pin: String) = validate(pin) == null
 
-    fun isValidLabel(label: String) = label.toByteArray(Charsets.UTF_8).size <= MAX_LABEL_BYTES
+    fun isValidLabel(label: String) = validateLabel(label) == null
+
+    enum class LabelError { TOO_LONG, RESERVED }
+
+    /**
+     * Null when [label] can be written to the card: at most [MAX_LABEL_BYTES] UTF-8 bytes, and not
+     * one of the strings Satochip-Java returns in place of a label ("(none)" / "(unknown)"), which
+     * would read back as "no label" / "read error".
+     */
+    fun validateLabel(label: String): LabelError? = when {
+        label.toByteArray(Charsets.UTF_8).size > MAX_LABEL_BYTES -> LabelError.TOO_LONG
+        label == LABEL_NONE || label == LABEL_UNKNOWN -> LabelError.RESERVED
+        else -> null
+    }
+
+    /** What Satochip-Java's `getCardLabel` returns when no label is set. */
+    internal const val LABEL_NONE = "(none)"
+
+    /** What Satochip-Java's `getCardLabel` returns when the card refused the read. */
+    internal const val LABEL_UNKNOWN = "(unknown)"
 
     private val PRINTABLE_ASCII = ' '..'~'
 }

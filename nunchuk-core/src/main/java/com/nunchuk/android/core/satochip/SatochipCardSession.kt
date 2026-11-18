@@ -24,10 +24,15 @@ class SatochipCardSession internal constructor(
      * Runs a raw command (setup, label, change PIN, reset seed, …) with the same error mapping as
      * the callbacks. Throws [SatochipException] for the typed cases, the original error otherwise.
      */
-    fun <T> command(block: (SatochipCommandSet) -> T): T = try {
-        block(commandSet)
-    } catch (e: Throwable) {
-        throw mapError(e)
+    fun <T> command(block: (SatochipCommandSet) -> T): T {
+        val result = try {
+            block(commandSet)
+        } catch (e: Throwable) {
+            throw mapError(e)
+        }
+        // Satochip-Java returns an empty response instead of throwing when the tag is lost.
+        channel.transportError?.let { throw mapError(it) }
+        return result
     }
 
     internal fun mapError(e: Throwable): Throwable {

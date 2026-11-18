@@ -47,4 +47,5 @@ dependencies {
 
     implementation(libs.androidx.credentials)
     testImplementation(libs.junit)
+    testImplementation(libs.mockk)
 }

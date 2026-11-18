@@ -27,6 +27,29 @@ sealed class SatochipException(message: String, cause: Throwable? = null) : Exce
 
     /** The card answered that it has just been reset to factory state. */
     class CardReset : SatochipException("Satochip has been reset to factory state")
+
+    /** The operation needs a seed, but the card has none yet. */
+    class NotSeeded : SatochipException("Satochip has no seed")
+
+    /**
+     * The card cannot derive the requested Taproot key. [multisig]: the key was for a multisig
+     * (MuSig2) wallet, otherwise for a single-sig one.
+     */
+    class TaprootNotSupported(val multisig: Boolean) : SatochipException(
+        if (multisig) "Satochip does not support Taproot multisig" else "Satochip does not support Taproot"
+    )
+
+    /** The card could not return its label. */
+    class LabelUnreadable : SatochipException("Couldn't read the Satochip label")
+
+    /** The scanned card holds another seed than the key the operation is for. */
+    class WrongCard : SatochipException("This Satochip does not hold the selected key")
+
+    /** The label cannot be written to the card. */
+    class InvalidLabel(val error: SatochipPinValidator.LabelError) : SatochipException("Invalid Satochip label: $error")
+
+    /** The card refused [command]. */
+    class CommandFailed(val command: String) : SatochipException("Satochip refused: $command")
 }
 
 /** Message for the generic toast, or null when the caller needs its own UI (PIN dialogs, 2FA, …). */

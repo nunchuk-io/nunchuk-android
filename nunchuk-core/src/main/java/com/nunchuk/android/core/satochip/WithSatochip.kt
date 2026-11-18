@@ -10,7 +10,7 @@ import java.io.IOException
 import java.security.Security
 import java.util.logging.Level
 
-private const val SATOCHIP_APPLET = "satochip"
+internal const val SATOCHIP_APPLET = "satochip"
 
 /** GET STATUS answer of a card whose PIN has not been set up yet. */
 private const val SW_SETUP_NOT_DONE = 0x9C04
