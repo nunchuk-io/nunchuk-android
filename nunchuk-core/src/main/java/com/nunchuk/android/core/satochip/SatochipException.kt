@@ -1,0 +1,62 @@
+package com.nunchuk.android.core.satochip
+
+import androidx.annotation.StringRes
+import com.nunchuk.android.core.R
+import org.satochip.io.APDUException
+import org.satochip.io.APDUResponse
+import org.satochip.io.BlockedPINException
+import org.satochip.io.ResetToFactoryException
+import org.satochip.io.WrongPINException
+import java.io.IOException
+
+/** Typed failures of a Satochip session. Anything else is passed through unchanged. */
+sealed class SatochipException(message: String, cause: Throwable? = null) : Exception(message, cause) {
+    /** Wrong PIN; [remaining] attempts are left (always > 0). */
+    class IncorrectPin(val remaining: Int) : SatochipException("Incorrect PIN, $remaining attempts remaining")
+
+    /** No PIN attempts left. [resetSupported]: the firmware can be factory reset. */
+    class PinBlocked(val resetSupported: Boolean) : SatochipException("PIN blocked")
+
+    class TwoFactorUnsupported : SatochipException("Satochip cards with 2FA enabled are not supported")
+
+    /** The tag does not answer to the Satochip applet AID. */
+    class NotSatochip : SatochipException("Not a Satochip card")
+
+    /** The card left the field or the link broke mid-command. */
+    class CardLost(cause: Throwable? = null) : SatochipException("Satochip connection lost", cause)
+
+    /** The card answered that it has just been reset to factory state. */
+    class CardReset : SatochipException("Satochip has been reset to factory state")
+}
+
+/** Message for the generic toast, or null when the caller needs its own UI (PIN dialogs, 2FA, …). */
+@StringRes
+fun Throwable.satochipErrorMessageRes(): Int? = when (this) {
+    is SatochipException.CardLost -> R.string.nc_satochip_read_failed
+    else -> null
+}
+
+/**
+ * Maps a Satochip-Java failure to a [SatochipException], or returns null when it is not one of the
+ * typed cases. [resetSupported] comes from the card status, when it was read.
+ */
+internal fun Throwable.toSatochipExceptionOrNull(resetSupported: Boolean): SatochipException? = when (this) {
+    is SatochipException -> this
+    is WrongPINException -> pinErrorFor(retryAttempts, resetSupported)
+    is BlockedPINException -> SatochipException.PinBlocked(resetSupported)
+    is ResetToFactoryException -> SatochipException.CardReset()
+    is APDUException -> swToSatochipException(sw, resetSupported)
+    is IOException -> SatochipException.CardLost(this)
+    else -> null
+}
+
+/** Status word → typed error, using the constants Satochip-Java defines. */
+internal fun swToSatochipException(sw: Int, resetSupported: Boolean): SatochipException? = when {
+    sw and 0xFFF0 == APDUResponse.SW_WRONG_PIN_MASK -> pinErrorFor(sw and 0x0F, resetSupported)
+    sw == APDUResponse.SW_BLOCKED_PIN -> SatochipException.PinBlocked(resetSupported)
+    sw == APDUResponse.SW_FACTORY_RESET -> SatochipException.CardReset()
+    else -> null
+}
+
+internal fun pinErrorFor(remaining: Int, resetSupported: Boolean): SatochipException =
+    if (remaining <= 0) SatochipException.PinBlocked(resetSupported) else SatochipException.IncorrectPin(remaining)

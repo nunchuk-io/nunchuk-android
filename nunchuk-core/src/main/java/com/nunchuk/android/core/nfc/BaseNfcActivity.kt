@@ -237,5 +237,16 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
 
         // PORTAL
         const val REQUEST_PORTAL = 18
+
+        // SATOCHIP (ISO-DEP, reader mode; the PIN is collected by the Satochip dialogs, not the CVC one)
+        const val REQUEST_SATOCHIP_ADD_KEY = 19
+        const val REQUEST_SATOCHIP_SIGN_TX = 20
+        const val REQUEST_SATOCHIP_SIGN_MESSAGE = 21
+        const val REQUEST_SATOCHIP_HEALTH_CHECK = 22
+        const val REQUEST_SATOCHIP_TOP_UP = 23
+        const val REQUEST_SATOCHIP_CHANGE_PIN = 24
+        const val REQUEST_SATOCHIP_LABEL = 25
+        const val REQUEST_SATOCHIP_RESET_SEED = 26
+        const val REQUEST_SATOCHIP_FACTORY_RESET = 27
     }
 }

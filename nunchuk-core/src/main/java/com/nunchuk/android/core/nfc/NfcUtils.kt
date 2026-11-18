@@ -39,6 +39,15 @@ import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_STATUS
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_TOPUP_XPUBS
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_VIEW_BACKUP_KEY
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_PORTAL
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_ADD_KEY
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_CHANGE_PIN
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_FACTORY_RESET
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_HEALTH_CHECK
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_LABEL
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_RESET_SEED
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_MESSAGE
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_TX
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_TOP_UP
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATSCARD_SETUP
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATSCARD_SWEEP_SLOT
 
@@ -53,6 +62,7 @@ fun shouldShowInputCvcFirst(requestCode: Int) = requestCode != REQUEST_NFC_STATU
         && requestCode != REQUEST_IMPORT_SINGLE_WALLET_FROM_MK4
         && requestCode != REQUEST_GENERATE_HEAL_CHECK_MSG
         && requestCode != REQUEST_PORTAL
+        && !isSatochipRequest(requestCode)
 
 fun isMk4Request(requestCode: Int) = requestCode == REQUEST_MK4_ADD_KEY
         || requestCode == REQUEST_EXPORT_WALLET_TO_MK4
@@ -62,8 +72,12 @@ fun isMk4Request(requestCode: Int) = requestCode == REQUEST_MK4_ADD_KEY
         || requestCode == REQUEST_IMPORT_SINGLE_WALLET_FROM_MK4
         || requestCode == REQUEST_GENERATE_HEAL_CHECK_MSG
 
-/** CKTAP requests. See [NfcDiscoveryDelegate] for why only these may use reader mode. */
-fun usesReaderMode(requestCode: Int) = requestCode == REQUEST_NFC_STATUS
+/**
+ * Bare ISO-DEP applets: CKTAP (TAPSIGNER / SATSCARD) and Satochip. See [NfcDiscoveryDelegate] for why
+ * only these may use reader mode.
+ */
+fun usesReaderMode(requestCode: Int) = isSatochipRequest(requestCode)
+        || requestCode == REQUEST_NFC_STATUS
         || requestCode == REQUEST_NFC_CHANGE_CVC
         || requestCode == REQUEST_NFC_ADD_KEY
         || requestCode == REQUEST_NFC_SIGN_TRANSACTION
@@ -73,6 +87,17 @@ fun usesReaderMode(requestCode: Int) = requestCode == REQUEST_NFC_STATUS
         || requestCode == REQUEST_AUTO_CARD_STATUS
         || requestCode == REQUEST_SATSCARD_SWEEP_SLOT
         || requestCode == REQUEST_SATSCARD_SETUP
+
+/** Satochip requests. The PIN comes from the Satochip PIN dialogs, so none of them ask for a CVC. */
+fun isSatochipRequest(requestCode: Int) = requestCode == REQUEST_SATOCHIP_ADD_KEY
+        || requestCode == REQUEST_SATOCHIP_SIGN_TX
+        || requestCode == REQUEST_SATOCHIP_SIGN_MESSAGE
+        || requestCode == REQUEST_SATOCHIP_HEALTH_CHECK
+        || requestCode == REQUEST_SATOCHIP_TOP_UP
+        || requestCode == REQUEST_SATOCHIP_CHANGE_PIN
+        || requestCode == REQUEST_SATOCHIP_LABEL
+        || requestCode == REQUEST_SATOCHIP_RESET_SEED
+        || requestCode == REQUEST_SATOCHIP_FACTORY_RESET
 
 fun isNfcTagIntent(intent: Intent) = NfcAdapter.ACTION_NDEF_DISCOVERED == intent.action
         || NfcAdapter.ACTION_TAG_DISCOVERED == intent.action
