@@ -27,6 +27,10 @@ import com.nunchuk.android.core.constants.NativeErrorCode
 import com.nunchuk.android.core.domain.BaseNfcUseCase
 import com.nunchuk.android.core.domain.GetAssistedWalletsFlowUseCase
 import com.nunchuk.android.core.domain.GetNfcCardStatusUseCase
+import com.nunchuk.android.core.domain.satochip.GetSatochipStatusUseCase
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.SatochipScannedStatus
+import com.nunchuk.android.core.satochip.satochipErrorMessageRes
 import com.nunchuk.android.core.domain.GetRemotePriceConvertBTCUseCase
 import com.nunchuk.android.core.domain.IsShowNfcUniversalUseCase
 import com.nunchuk.android.core.domain.JoinFreeGroupWalletByIdUseCase
@@ -153,6 +157,7 @@ internal class WalletsViewModel @Inject constructor(
     private val getAllWalletsUseCase: GetAllWalletsUseCase,
     private val getChainSettingFlowUseCase: GetChainSettingFlowUseCase,
     private val getNfcCardStatusUseCase: GetNfcCardStatusUseCase,
+    private val getSatochipStatusUseCase: GetSatochipStatusUseCase,
     private val membershipStepManager: MembershipStepManager,
     private val accountManager: AccountManager,
     private val getUserSubscriptionUseCase: GetUserSubscriptionUseCase,
@@ -900,6 +905,11 @@ internal class WalletsViewModel @Inject constructor(
         viewModelScope.launch {
             _event.emit(NfcLoading(true))
             val result = getNfcCardStatusUseCase(BaseNfcUseCase.Data(isoDep))
+            if (result.isFailure) {
+                // Not a CKTAP card (TAPSIGNER / SATSCARD): it may be a Satochip.
+                handleSatochipCard(isoDep, cktapError = result.exceptionOrNull())
+                return@launch
+            }
             _event.emit(NfcLoading(false))
             if (result.isSuccess) {
                 val status = result.getOrThrow()
@@ -917,6 +927,22 @@ internal class WalletsViewModel @Inject constructor(
             } else {
                 _event.emit(ShowErrorEvent(result.exceptionOrNull()))
             }
+        }
+    }
+
+    /**
+     * Selects the Satochip applet on a card the CKTAP status read failed on. A Satochip continues in
+     * the Satochip add-key router; any other card reports the CKTAP error as before.
+     */
+    private suspend fun handleSatochipCard(isoDep: IsoDep, cktapError: Throwable?) {
+        val satochipResult = getSatochipStatusUseCase(GetSatochipStatusUseCase.Data(isoDep))
+        _event.emit(NfcLoading(false))
+        satochipResult.onSuccess { status ->
+            _event.emit(WalletsEvent.OpenSatochip(SatochipScannedStatus(status.setupDone, status.seeded)))
+        }.onFailure { e ->
+            val messageRes = e.takeIf { it is SatochipException && it !is SatochipException.NotSatochip }
+                ?.satochipErrorMessageRes()
+            _event.emit(if (messageRes != null) WalletsEvent.ShowErrorRes(messageRes) else ShowErrorEvent(cktapError))
         }
     }
 

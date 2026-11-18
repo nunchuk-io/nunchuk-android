@@ -979,6 +979,12 @@
     <string name="nc_satochip_command_in_progress">Please wait. Command in progress (%1$d%%).\nKeep holding the key near the device until it\'s finished.</string>
     <string name="nc_satochip_2fa_unsupported">This Satochip has 2FA enabled, which Nunchuk doesn’t support.</string>
     <string name="nc_satochip_not_satochip">This card is not a Satochip.</string>
+    <string name="nc_satochip_add_title">Add Satochip</string>
+    <string name="nc_satochip_add_desc">Satochip is an NFC smart card that signs transactions with a tap on your phone.\n\nOn the next screen, place and hold your card near your phone’s NFC antenna until the scan completes.</string>
+    <string name="nc_satochip_illustration_cd">Satochip card held near the phone’s NFC chip</string>
+    <string name="nc_satochip_needs_setup_title">Set up your Satochip</string>
+    <string name="nc_satochip_needs_pin_desc">This card has no PIN yet. Setting up a new card isn’t available in this version.</string>
+    <string name="nc_satochip_needs_seed_desc">This card has a PIN but no seed yet. Setting up a seed isn’t available in this version.</string>
     <string name="nc_wallet_customize_address_type">Customize address type</string>
     <string name="nc_enter_your_wallet_name">Enter your wallet name</string>
     <string name="nc_txt_import_wallet_success">%s has been successfully recovered</string>

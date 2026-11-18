@@ -23,12 +23,14 @@ import android.app.Activity
 import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
 import com.nunchuk.android.core.portal.PortalDeviceArgs
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.signer.OnChainAddSignerParam
 import com.nunchuk.android.nav.NfcNavigator
 import com.nunchuk.android.nav.args.SetupMk4Args
 import com.nunchuk.android.share.ColdcardAction
 import com.nunchuk.android.signer.mk4.Mk4Activity
 import com.nunchuk.android.signer.portal.PortalDeviceActivity
+import com.nunchuk.android.signer.satochip.SatochipActivity
 import com.nunchuk.android.model.inheritance.ClaimOption
 import com.nunchuk.android.signer.tapsigner.NfcSetupActivity
 
@@ -173,5 +175,14 @@ interface NfcNavigatorDelegate : NfcNavigator {
                 args = args
             )
         )
+    }
+
+    override fun openSatochipScreen(
+        activity: Activity,
+        args: SatochipArgs,
+        launcher: ActivityResultLauncher<Intent>?,
+    ) {
+        val intent = SatochipActivity.buildIntent(activity, args)
+        launcher?.launch(intent) ?: activity.startActivity(intent)
     }
 }

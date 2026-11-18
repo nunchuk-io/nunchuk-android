@@ -111,6 +111,7 @@ fun Intent.pickedKeySheetOptionType(): Int? {
         KeyType.BITBOX -> SheetOptionType.TYPE_ADD_BITBOX
         KeyType.TREZOR -> SheetOptionType.TYPE_ADD_TREZOR
         KeyType.SOFTWARE -> SheetOptionType.TYPE_ADD_SOFTWARE_KEY
-        KeyType.PLATFORM_KEY -> null
+        // The assisted key lists have no Satochip setup path yet, and do not offer it.
+        KeyType.SATOCHIP, KeyType.PLATFORM_KEY -> null
     }
 }

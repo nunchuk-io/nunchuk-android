@@ -99,6 +99,32 @@ class SatochipLocalMatchUseCasesTest {
     }
 
     @Test
+    fun `a type change confirmed for one card never replaces the key of another card`() {
+        repository.masterSigners += MasterSigner(id = "a1b2c3d4", name = "Hot", software = true, type = SignerType.SOFTWARE)
+
+        assertThrows<SatochipException.WrongCard> {
+            create.runOnCard(
+                CreateSatochipMasterSignerUseCase.Data(
+                    isoDep, "1234", name = "Hot", replaceExisting = true, expectedXfp = "ffffffff",
+                ),
+                status(),
+                session(),
+            )
+        }
+        assertTrue(repository.calls.isEmpty())
+
+        val match = create.runOnCard(
+            CreateSatochipMasterSignerUseCase.Data(
+                isoDep, "1234", name = "Hot", replaceExisting = true, expectedXfp = "A1B2C3D4",
+            ),
+            status(),
+            session(),
+        )
+        assertEquals(listOf("delete(a1b2c3d4)", "create(Hot)"), repository.calls)
+        assertEquals(SignerType.SATOCHIP_NFC, (match as SatochipLocalMatch.New).masterSigner?.type)
+    }
+
+    @Test
     fun `blank card has no key to read`() {
         assertThrows<SatochipException.NotSeeded> {
             read.runOnCard(ReadSatochipKeyUseCase.Data(isoDep, "1234"), status(seeded = false), session())

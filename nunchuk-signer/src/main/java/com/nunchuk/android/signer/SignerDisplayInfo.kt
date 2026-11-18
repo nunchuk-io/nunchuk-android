@@ -30,6 +30,7 @@ fun SupportedSigner.toKeyType(): KeyType? = when (type) {
     SignerType.NFC -> KeyType.TAPSIGNER
     SignerType.COLDCARD_NFC -> KeyType.COLDCARD
     SignerType.PORTAL_NFC -> KeyType.PORTAL
+    SignerType.SATOCHIP_NFC -> KeyType.SATOCHIP
     SignerType.SOFTWARE -> KeyType.SOFTWARE
     SignerType.SERVER -> KeyType.PLATFORM_KEY
     SignerType.AIRGAP -> when (tag) {
@@ -59,6 +60,7 @@ fun SignerModel.toReAddKeyType(): KeyType? = when {
     type == SignerType.COLDCARD_NFC || tags.contains(SignerTag.COLDCARD) -> KeyType.COLDCARD
     type == SignerType.NFC -> KeyType.TAPSIGNER
     type == SignerType.PORTAL_NFC -> KeyType.PORTAL
+    type == SignerType.SATOCHIP_NFC -> KeyType.SATOCHIP
     type == SignerType.AIRGAP -> when {
         tags.contains(SignerTag.JADE) -> KeyType.JADE
         tags.contains(SignerTag.SEEDSIGNER) -> KeyType.SEEDSIGNER
@@ -80,6 +82,7 @@ fun KeyType.toSignerTypeAndTag(): Pair<SignerType, SignerTag?> = when (this) {
     KeyType.TAPSIGNER -> SignerType.NFC to null
     KeyType.COLDCARD -> SignerType.COLDCARD_NFC to null
     KeyType.PORTAL -> SignerType.PORTAL_NFC to null
+    KeyType.SATOCHIP -> SignerType.SATOCHIP_NFC to null
     KeyType.JADE -> SignerType.AIRGAP to SignerTag.JADE
     KeyType.SEEDSIGNER -> SignerType.AIRGAP to SignerTag.SEEDSIGNER
     KeyType.KEYSTONE -> SignerType.AIRGAP to SignerTag.KEYSTONE
@@ -156,7 +159,6 @@ fun SupportedSigner.toDisplayInfo(): SignerDisplayInfo? {
             category = SignerDisplayCategory.CARD,
         )
 
-        // Reached once toKeyType maps SATOCHIP_NFC to its KeyType (the Satochip add-key flow).
         SignerType.SATOCHIP_NFC -> SignerDisplayInfo(
             iconRes = R.drawable.ic_satochip,
             titleRes = R.string.nc_satochip,
