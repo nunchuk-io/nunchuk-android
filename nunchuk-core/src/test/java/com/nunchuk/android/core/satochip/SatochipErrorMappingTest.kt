@@ -75,8 +75,11 @@ class SatochipErrorMappingTest {
     }
 
     @Test
-    fun `only a lost card gets the generic read failure message`() {
+    fun `card lost, 2FA and not-a-Satochip get a toast message, PIN errors do not`() {
         assertEquals(R.string.nc_satochip_read_failed, SatochipException.CardLost().satochipErrorMessageRes())
+        assertEquals(R.string.nc_satochip_2fa_unsupported, SatochipException.TwoFactorUnsupported().satochipErrorMessageRes())
+        assertEquals(R.string.nc_satochip_not_satochip, SatochipException.NotSatochip().satochipErrorMessageRes())
+        assertNull(SatochipException.PinBlocked(true).satochipErrorMessageRes())
         assertNull(SatochipException.IncorrectPin(2).satochipErrorMessageRes())
         assertNull(IllegalStateException().satochipErrorMessageRes())
     }

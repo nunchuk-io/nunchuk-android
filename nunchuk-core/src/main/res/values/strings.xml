@@ -969,6 +969,16 @@
     <string name="nc_portal">Portal</string>
     <string name="nc_satochip">Satochip</string>
     <string name="nc_satochip_read_failed">Couldn’t read your Satochip. Hold it in place and try again.</string>
+    <string name="nc_satochip_incorrect_pin">Incorrect PIN. %1$d attempts remaining.</string>
+    <string name="nc_satochip_incorrect_pin_last_attempt">Incorrect PIN. 1 attempt remaining.\n\nAnother incorrect PIN will block this card.</string>
+    <string name="nc_satochip_pin_blocked">PIN blocked</string>
+    <string name="nc_satochip_pin_blocked_reset_desc">No PIN attempts remain. Nunchuk cannot unblock this card.\n\nYou can factory reset it to use it again. Resetting erases the key and all card settings.</string>
+    <string name="nc_satochip_pin_blocked_no_reset_desc">No PIN attempts remain. Factory reset is unavailable for this card.\n\nRecover the key on another device using your seed phrase and passphrase, if used.</string>
+    <string name="nc_satochip_reset_card">Reset card…</string>
+    <string name="nc_satochip_hold_near_nfc">Hold your Satochip near your phone’s NFC antenna until the scan completes.</string>
+    <string name="nc_satochip_command_in_progress">Please wait. Command in progress (%1$d%%).\nKeep holding the key near the device until it\'s finished.</string>
+    <string name="nc_satochip_2fa_unsupported">This Satochip has 2FA enabled, which Nunchuk doesn’t support.</string>
+    <string name="nc_satochip_not_satochip">This card is not a Satochip.</string>
     <string name="nc_wallet_customize_address_type">Customize address type</string>
     <string name="nc_enter_your_wallet_name">Enter your wallet name</string>
     <string name="nc_txt_import_wallet_success">%s has been successfully recovered</string>

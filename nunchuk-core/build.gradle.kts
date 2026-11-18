@@ -11,6 +11,11 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    // Robolectric Compose UI tests.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -48,4 +53,8 @@ dependencies {
     implementation(libs.androidx.credentials)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.compose.ui.test.manifest)
+    testImplementation(libs.robolectric)
 }

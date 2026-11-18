@@ -56,6 +56,8 @@ sealed class SatochipException(message: String, cause: Throwable? = null) : Exce
 @StringRes
 fun Throwable.satochipErrorMessageRes(): Int? = when (this) {
     is SatochipException.CardLost -> R.string.nc_satochip_read_failed
+    is SatochipException.TwoFactorUnsupported -> R.string.nc_satochip_2fa_unsupported
+    is SatochipException.NotSatochip -> R.string.nc_satochip_not_satochip
     else -> null
 }
 

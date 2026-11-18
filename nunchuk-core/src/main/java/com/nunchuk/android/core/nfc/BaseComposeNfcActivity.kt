@@ -61,10 +61,22 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
             }
         }
 
+    private val satochipScan by lazy(LazyThreadSafetyMode.NONE) {
+        SatochipScanDialogDelegate(
+            activity = this,
+            controller = { nfcViewModel.satochip },
+            scanDialog = { askScanNfcDialog },
+            startScan = { startNfcFlow(it, "") },
+        )
+    }
+
     private val askScanNfcDialog: NfcScanDialog by lazy(LazyThreadSafetyMode.NONE) {
         NfcScanDialog(this).apply {
             // Re-arming here would drop the tag this dismissal was triggered by.
-            setOnDismissListener { nfcDiscovery.updateRequestCode(0) }
+            setOnDismissListener {
+                nfcDiscovery.updateRequestCode(0)
+                satochipScan.onScanDialogDismissed()
+            }
         }
     }
 
@@ -74,6 +86,7 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
             requestCode = savedInstanceState.getInt(EXTRA_REQUEST_NFC_CODE, 0)
         }
         observer()
+        satochipScan.observe()
     }
 
     override fun onSaveInstanceState(outState: Bundle, outPersistentState: PersistableBundle) {
@@ -120,7 +133,7 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
     override fun onResume() {
         super.onResume()
         // Armed with 0 when idle, so tags are not dispatched to other apps.
-        nfcDiscovery.arm(if (askScanNfcDialog.isShowing) requestCode else 0)
+        nfcDiscovery.arm(if (askScanNfcDialog.isShowing && !satochipScan.isCommandRunning) requestCode else 0)
     }
 
     override fun onPause() {
@@ -153,6 +166,8 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
                 message = getString(R.string.nc_hold_device_near_the_coldcard),
                 hint = getMk4Hint(this, requestCode)
             )
+        } else if (isSatochipRequest(requestCode)) {
+            askScanNfcDialog.update(message = getString(R.string.nc_satochip_hold_near_nfc))
         } else {
             askScanNfcDialog.update(message = getString(R.string.nc_hold_your_device_near_the_nfc))
         }
@@ -164,7 +179,12 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
     }
 
     private fun onNfcTagDiscovered(requestCode: Int, tag: Tag, records: List<NdefRecord>) {
-        askScanNfcDialog.dismiss()
+        if (satochipScan.onTagDiscovered(requestCode)) {
+            // One card per command; the dialog stays up to show the progress.
+            nfcDiscovery.updateRequestCode(0)
+        } else {
+            askScanNfcDialog.dismiss()
+        }
         nfcViewModel.updateNfcScanInfo(requestCode, tag, records)
     }
 

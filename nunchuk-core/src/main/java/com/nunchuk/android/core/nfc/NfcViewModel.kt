@@ -25,6 +25,7 @@ import android.nfc.tech.IsoDep
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
 import com.nunchuk.android.exception.NCNativeException
 import com.nunchuk.android.model.MasterSigner
 import com.nunchuk.android.model.TapProtocolException
@@ -46,6 +47,9 @@ class NfcViewModel @Inject constructor(
     init {
         loadMasterSigner()
     }
+
+    /** State of the Satochip action in progress (PIN dialogs, scan progress). */
+    val satochip = SatochipNfcController()
 
     private val _nfcScanInfo = MutableStateFlow<NfcScanInfo?>(null)
     private val _event = MutableStateFlow<NfcState?>(null)

@@ -163,8 +163,9 @@ fun NunchukTheme(
     }
 }
 
+/** Theme without the [ThemeManager] lookup; for tests that run without Hilt. */
 @Composable
-private fun NunchukThemeContent(
+internal fun NunchukThemeContent(
     isDark: Boolean,
     content: @Composable () -> Unit,
 ) {
