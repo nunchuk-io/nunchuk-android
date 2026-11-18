@@ -7,7 +7,7 @@ import com.nunchuk.android.type.SignerType
 /** Claim signing identity, independent of the add-key picker and other signing flows. */
 enum class SigningDevice {
     SOFTWARE, FOREIGN_SOFTWARE, TAPSIGNER, PORTAL, COLDCARD, JADE, KEYSTONE, SEEDSIGNER,
-    PASSPORT, KRUX, GENERIC_AIRGAP, LEDGER, BITBOX, TREZOR, OTHER_HARDWARE, SERVER, PLATFORM, UNKNOWN,
+    PASSPORT, KRUX, GENERIC_AIRGAP, LEDGER, BITBOX, TREZOR, OTHER_HARDWARE, SERVER, PLATFORM, UNKNOWN, SATOCHIP,
 }
 
 fun SignerModel.signingDevice(): SigningDevice = signingDevice(type, tags)
@@ -21,6 +21,7 @@ fun signingDevice(type: SignerType, tags: List<SignerTag>): SigningDevice = when
     SignerType.NFC -> SigningDevice.TAPSIGNER
     SignerType.COLDCARD_NFC -> SigningDevice.COLDCARD
     SignerType.PORTAL_NFC -> SigningDevice.PORTAL
+    SignerType.SATOCHIP_NFC -> SigningDevice.SATOCHIP
     SignerType.SOFTWARE -> SigningDevice.SOFTWARE
     SignerType.FOREIGN_SOFTWARE -> SigningDevice.FOREIGN_SOFTWARE
     SignerType.SERVER -> SigningDevice.SERVER

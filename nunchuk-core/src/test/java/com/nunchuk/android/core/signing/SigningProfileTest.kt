@@ -117,7 +117,7 @@ class SigningProfileTest {
     @Test
     fun `devices the claim cannot sign with are unsupported for both operations`() {
         listOf(
-            SigningDevice.FOREIGN_SOFTWARE, SigningDevice.PORTAL,
+            SigningDevice.FOREIGN_SOFTWARE, SigningDevice.PORTAL, SigningDevice.SATOCHIP,
             SigningDevice.OTHER_HARDWARE, SigningDevice.SERVER, SigningDevice.PLATFORM, SigningDevice.UNKNOWN,
         ).forEach { device ->
             assertEquals("$device", SigningMethod.Unsupported, device.profile().message)

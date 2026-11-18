@@ -29,6 +29,7 @@ import com.nunchuk.android.core.mapper.ServerSignerMapper
 import com.nunchuk.android.core.persistence.NcDataStore
 import com.nunchuk.android.core.signer.toSignerTag
 import com.nunchuk.android.core.util.COLDCARD_DEFAULT_KEY_NAME
+import com.nunchuk.android.core.util.SATOCHIP_DEFAULT_KEY_NAME
 import com.nunchuk.android.core.util.formattedName
 import com.nunchuk.android.core.util.toSignerType
 import com.nunchuk.android.model.KeyUpload
@@ -756,6 +757,7 @@ internal class KeyRepositoryImpl @Inject constructor(
             SignerType.AIRGAP -> tag.formattedName
             SignerType.NFC -> "TAPSIGNER"
             SignerType.COLDCARD_NFC -> COLDCARD_DEFAULT_KEY_NAME
+            SignerType.SATOCHIP_NFC -> SATOCHIP_DEFAULT_KEY_NAME
             else -> "Key"
         }
 

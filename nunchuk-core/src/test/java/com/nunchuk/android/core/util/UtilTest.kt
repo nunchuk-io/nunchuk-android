@@ -42,7 +42,7 @@ class UtilTest {
     @Test
     fun toWalletTypeOrNull() {
         assertEquals(WalletType.MULTI_SIG, "MULTI_SIG".toWalletTypeOrNull())
-        assertNull("LIQUID".toWalletTypeOrNull())
+        assertNull("NOT_A_WALLET_TYPE".toWalletTypeOrNull())
         assertNull(null.toWalletTypeOrNull())
     }
 }

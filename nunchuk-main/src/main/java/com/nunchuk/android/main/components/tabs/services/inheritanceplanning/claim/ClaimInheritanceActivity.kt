@@ -47,6 +47,7 @@ import com.nunchuk.android.core.util.isLedger
 import com.nunchuk.android.core.util.isTrezor
 import com.nunchuk.android.core.util.SelectWalletType
 import com.nunchuk.android.core.util.pureBTC
+import com.nunchuk.android.core.util.SATOCHIP_DEFAULT_KEY_NAME
 import com.nunchuk.android.main.R
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.addkey.addInheritanceKey
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.addkey.navigateToFirstInheritanceKey
@@ -691,6 +692,7 @@ private fun SignerModel.claimDeviceName(context: Context): String = when (type) 
     SignerType.NFC -> TAPSIGNER_NAME
     SignerType.COLDCARD_NFC -> SignerTag.COLDCARD.formattedName
     SignerType.PORTAL_NFC -> PORTAL_NAME
+    SignerType.SATOCHIP_NFC -> SATOCHIP_DEFAULT_KEY_NAME
     else -> tags.firstOrNull { it != SignerTag.INHERITANCE }?.formattedName
         ?: context.getString(R.string.nc_claim_this_device)
 }

@@ -156,6 +156,14 @@ fun SupportedSigner.toDisplayInfo(): SignerDisplayInfo? {
             category = SignerDisplayCategory.CARD,
         )
 
+        // Reached once toKeyType maps SATOCHIP_NFC to its KeyType (the Satochip add-key flow).
+        SignerType.SATOCHIP_NFC -> SignerDisplayInfo(
+            iconRes = R.drawable.ic_satochip,
+            titleRes = R.string.nc_satochip,
+            keyType = keyType,
+            category = SignerDisplayCategory.CARD,
+        )
+
         SignerType.HARDWARE -> when (tag) {
             SignerTag.LEDGER -> SignerDisplayInfo(
                 iconRes = R.drawable.ic_ledger_hardware,
