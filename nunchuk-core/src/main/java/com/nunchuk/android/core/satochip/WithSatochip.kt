@@ -1,13 +1,10 @@
 package com.nunchuk.android.core.satochip
 
 import android.nfc.tech.IsoDep
-import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.satochip.client.SatochipCommandSet
-import org.satochip.globalplatform.Crypto
 import org.satochip.io.APDUResponse
 import org.satochip.io.WrongPINLegacyException
 import java.io.IOException
-import java.security.Security
 import java.util.logging.Level
 
 internal const val SATOCHIP_APPLET = "satochip"
@@ -40,7 +37,6 @@ internal fun <T> withSatochip(
     pin: String?,
     block: (SatochipCardStatus, SatochipCardSession) -> T,
 ): T {
-    SatochipCrypto.ensureProvider()
     val commandSet = SatochipCommandSet(channel)
     // Its log lines carry APDUs: derivation paths, public keys and chain codes.
     commandSet.setLoggerLevel(Level.OFF)
@@ -90,19 +86,5 @@ private fun verifyPin(
         // Old firmware does not return the counter with the error; read it back.
         val remaining = readStatus(commandSet, channel).pinRemaining
         throw pinErrorFor(remaining, status.supportsFactoryReset)
-    }
-}
-
-internal object SatochipCrypto {
-    /**
-     * Satochip-Java asks for the "BC" JCE provider (secure channel ECDH, AES). Android's built-in
-     * "BC" is a stripped copy without these, so swap in the full BouncyCastle provider, as
-     * Satochip-Java's own `NFCCardManager` does.
-     */
-    @Synchronized
-    fun ensureProvider() {
-        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) !is BouncyCastleProvider) {
-            Crypto.addBouncyCastleProvider()
-        }
     }
 }

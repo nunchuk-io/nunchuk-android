@@ -4,7 +4,6 @@ import android.nfc.tech.IsoDep
 import com.nunchuk.android.core.satochip.SatochipCardChannel
 import com.nunchuk.android.core.satochip.SatochipCardSession
 import com.nunchuk.android.core.satochip.SatochipCardStatus
-import com.nunchuk.android.core.satochip.SatochipCrypto
 import io.mockk.mockk
 import org.junit.Assert.fail
 import org.satochip.client.SatochipCommandSet
@@ -15,7 +14,6 @@ internal object SatochipTestCard {
 
     /** A session whose card answers "unsupported" to everything: the fake repository never uses it. */
     fun session(): SatochipCardSession {
-        SatochipCrypto.ensureProvider()
         val channel = object : SatochipCardChannel() {
             override fun transceive(apdu: ByteArray) = byteArrayOf(0x6D, 0x00)
             override fun isConnected() = true

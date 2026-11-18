@@ -48,7 +48,6 @@ private const val SW_RESET_INTERRUPTED = 0xFFFF
  * are touched.
  */
 internal fun sendSatochipFactoryReset(channel: SatochipCardChannel): SatochipFactoryResetStep {
-    SatochipCrypto.ensureProvider()
     val commandSet = SatochipCommandSet(channel)
     commandSet.setLoggerLevel(Level.OFF)
     try {
