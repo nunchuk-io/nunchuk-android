@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.core.domain.satochip.CreateSatochipMasterSignerUseCase
 import com.nunchuk.android.core.domain.satochip.GetSatochipStatusUseCase
+import com.nunchuk.android.core.domain.satochip.InitSatochipUseCase
 import com.nunchuk.android.core.mapper.MasterSignerMapper
 import com.nunchuk.android.core.push.PushEvent
 import com.nunchuk.android.core.push.PushEventManager
@@ -19,6 +20,7 @@ import com.nunchuk.android.core.util.SATOCHIP_DEFAULT_KEY_NAME
 import com.nunchuk.android.core.util.generateUniqueSignerName
 import com.nunchuk.android.core.util.orUnknownError
 import com.nunchuk.android.model.MasterSigner
+import com.nunchuk.android.signer.satochip.setup.SatochipInitRequest
 import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.GetCompoundSignersUseCase
@@ -35,12 +37,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.nunchuk.android.core.R as CoreR
 
 /**
  * Add-key flow of a Satochip card.
  *
  * 1. Status scan (no PIN) → [route]: a blank card goes to PIN setup, a card without a seed to the
- *    seed source, a seeded card asks for the PIN and is read ([SatochipEvent.RequestKeyScan]).
+ *    seed source (both end in the init scan, [onInitScanned]), a seeded card asks for the PIN and
+ *    is read ([SatochipEvent.RequestKeyScan]).
  * 2. Key scan: the key is created in the same scan under a free default name
  *    ([CreateSatochipMasterSignerUseCase]), so naming it afterwards needs no second scan. A card
  *    already in the app, or a key of another type, creates nothing.
@@ -53,6 +57,7 @@ class SatochipViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val getSatochipStatusUseCase: GetSatochipStatusUseCase,
     private val createSatochipMasterSignerUseCase: CreateSatochipMasterSignerUseCase,
+    private val initSatochipUseCase: InitSatochipUseCase,
     private val updateMasterSignerUseCase: UpdateMasterSignerUseCase,
     private val getCompoundSignersUseCase: GetCompoundSignersUseCase,
     private val getSignerFromMasterSignerUseCase: GetSignerFromMasterSignerUseCase,
@@ -143,6 +148,52 @@ class SatochipViewModel @Inject constructor(
                 clearReplace()
                 onLocalMatch(match, replaced = replace)
             }.onFailure { e -> onCardError(e, controller) }
+        }
+    }
+
+    /**
+     * The init scan of the setup flow found a card: set the PIN if the card has none, import the
+     * seed, and add the key under a free default name ([InitSatochipUseCase]). [request] comes from
+     * the setup screens; [onInitialized] runs once the card holds the seed, to wipe that data.
+     * A card that already held another seed is refused before any key is created.
+     */
+    fun onInitScanned(
+        isoDep: IsoDep,
+        controller: SatochipNfcController,
+        request: SatochipInitRequest?,
+        onInitialized: () -> Unit,
+    ) {
+        if (request == null) {
+            // The setup data is gone (process death between the PIN dialog and the scan).
+            controller.onSuccess()
+            viewModelScope.launch { _event.emit(SatochipEvent.Error(message = null)) }
+            return
+        }
+        clearReplace()
+        viewModelScope.launch {
+            initSatochipUseCase(
+                InitSatochipUseCase.Data(
+                    isoDep = isoDep,
+                    pin = request.pin,
+                    mnemonic = request.mnemonic,
+                    passphrase = request.passphrase,
+                    name = defaultKeyName(),
+                    retries = request.retries,
+                    expectedXfp = request.expectedXfp,
+                    onProgress = controller::onProgress,
+                )
+            ).onSuccess { match ->
+                controller.onSuccess()
+                onInitialized()
+                onLocalMatch(match, replaced = false)
+            }.onFailure { e ->
+                if (e is SatochipException.WrongCard) {
+                    controller.onFailure(e)
+                    _event.emit(SatochipEvent.ErrorRes(CoreR.string.nc_satochip_setup_other_seed))
+                } else {
+                    onCardError(e, controller)
+                }
+            }
         }
     }
 

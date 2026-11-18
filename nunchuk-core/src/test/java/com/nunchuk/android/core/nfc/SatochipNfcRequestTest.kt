@@ -11,6 +11,7 @@ import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_L
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_RESET_SEED
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_MESSAGE
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_TX
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_INIT
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_STATUS
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_TOP_UP
 import org.junit.Assert.assertEquals
@@ -31,6 +32,7 @@ class SatochipNfcRequestTest {
         REQUEST_SATOCHIP_RESET_SEED,
         REQUEST_SATOCHIP_FACTORY_RESET,
         REQUEST_SATOCHIP_STATUS,
+        REQUEST_SATOCHIP_INIT,
     )
 
     @Test

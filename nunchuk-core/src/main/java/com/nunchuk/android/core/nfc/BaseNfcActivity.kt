@@ -270,5 +270,7 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
         const val REQUEST_SATOCHIP_FACTORY_RESET = 27
         /** Status read without a PIN (add-key router). */
         const val REQUEST_SATOCHIP_STATUS = 28
+        /** Blank or unseeded card: set the PIN if needed, import the seed and add the key (setup flow). */
+        const val REQUEST_SATOCHIP_INIT = 29
     }
 }

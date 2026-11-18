@@ -47,6 +47,7 @@ import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_L
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_RESET_SEED
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_MESSAGE
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_TX
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_INIT
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_STATUS
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_TOP_UP
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATSCARD_SETUP
@@ -100,6 +101,7 @@ fun isSatochipRequest(requestCode: Int) = requestCode == REQUEST_SATOCHIP_ADD_KE
         || requestCode == REQUEST_SATOCHIP_RESET_SEED
         || requestCode == REQUEST_SATOCHIP_FACTORY_RESET
         || requestCode == REQUEST_SATOCHIP_STATUS
+        || requestCode == REQUEST_SATOCHIP_INIT
 
 fun isNfcTagIntent(intent: Intent) = NfcAdapter.ACTION_NDEF_DISCOVERED == intent.action
         || NfcAdapter.ACTION_TAG_DISCOVERED == intent.action

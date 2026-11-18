@@ -10,6 +10,15 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.nunchuk.android.compose.NunchukThemeContent
 import com.nunchuk.android.core.satochip.SatochipLocalMatch
 import com.nunchuk.android.signer.components.name.SetKeyNameScreen
+import com.nunchuk.android.signer.satochip.setup.SatochipAttemptLimitDialog
+import com.nunchuk.android.signer.satochip.setup.SatochipBackupSeedScreen
+import com.nunchuk.android.signer.satochip.setup.SatochipImportSeedScreen
+import com.nunchuk.android.signer.satochip.setup.SatochipPassphraseScreen
+import com.nunchuk.android.signer.satochip.setup.SatochipSeedLengthScreen
+import com.nunchuk.android.signer.satochip.setup.SatochipSeedSourceScreen
+import com.nunchuk.android.signer.satochip.setup.SatochipSetupPinScreen
+import com.nunchuk.android.signer.satochip.setup.SatochipVerifySeedScreen
+import com.nunchuk.android.signer.satochip.setup.SeedWordQuestion
 import com.nunchuk.android.type.SignerType
 import org.junit.Rule
 import org.junit.Test
@@ -58,7 +67,42 @@ class SatochipScreenshotTest {
     @Test fun introDark() = capture("intro", isDark = true) { SatochipIntroScreen() }
     @Test fun name() = capture("name") { SetKeyNameScreen(defaultName = "Satochip") }
     @Test fun nameDark() = capture("name", isDark = true) { SetKeyNameScreen(defaultName = "Satochip") }
-    @Test fun setupPending() = capture("setup-pending") { SatochipSetupPendingScreen(needsPin = true) }
+
+    // Setup of a blank / unseeded card (T10)
+    private val words = listOf(
+        "legal", "winner", "thank", "year", "wave", "sausage", "worth", "useful", "legal", "winner", "thank", "yellow",
+    )
+    private val questions = listOf(
+        SeedWordQuestion(3, listOf("thank", "wave", "legal"), "thank"),
+        SeedWordQuestion(7, listOf("winner", "worth", "useful"), "worth"),
+        SeedWordQuestion(11, listOf("year", "yellow", "thank"), "thank"),
+    )
+
+    @Test fun setupPin() = capture("setup-pin") { SatochipSetupPinScreen() }
+    @Test fun setupPinDark() = capture("setup-pin", isDark = true) { SatochipSetupPinScreen() }
+    @Test fun setupPinFilled() = capture("setup-pin-filled") {
+        SatochipSetupPinScreen(initialPin = "abcd1234", initialConfirm = "abcd123")
+    }
+    @Test fun attemptLimit() = capture("attempt-limit", dialog = true) {
+        SatochipAttemptLimitDialog(selected = 5, onDone = {})
+    }
+    @Test fun attemptLimitDark() = capture("attempt-limit", isDark = true, dialog = true) {
+        SatochipAttemptLimitDialog(selected = 5, onDone = {})
+    }
+    @Test fun seedSource() = capture("seed-source") { SatochipSeedSourceScreen() }
+    @Test fun seedSourceDark() = capture("seed-source", isDark = true) { SatochipSeedSourceScreen() }
+    @Test fun seedLength() = capture("seed-length") { SatochipSeedLengthScreen() }
+    @Test fun seedLengthDark() = capture("seed-length", isDark = true) { SatochipSeedLengthScreen() }
+    @Test fun backup() = capture("backup-seed") { SatochipBackupSeedScreen(words) }
+    @Test fun backupDark() = capture("backup-seed", isDark = true) { SatochipBackupSeedScreen(words) }
+    @Test fun backup24() = capture("backup-seed-24") { SatochipBackupSeedScreen((1..24).map { "word$it" }) }
+    @Test fun verify() = capture("verify-seed") { SatochipVerifySeedScreen(questions, mapOf(3 to "thank")) }
+    @Test fun verifyDark() = capture("verify-seed", isDark = true) { SatochipVerifySeedScreen(questions, mapOf(3 to "thank")) }
+    @Test fun import() = capture("import-seed") { SatochipImportSeedScreen() }
+    @Test fun importDark() = capture("import-seed", isDark = true) { SatochipImportSeedScreen() }
+    @Test fun passphrase() = capture("passphrase") { SatochipPassphraseScreen() }
+    @Test fun passphraseDark() = capture("passphrase", isDark = true) { SatochipPassphraseScreen() }
+    @Test fun passphraseAssisted() = capture("passphrase-assisted") { SatochipPassphraseScreen(isAssisted = true) }
 
     @Test fun typeChange() = capture("type-change", dialog = true) {
         SatochipTypeChangeDialog(hardwareTypeChange, onYes = {}, onNo = {})

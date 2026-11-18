@@ -109,4 +109,23 @@ class InitSatochipUseCaseTest {
         assertNotNull(match as? SatochipLocalMatch.DifferentType)
         assertTrue(repository.calls.isEmpty())
     }
+
+    @Test
+    fun `the seed the user backed up is checked before the key is created`() {
+        val params = InitSatochipUseCase.Data(isoDep, "abcd1234", "seed words", name = "My card", expectedXfp = "A1B2C3D4")
+
+        val match = useCase.runOnCard(params, status(setupDone = false, seeded = false), session())
+
+        assertEquals("a1b2c3d4", (match as SatochipLocalMatch.New).masterSigner?.id)
+    }
+
+    @Test
+    fun `a card already holding another seed is refused before any key is created`() {
+        val params = InitSatochipUseCase.Data(isoDep, "abcd1234", "seed words", name = "My card", expectedXfp = "ffff0000")
+
+        assertThrows<SatochipException.WrongCard> {
+            useCase.runOnCard(params, status(setupDone = true, seeded = true), session())
+        }
+        assertTrue(repository.calls.isEmpty())
+    }
 }

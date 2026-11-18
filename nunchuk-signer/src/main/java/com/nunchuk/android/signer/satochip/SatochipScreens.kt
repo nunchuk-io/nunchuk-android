@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -19,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.nunchuk.android.compose.NcImageAppBar
 import com.nunchuk.android.compose.NcPrimaryDarkButton
 import com.nunchuk.android.compose.NcScaffold
-import com.nunchuk.android.compose.NcTopAppBar
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.dialog.NcConfirmationDialog
 import com.nunchuk.android.core.satochip.SatochipLocalMatch
@@ -77,57 +75,6 @@ internal fun SatochipIntroScreen(
 }
 
 /**
- * The card still needs a PIN ([needsPin]) or a seed. The setup of such a card is not available yet,
- * so this only says so; the setup screens replace it.
- */
-@Composable
-internal fun SatochipSetupPendingScreen(
-    needsPin: Boolean,
-    onClose: () -> Unit = {},
-) {
-    NcScaffold(
-        modifier = Modifier.navigationBarsPadding(),
-        topBar = {
-            NcTopAppBar(
-                modifier = Modifier.statusBarsPadding(),
-                title = "",
-                onBackPress = onClose,
-            )
-        },
-        bottomBar = {
-            NcPrimaryDarkButton(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                onClick = onClose,
-            ) {
-                Text(text = stringResource(CoreR.string.nc_text_close))
-            }
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .padding(innerPadding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                text = stringResource(CoreR.string.nc_satochip_needs_setup_title),
-                style = NunchukTheme.typography.heading,
-            )
-            Text(
-                text = stringResource(
-                    if (needsPin) CoreR.string.nc_satochip_needs_pin_desc else CoreR.string.nc_satochip_needs_seed_desc
-                ),
-                style = NunchukTheme.typography.body,
-            )
-        }
-    }
-}
-
-/**
  * "This key (XFP) already exists. Do you want to change the key type?", with the bold
  * software-key warning when the existing key is a software key.
  */
@@ -157,14 +104,6 @@ internal fun SatochipTypeChangeDialog(
 private fun SatochipIntroScreenPreview() {
     NunchukTheme {
         SatochipIntroScreen()
-    }
-}
-
-@PreviewLightDark
-@Composable
-private fun SatochipSetupPendingScreenPreview() {
-    NunchukTheme {
-        SatochipSetupPendingScreen(needsPin = true)
     }
 }
 

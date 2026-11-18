@@ -37,6 +37,15 @@ object SatochipPinValidator {
         else -> null
     }
 
+    /**
+     * True when [passphrase] reaches the native seed import unchanged. The JNI string conversion is
+     * modified UTF-8, which encodes characters outside the Basic Multilingual Plane (emoji and
+     * similar, i.e. surrogate pairs) and U+0000 differently from UTF-8, so the card would derive
+     * another seed than any other BIP39 wallet given the same passphrase.
+     */
+    fun isSupportedPassphrase(passphrase: String): Boolean =
+        passphrase.none { Character.isSurrogate(it) || it == '\u0000' }
+
     /** What Satochip-Java's `getCardLabel` returns when no label is set. */
     internal const val LABEL_NONE = "(none)"
 

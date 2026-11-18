@@ -54,4 +54,14 @@ class SatochipPinValidatorTest {
         assertTrue(SatochipPinValidator.isValidLabel("é".repeat(32)))
         assertFalse(SatochipPinValidator.isValidLabel("é".repeat(33)))
     }
+
+    @Test
+    fun `passphrase may use any Basic Multilingual Plane character but no emoji or NUL`() {
+        assertTrue(SatochipPinValidator.isSupportedPassphrase(""))
+        assertTrue(SatochipPinValidator.isSupportedPassphrase("correct horse battery staple"))
+        assertTrue(SatochipPinValidator.isSupportedPassphrase("ñandú Größe 日本語 ☃"))
+        assertFalse(SatochipPinValidator.isSupportedPassphrase("pass\uD83D\uDE00"))
+        assertFalse(SatochipPinValidator.isSupportedPassphrase("\uD800"))
+        assertFalse(SatochipPinValidator.isSupportedPassphrase("a\u0000b"))
+    }
 }

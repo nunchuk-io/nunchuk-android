@@ -10,6 +10,7 @@ import com.nunchuk.android.core.satochip.SatochipLocalMatch
 import com.nunchuk.android.core.satochip.SatochipPinValidator
 import com.nunchuk.android.core.satochip.SatochipRepository
 import com.nunchuk.android.core.satochip.matchOrCreate
+import com.nunchuk.android.core.satochip.requireCardFor
 import com.nunchuk.android.domain.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Inject
@@ -47,6 +48,8 @@ class InitSatochipUseCase @Inject constructor(
         if (!status.seeded) {
             repository.importSeed(session, parameters.mnemonic.orEmpty(), parameters.passphrase)
         }
+        // A card seeded before this scan keeps its own seed, so it must be the one the user backed up.
+        parameters.expectedXfp?.let { repository.requireCardFor(session, it) }
         return repository.matchOrCreate(
             session = session,
             status = status,
@@ -60,6 +63,9 @@ class InitSatochipUseCase @Inject constructor(
      * @param pin the PIN to set on a blank card, or the card's PIN otherwise
      * @param retries PIN attempts for a blank card (1–255)
      * @param mnemonic the seed to import when the card has none
+     * @param expectedXfp fingerprint of [mnemonic] + [passphrase]: the card must end up holding that
+     * seed, or [SatochipException.WrongCard] is thrown before any key is created (a card that was
+     * already seeded with another seed). Null skips the check.
      */
     class Data(
         isoDep: IsoDep,
@@ -68,6 +74,7 @@ class InitSatochipUseCase @Inject constructor(
         val passphrase: String = "",
         val name: String? = null,
         val retries: Int = SATOCHIP_DEFAULT_PIN_RETRIES,
+        val expectedXfp: String? = null,
         val onProgress: (Int) -> Unit = {},
     ) : BaseSatochipUseCase.Data(isoDep, pin)
 

@@ -4,6 +4,7 @@ import android.nfc.tech.IsoDep
 import androidx.lifecycle.SavedStateHandle
 import com.nunchuk.android.core.domain.satochip.CreateSatochipMasterSignerUseCase
 import com.nunchuk.android.core.domain.satochip.GetSatochipStatusUseCase
+import com.nunchuk.android.core.domain.satochip.InitSatochipUseCase
 import com.nunchuk.android.core.mapper.MasterSignerMapper
 import com.nunchuk.android.core.push.PushEvent
 import com.nunchuk.android.core.push.PushEventManager
@@ -51,6 +52,7 @@ class SatochipViewModelTest {
 
     private val getStatus = mockk<GetSatochipStatusUseCase>()
     private val createSigner = mockk<CreateSatochipMasterSignerUseCase>()
+    private val initSatochip = mockk<InitSatochipUseCase>()
     private val updateMasterSigner = mockk<UpdateMasterSignerUseCase>()
     private val getCompoundSigners = mockk<GetCompoundSignersUseCase>()
     private val getSignerFromMasterSigner = mockk<GetSignerFromMasterSignerUseCase>()
@@ -86,6 +88,7 @@ class SatochipViewModelTest {
         savedStateHandle = savedStateHandle,
         getSatochipStatusUseCase = getStatus,
         createSatochipMasterSignerUseCase = createSigner,
+        initSatochipUseCase = initSatochip,
         updateMasterSignerUseCase = updateMasterSigner,
         getCompoundSignersUseCase = getCompoundSigners,
         getSignerFromMasterSignerUseCase = getSignerFromMasterSigner,
@@ -363,8 +366,104 @@ class SatochipViewModelTest {
         assertEquals(SatochipEvent.Close, events.last())
     }
 
+    // Init scan (setup of a blank / unseeded card)
+
+    private val initData = mutableListOf<InitSatochipUseCase.Data>()
+
+    private fun initRequest(pin: String = "1234") = com.nunchuk.android.signer.satochip.setup.SatochipInitRequest(
+        pin = pin,
+        retries = 10,
+        mnemonic = "abandon ability able",
+        passphrase = "pp",
+        expectedXfp = "abcd1234",
+    )
+
+    private fun scanInit(vm: SatochipViewModel, result: Result<SatochipLocalMatch>, onInitialized: () -> Unit = {}) {
+        coEvery { initSatochip.invoke(any()) } answers {
+            initData += firstArg<InitSatochipUseCase.Data>()
+            result
+        }
+        controller.start(INIT_CODE, requirePin = false)
+        controller.onTagDiscovered()
+        vm.onInitScanned(isoDep, controller, initRequest(), onInitialized)
+    }
+
+    @Test
+    fun `the init scan writes the setup and opens the name screen`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        var initialized = false
+
+        scanInit(vm, Result.success(SatochipLocalMatch.New("abcd1234", satochip))) { initialized = true }
+
+        val data = initData.single()
+        assertEquals("1234", data.pin)
+        assertEquals(10, data.retries)
+        assertEquals("abandon ability able", data.mnemonic)
+        assertEquals("pp", data.passphrase)
+        assertEquals("abcd1234", data.expectedXfp)
+        assertEquals("Satochip 2", data.name)
+        assertTrue(initialized)
+        assertEquals(SatochipEvent.OpenName("Satochip 2"), events.single())
+        assertEquals(SatochipNfcController.Scan.Idle, controller.state.value.scan)
+    }
+
+    @Test
+    fun `a card holding another seed is refused with its own message and the setup is kept`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        var initialized = false
+
+        scanInit(vm, Result.failure(SatochipException.WrongCard())) { initialized = true }
+
+        assertFalse(initialized)
+        assertEquals(
+            SatochipEvent.ErrorRes(com.nunchuk.android.core.R.string.nc_satochip_setup_other_seed),
+            events.single(),
+        )
+        assertEquals(SatochipNfcController.Scan.Idle, controller.state.value.scan)
+    }
+
+    @Test
+    fun `a wrong card PIN on init asks for it again and keeps the setup`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        var initialized = false
+
+        scanInit(vm, Result.failure(SatochipException.IncorrectPin(4))) { initialized = true }
+
+        assertFalse(initialized)
+        assertTrue(events.isEmpty())
+        assertEquals(SatochipNfcController.PinDialog.Enter(remainingAttempts = 4), controller.state.value.pinDialog)
+    }
+
+    @Test
+    fun `an init scan whose card key exists as another type asks to change the type`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val typeChange = SatochipLocalMatch.DifferentType("abcd1234", "Hot", SignerType.SOFTWARE, true, true)
+
+        scanInit(vm, Result.success(typeChange))
+
+        assertEquals(typeChange, vm.state.value.typeChange)
+    }
+
+    @Test
+    fun `an init scan without setup data closes the scan and reports an error`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        controller.start(INIT_CODE, requirePin = false)
+        controller.onTagDiscovered()
+
+        vm.onInitScanned(isoDep, controller, request = null, onInitialized = {})
+
+        assertEquals(SatochipEvent.Error(null), events.single())
+        assertEquals(SatochipNfcController.Scan.Idle, controller.state.value.scan)
+        coVerify(exactly = 0) { initSatochip.invoke(any()) }
+    }
+
     private companion object {
         const val STATUS_CODE = 28
         const val KEY_CODE = 19
+        const val INIT_CODE = 29
     }
 }
