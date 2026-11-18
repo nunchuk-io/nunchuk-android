@@ -21,6 +21,7 @@ package com.nunchuk.android.main.membership.authentication.dummytx
 
 import android.app.Activity
 import android.content.Intent
+import android.nfc.tech.IsoDep
 import android.nfc.tech.Ndef
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -48,6 +49,8 @@ import com.nunchuk.android.core.domain.data.SignTransaction
 import com.nunchuk.android.core.domain.membership.TargetAction
 import com.nunchuk.android.core.ledger.LedgerSignPsbtSheet
 import com.nunchuk.android.core.nfc.BaseNfcActivity
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.BasePortalActivity
 import com.nunchuk.android.core.nfc.NfcActionListener
 import com.nunchuk.android.core.nfc.NfcViewModel
@@ -176,6 +179,8 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                             },
                             onShowMore = { handleMenuMore() }
                         )
+
+                        SatochipNfcDialogs(nfcViewModel.satochip)
 
                         if (openTrezorSuiteDeeplink != null) {
                             NcConfirmationDialog(
@@ -334,6 +339,10 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                             BaseNfcActivity.REQUEST_NFC_SIGN_TRANSACTION
                         )
 
+                        is WalletAuthenticationEvent.ScanSatochip -> nfcViewModel.satochip.start(
+                            BaseNfcActivity.REQUEST_SATOCHIP_SIGN_TX
+                        )
+
                         WalletAuthenticationEvent.ScanColdCard -> (requireActivity() as NfcActionListener).startNfcFlow(
                             BaseNfcActivity.REQUEST_MK4_EXPORT_TRANSACTION
                         )
@@ -430,6 +439,16 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                 )
             }
             nfcViewModel.clearScanInfo()
+        }
+
+        flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == BaseNfcActivity.REQUEST_SATOCHIP_SIGN_TX }) {
+            nfcViewModel.clearScanInfo()
+            val isoDep = IsoDep.get(it.tag)
+            if (isoDep == null) {
+                nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
+            } else {
+                walletAuthenticationViewModel.handleSignSatochip(isoDep, nfcViewModel.satochip)
+            }
         }
 
         flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == BaseNfcActivity.REQUEST_MK4_EXPORT_TRANSACTION }) { scanInfo ->

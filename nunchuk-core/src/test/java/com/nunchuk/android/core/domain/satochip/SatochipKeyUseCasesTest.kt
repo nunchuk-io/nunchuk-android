@@ -100,6 +100,31 @@ class SatochipKeyUseCasesTest {
     }
 
     @Test
+    fun `sign psbt refuses another card before signing when the key is known`() {
+        val useCase = SignSatochipPsbtUseCase(io, repository)
+        val wallet = com.nunchuk.android.model.Wallet()
+
+        assertThrows<SatochipException.WrongCard> {
+            useCase.runOnCard(SignSatochipPsbtUseCase.Data(isoDep, "1234", wallet, "psbt", expectedXfp = "ffffffff"), status(), session())
+        }
+        assertTrue(repository.calls.isEmpty())
+
+        val signed = useCase.runOnCard(
+            SignSatochipPsbtUseCase.Data(isoDep, "1234", wallet, "psbt", expectedXfp = "A1B2C3D4"), status(), session(),
+        )
+        assertEquals("signed-psbt", signed)
+        assertEquals(listOf("signPsbt"), repository.calls)
+    }
+
+    @Test
+    fun `sign psbt without an expected key signs whatever card is presented`() {
+        val signed = SignSatochipPsbtUseCase(io, repository).runOnCard(
+            SignSatochipPsbtUseCase.Data(isoDep, "1234", com.nunchuk.android.model.Wallet(), "psbt"), status(), session(),
+        )
+        assertEquals("signed-psbt", signed)
+    }
+
+    @Test
     fun `health check signs the health-check message at the health-check path`() {
         val result = SatochipHealthCheckUseCase(io, repository).runOnCard(
             SatochipHealthCheckUseCase.Data(isoDep, "1234", "a1b2c3d4"), status(), session(),

@@ -45,6 +45,9 @@ sealed class WalletAuthenticationEvent {
         WalletAuthenticationEvent()
 
     data object ScanTapSigner : WalletAuthenticationEvent()
+
+    /** Ask the Satochip PIN, then scan the card to sign the dummy transaction. */
+    data object ScanSatochip : WalletAuthenticationEvent()
     data object ScanColdCard : WalletAuthenticationEvent()
     data object CanNotSignHardwareKey : WalletAuthenticationEvent()
     data class ShowOpenTrezorSuiteConfirmation(val deeplink: String) : WalletAuthenticationEvent()
