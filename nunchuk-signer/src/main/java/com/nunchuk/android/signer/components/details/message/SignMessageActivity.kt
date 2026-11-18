@@ -77,6 +77,8 @@ import com.nunchuk.android.core.bitbox.BitBoxSignMessageSheet
 import com.nunchuk.android.core.ledger.LedgerSignMessageSheet
 import com.nunchuk.android.core.nfc.BaseComposeNfcActivity
 import com.nunchuk.android.core.nfc.BaseNfcActivity
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.util.TrezorCallbackHolder
 import com.nunchuk.android.core.util.copyToClipboard
 import com.nunchuk.android.core.util.flowObserver
@@ -124,6 +126,7 @@ class SignMessageActivity : BaseComposeNfcActivity() {
             val state by viewModel.state.collectAsStateWithLifecycle()
             NunchukTheme {
                 dialogs.Content()
+                SatochipNfcDialogs(nfcViewModel.satochip)
                 SignMessageContent(
                     defaultPath = state.defaultPath,
                     isPathEditable = state.isPathEditable,
@@ -212,6 +215,8 @@ class SignMessageActivity : BaseComposeNfcActivity() {
             viewModel.requestSignMessageByTrezor()
         } else if (args.signerType == SignerType.NFC) {
             startNfcFlow(BaseNfcActivity.REQUEST_NFC_HEALTH_CHECK)
+        } else if (args.signerType == SignerType.SATOCHIP_NFC) {
+            nfcViewModel.satochip.start(BaseNfcActivity.REQUEST_SATOCHIP_SIGN_MESSAGE)
         } else if (args.signerType == SignerType.HARDWARE) {
             // A hardware key can never sign through the software path below, so don't let it fall
             // there. Reaching here means either the signer hasn't loaded yet — its tags are what
@@ -246,6 +251,7 @@ class SignMessageActivity : BaseComposeNfcActivity() {
                     openTrezorSuiteDeeplink = event.deeplink
                 }
 
+                is SignMessageEvent.ShowErrorRes -> NCToastMessage(this).showError(getString(event.messageRes))
                 is SignMessageEvent.ShowError ->
                     if (nfcViewModel.handleNfcError(event.e).not()) {
                         NCToastMessage(this).showError(event.e.message.orUnknownError())
@@ -261,6 +267,16 @@ class SignMessageActivity : BaseComposeNfcActivity() {
         flowObserver(trezorCallbackHolder.callbackUri.filterNotNull()) { callbackUri ->
             if (viewModel.handleTrezorCallback(callbackUri)) {
                 trezorCallbackHolder.clear(callbackUri)
+            }
+        }
+
+        flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == BaseNfcActivity.REQUEST_SATOCHIP_SIGN_MESSAGE }) {
+            nfcViewModel.clearScanInfo()
+            val isoDep = IsoDep.get(it.tag)
+            if (isoDep == null) {
+                nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
+            } else {
+                viewModel.signMessageBySatochip(isoDep, nfcViewModel.satochip)
             }
         }
 

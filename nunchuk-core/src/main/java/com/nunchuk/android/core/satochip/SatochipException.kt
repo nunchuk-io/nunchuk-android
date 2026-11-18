@@ -62,6 +62,21 @@ fun Throwable.satochipErrorMessageRes(): Int? = when (this) {
 }
 
 /**
+ * Message for the errors a screen shows itself after an action on an existing key (sign, health
+ * check, …): the generic ones of [satochipErrorMessageRes] plus wrong card, no seed, card reset and
+ * Taproot. Null when there is no localized message; show the error's own message then.
+ */
+@StringRes
+fun Throwable.satochipKeyErrorMessageRes(): Int? = satochipErrorMessageRes() ?: when (this) {
+    is SatochipException.WrongCard -> R.string.nc_satochip_wrong_card
+    is SatochipException.NotSeeded -> R.string.nc_satochip_not_seeded
+    is SatochipException.CardReset -> R.string.nc_satochip_card_reset
+    is SatochipException.TaprootNotSupported ->
+        if (multisig) R.string.nc_satochip_taproot_multisig_not_supported else R.string.nc_satochip_taproot_not_supported
+    else -> null
+}
+
+/**
  * Maps a Satochip-Java failure to a [SatochipException], or returns null when it is not one of the
  * typed cases. [resetSupported] comes from the card status, when it was read.
  */

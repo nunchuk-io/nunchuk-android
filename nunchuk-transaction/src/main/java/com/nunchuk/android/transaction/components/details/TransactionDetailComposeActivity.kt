@@ -27,6 +27,9 @@ import com.nunchuk.android.core.nfc.BaseComposePortalActivity
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_MK4_EXPORT_TRANSACTION
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_MK4_IMPORT_SIGNATURE
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_SIGN_TRANSACTION
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_TX
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.PortalDeviceEvent
 import com.nunchuk.android.core.nfc.RbfType
 import com.nunchuk.android.core.push.PushEvent
@@ -221,6 +224,12 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                                 startNfcFlow(REQUEST_NFC_SIGN_TRANSACTION)
                             }
 
+                            SignerType.SATOCHIP_NFC -> if (viewModel.canSignBySatochip()) {
+                                nfcViewModel.satochip.start(REQUEST_SATOCHIP_SIGN_TX)
+                            } else {
+                                showError(getString(com.nunchuk.android.core.R.string.nc_satochip_shared_wallet_unsupported))
+                            }
+
                             SignerType.AIRGAP, SignerType.UNKNOWN -> showSignByAirgapOptions()
                             SignerType.HARDWARE -> when {
                                 // An air-gapped device added from the desktop app is HARDWARE + its
@@ -301,6 +310,8 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                         onDismiss = { openTrezorSuiteDeeplink = null }
                     )
                 }
+
+                SatochipNfcDialogs(nfcViewModel.satochip)
 
                 // The Ledger and BitBox sheets sign + import the PSBT themselves; on success
                 // just let the ViewModel refresh and report it like any other signer, so the
@@ -409,6 +420,15 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
         flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_NFC_SIGN_TRANSACTION }) {
             viewModel.handleSignByTapSigner(IsoDep.get(it.tag), nfcViewModel.inputCvc.orEmpty())
             nfcViewModel.clearScanInfo()
+        }
+        flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_SATOCHIP_SIGN_TX }) {
+            nfcViewModel.clearScanInfo()
+            val isoDep = IsoDep.get(it.tag)
+            if (isoDep == null) {
+                nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
+            } else {
+                viewModel.handleSignBySatochip(isoDep, nfcViewModel.satochip)
+            }
         }
         flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_MK4_EXPORT_TRANSACTION }) {
             viewModel.handleExportTransactionToMk4(Ndef.get(it.tag) ?: return@flowObserver)

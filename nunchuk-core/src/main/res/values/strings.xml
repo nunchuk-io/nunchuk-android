@@ -1029,6 +1029,12 @@
     <string name="nc_satochip_passphrase_mismatch">Passphrases don’t match.</string>
     <string name="nc_satochip_passphrase_unsupported">Passphrase contains unsupported characters.</string>
     <string name="nc_satochip_setup_other_seed">This Satochip already holds a different seed. Use a blank card, or add this card as an existing key.</string>
+    <string name="nc_satochip_wrong_card">This Satochip doesn’t hold this key. Scan the card the key was added from.</string>
+    <string name="nc_satochip_not_seeded">This Satochip has no seed yet.</string>
+    <string name="nc_satochip_card_reset">This Satochip has been reset to factory state.</string>
+    <string name="nc_satochip_taproot_not_supported">Taproot not supported</string>
+    <string name="nc_satochip_taproot_multisig_not_supported">Taproot multisig not supported</string>
+    <string name="nc_satochip_shared_wallet_unsupported">Satochip can’t sign transactions of a shared chat wallet yet.</string>
     <string name="nc_wallet_customize_address_type">Customize address type</string>
     <string name="nc_enter_your_wallet_name">Enter your wallet name</string>
     <string name="nc_txt_import_wallet_success">%s has been successfully recovered</string>

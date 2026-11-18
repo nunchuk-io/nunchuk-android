@@ -38,6 +38,10 @@ import com.nunchuk.android.core.domain.GetRawTransactionUseCase
 import com.nunchuk.android.core.domain.ImportTransactionFromMk4UseCase
 import com.nunchuk.android.core.domain.SignRoomTransactionByTapSignerUseCase
 import com.nunchuk.android.core.domain.SignTransactionByTapSignerUseCase
+import com.nunchuk.android.core.domain.satochip.SignSatochipTransactionUseCase
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.runSatochipAction
 import com.nunchuk.android.core.domain.membership.CancelScheduleBroadcastTransactionUseCase
 import com.nunchuk.android.core.domain.membership.RequestSignatureTransactionUseCase
 import com.nunchuk.android.core.domain.utils.GetTrezorSignTransactionDeeplinkUseCase
@@ -188,6 +192,7 @@ internal class TransactionDetailsViewModel @Inject constructor(
     private val getContactsUseCase: GetContactsUseCase,
     private val signTransactionByTapSignerUseCase: SignTransactionByTapSignerUseCase,
     private val signRoomTransactionByTapSignerUseCase: SignRoomTransactionByTapSignerUseCase,
+    private val signSatochipTransactionUseCase: SignSatochipTransactionUseCase,
     private val updateTransactionMemo: UpdateTransactionMemo,
     private val exportPsbtToMk4UseCase: ExportPsbtToMk4UseCase,
     private val importTransactionFromMk4UseCase: ImportTransactionFromMk4UseCase,
@@ -1318,6 +1323,45 @@ internal class TransactionDetailsViewModel @Inject constructor(
                 _event.emit(SignTransactionSuccess())
             } else {
                 fireSignError(result.exceptionOrNull())
+            }
+        }
+    }
+
+    /** Satochip signs through the wallet in local storage; a shared chat-room transaction has no Satochip path. */
+    fun canSignBySatochip() = !isSharedTransaction()
+
+    /**
+     * The Satochip sign scan found a card; the PIN is in [controller]. Signs like TAPSIGNER: the
+     * native layer signs the stored transaction (refusing a card that is not in the wallet), and
+     * the signed transaction replaces the one shown.
+     */
+    fun handleSignBySatochip(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            val result = controller.runSatochipAction { pin ->
+                signSatochipTransactionUseCase(
+                    SignSatochipTransactionUseCase.Data(
+                        isoDep = isoDep,
+                        pin = pin,
+                        walletId = walletId,
+                        txId = txId,
+                        onProgress = controller::onProgress,
+                    )
+                )
+            }
+            when (result) {
+                is SatochipActionResult.Success -> {
+                    updateTransaction(transaction = result.value)
+                    if (isMiniscriptWallet()) {
+                        getSignedSigners(result.value)
+                    }
+                    _event.emit(SignTransactionSuccess())
+                }
+
+                is SatochipActionResult.Failed -> _event.emit(
+                    TransactionError(message = result.error.message.orUnknownError(), messageRes = result.messageRes)
+                )
+
+                SatochipActionResult.Handled -> Unit
             }
         }
     }

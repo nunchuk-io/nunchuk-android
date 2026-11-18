@@ -19,6 +19,10 @@
 
 package com.nunchuk.android.signer.components.details
 
+import com.nunchuk.android.core.domain.satochip.SatochipHealthCheckUseCase
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.runSatochipAction
 import android.nfc.NdefRecord
 import android.nfc.tech.IsoDep
 import android.nfc.tech.Ndef
@@ -116,6 +120,7 @@ internal class SignerInfoViewModel @Inject constructor(
     private val sendSignerPassphraseUseCase: SendSignerPassphraseUseCase,
     private val getTapSignerBackupUseCase: GetTapSignerBackupUseCase,
     private val healthCheckTapSignerUseCase: HealthCheckTapSignerUseCase,
+    private val satochipHealthCheckUseCase: SatochipHealthCheckUseCase,
     private val topUpXpubTapSignerUseCase: TopUpXpubTapSignerUseCase,
     private val cardIdManager: CardIdManager,
     private val generateColdCardHealthCheckMessageUseCase: GenerateColdCardHealthCheckMessageUseCase,
@@ -472,6 +477,34 @@ internal class SignerInfoViewModel @Inject constructor(
                 _event.emit(HealthCheckSuccessEvent)
             } else {
                 _event.emit(HealthCheckErrorEvent(e = result.exceptionOrNull()))
+            }
+        }
+    }
+
+    /**
+     * The Satochip health-check scan found a card; the PIN is in [controller]. The card signs a
+     * fresh message at the health-check path and the signature is verified, as for TAPSIGNER.
+     */
+    fun healthCheckSatochip(isoDep: IsoDep, controller: SatochipNfcController, masterSigner: MasterSigner) {
+        viewModelScope.launch {
+            val result = controller.runSatochipAction { pin ->
+                satochipHealthCheckUseCase(
+                    SatochipHealthCheckUseCase.Data(isoDep = isoDep, pin = pin, masterId = masterSigner.id)
+                )
+            }
+            when (result) {
+                is SatochipActionResult.Success -> _event.emit(
+                    if (result.value.status == HealthStatus.SUCCESS) HealthCheckSuccessEvent else HealthCheckErrorEvent()
+                )
+
+                is SatochipActionResult.Failed -> _event.emit(
+                    HealthCheckErrorEvent(
+                        messageRes = result.messageRes,
+                        e = result.error.takeIf { result.messageRes == null },
+                    )
+                )
+
+                SatochipActionResult.Handled -> Unit
             }
         }
     }

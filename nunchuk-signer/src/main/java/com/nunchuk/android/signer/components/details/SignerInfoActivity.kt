@@ -46,6 +46,9 @@ import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_MK4_IMPORT
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_HEALTH_CHECK
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_TOPUP_XPUBS
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_VIEW_BACKUP_KEY
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_HEALTH_CHECK
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.NfcScanInfo
 import com.nunchuk.android.core.nfc.PortalDeviceEvent
 import com.nunchuk.android.core.util.TrezorCallbackHolder
@@ -137,6 +140,7 @@ class SignerInfoActivity : BaseComposePortalActivity() {
         NunchukTheme {
             WalletSelectionSheet()
             dialogs.Content()
+            SatochipNfcDialogs(nfcViewModel.satochip)
             SignerInfoContent(
                 uiState = uiState,
                 isPrimaryKey = isPrimaryKey,
@@ -320,6 +324,7 @@ class SignerInfoActivity : BaseComposePortalActivity() {
      * an in-app flow (Trezor, Ledger, BitBox) can, so the rest don't offer the option.
      */
     private fun canSignMessage(signerType: SignerType) = signerType == SignerType.NFC ||
+            signerType == SignerType.SATOCHIP_NFC ||
             signerType == SignerType.SOFTWARE ||
             viewModel.isInAppHardwareSigner()
 
@@ -390,6 +395,19 @@ class SignerInfoActivity : BaseComposePortalActivity() {
                 viewModel.state.value.masterSigner ?: return@flowObserver
             )
             nfcViewModel.clearScanInfo()
+        }
+
+        flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_SATOCHIP_HEALTH_CHECK }) {
+            nfcViewModel.clearScanInfo()
+            val isoDep = IsoDep.get(it.tag)
+            val masterSigner = viewModel.state.value.masterSigner
+            if (isoDep == null) {
+                nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
+            } else if (masterSigner == null) {
+                nfcViewModel.satochip.onFailure(SatochipException.CardLost())
+            } else {
+                viewModel.healthCheckSatochip(isoDep, nfcViewModel.satochip, masterSigner)
+            }
         }
 
         flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_NFC_TOPUP_XPUBS }) {
@@ -520,6 +538,10 @@ class SignerInfoActivity : BaseComposePortalActivity() {
     }
 
     private fun showHealthCheckError(event: SignerInfoEvent.HealthCheckErrorEvent) {
+        event.messageRes?.let {
+            NCToastMessage(this).showError(getString(it))
+            return
+        }
         if (event.message.isNullOrEmpty()) {
             val errorMessage = if (event.e?.message.isNullOrEmpty()) {
                 getString(
@@ -576,6 +598,8 @@ class SignerInfoActivity : BaseComposePortalActivity() {
         if (masterSigner != null) {
             if (args.signerType == SignerType.NFC) {
                 startNfcFlow(REQUEST_NFC_HEALTH_CHECK)
+            } else if (masterSigner.type == SignerType.SATOCHIP_NFC) {
+                nfcViewModel.satochip.start(REQUEST_SATOCHIP_HEALTH_CHECK)
             } else if (masterSigner.software) {
                 if (masterSigner.device.needPassPhraseSent) {
                     dialogs.input(
