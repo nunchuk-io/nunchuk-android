@@ -201,6 +201,31 @@ class SatochipKeyUseCasesTest {
         ))
     }
 
+    @Test
+    fun `change PIN and label refuse another card when the key is given`() {
+        assertThrows<SatochipException.WrongCard> {
+            ChangeSatochipPinUseCase(io, repository).runOnCard(
+                ChangeSatochipPinUseCase.Data(isoDep, "1234", "new-pin!", expectedXfp = "ffffffff"), status(), session(),
+            )
+        }
+        assertThrows<SatochipException.WrongCard> {
+            GetSatochipLabelUseCase(io, repository).runOnCard(
+                GetSatochipLabelUseCase.Data(isoDep, "1234", expectedXfp = "ffffffff"), status(), session(),
+            )
+        }
+        assertThrows<SatochipException.WrongCard> {
+            SetSatochipLabelUseCase(io, repository).runOnCard(
+                SetSatochipLabelUseCase.Data(isoDep, "1234", "Card A", expectedXfp = "ffffffff"), status(), session(),
+            )
+        }
+        assertTrue(repository.calls.none { it.startsWith("changePin") || it.startsWith("setLabel") })
+
+        ChangeSatochipPinUseCase(io, repository).runOnCard(
+            ChangeSatochipPinUseCase.Data(isoDep, "1234", "new-pin!", expectedXfp = "A1B2C3D4"), status(), session(),
+        )
+        assertEquals("changePin(1234,new-pin!)", repository.calls.last())
+    }
+
     // endregion
 
     @Test

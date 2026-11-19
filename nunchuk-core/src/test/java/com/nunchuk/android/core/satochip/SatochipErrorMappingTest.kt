@@ -83,4 +83,17 @@ class SatochipErrorMappingTest {
         assertNull(SatochipException.IncorrectPin(2).satochipErrorMessageRes())
         assertNull(IllegalStateException().satochipErrorMessageRes())
     }
+
+    @Test
+    fun `label errors map to their messages`() {
+        assertEquals(R.string.nc_satochip_label_unreadable, SatochipException.LabelUnreadable().satochipKeyErrorMessageRes())
+        assertEquals(
+            R.string.nc_satochip_label_too_long,
+            SatochipException.InvalidLabel(SatochipPinValidator.LabelError.TOO_LONG).satochipKeyErrorMessageRes(),
+        )
+        assertEquals(
+            R.string.nc_satochip_label_reserved,
+            SatochipException.InvalidLabel(SatochipPinValidator.LabelError.RESERVED).satochipKeyErrorMessageRes(),
+        )
+    }
 }

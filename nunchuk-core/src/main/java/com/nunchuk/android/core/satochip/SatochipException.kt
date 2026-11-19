@@ -73,7 +73,16 @@ fun Throwable.satochipKeyErrorMessageRes(): Int? = satochipErrorMessageRes() ?: 
     is SatochipException.CardReset -> R.string.nc_satochip_card_reset
     is SatochipException.TaprootNotSupported ->
         if (multisig) R.string.nc_satochip_taproot_multisig_not_supported else R.string.nc_satochip_taproot_not_supported
+    is SatochipException.LabelUnreadable -> R.string.nc_satochip_label_unreadable
+    is SatochipException.InvalidLabel -> error.messageRes()
     else -> null
+}
+
+/** Inline error text of a label the card can't take. */
+@StringRes
+fun SatochipPinValidator.LabelError.messageRes(): Int = when (this) {
+    SatochipPinValidator.LabelError.TOO_LONG -> R.string.nc_satochip_label_too_long
+    SatochipPinValidator.LabelError.RESERVED -> R.string.nc_satochip_label_reserved
 }
 
 /**

@@ -9,6 +9,8 @@ import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.nunchuk.android.compose.NunchukThemeContent
 import com.nunchuk.android.core.satochip.SatochipLocalMatch
+import com.nunchuk.android.signer.components.details.satochip.SatochipChangeLabelScreen
+import com.nunchuk.android.signer.components.details.satochip.SatochipChangePinScreen
 import com.nunchuk.android.signer.components.name.SetKeyNameScreen
 import com.nunchuk.android.signer.satochip.setup.SatochipAttemptLimitDialog
 import com.nunchuk.android.signer.satochip.setup.SatochipBackupSeedScreen
@@ -64,6 +66,10 @@ class SatochipScreenshotTest {
     private val softwareTypeChange = hardwareTypeChange.copy(existingType = SignerType.SOFTWARE, isSoftware = true)
 
     @Test fun intro() = capture("intro") { SatochipIntroScreen() }
+    @Test fun changePin() = capture("change-pin") { SatochipChangePinScreen() }
+    @Test fun changePinDark() = capture("change-pin", isDark = true) { SatochipChangePinScreen() }
+    @Test fun changeLabel() = capture("change-label") { SatochipChangeLabelScreen(label = "My Satochip") }
+    @Test fun changeLabelDark() = capture("change-label", isDark = true) { SatochipChangeLabelScreen(label = "My Satochip") }
     @Test fun introDark() = capture("intro", isDark = true) { SatochipIntroScreen() }
     @Test fun name() = capture("name") { SetKeyNameScreen(defaultName = "Satochip") }
     @Test fun nameDark() = capture("name", isDark = true) { SetKeyNameScreen(defaultName = "Satochip") }

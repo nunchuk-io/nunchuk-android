@@ -32,6 +32,42 @@ class SatochipNfcControllerTest {
     }
 
     @Test
+    fun `start with a PIN from a form scans right away`() {
+        assertTrue(controller.start(REQUEST, pin = "1234"))
+
+        assertEquals("1234", controller.pin)
+        assertEquals(REQUEST, controller.requestCode)
+        assertEquals(SatochipNfcController.State(scan = Scan.Waiting), controller.state.value)
+        assertEquals(Event.StartScan(REQUEST), nextEvent())
+    }
+
+    @Test
+    fun `start with an invalid PIN or while a command runs does nothing`() {
+        assertFalse(controller.start(REQUEST, pin = "12"))
+        assertEquals(SatochipNfcController.State(), controller.state.value)
+
+        controller.start(REQUEST, pin = "1234")
+        nextEvent()
+        controller.onTagDiscovered()
+        assertFalse(controller.start(REQUEST + 1, pin = "5678"))
+        assertEquals("1234", controller.pin)
+        assertEquals(REQUEST, controller.requestCode)
+    }
+
+    @Test
+    fun `a wrong PIN from a form asks for it again in the dialog`() {
+        controller.start(REQUEST, pin = "1234")
+        controller.onTagDiscovered()
+
+        assertTrue(controller.onFailure(SatochipException.IncorrectPin(3)))
+
+        assertEquals(PinDialog.Enter(remainingAttempts = 3), controller.state.value.pinDialog)
+        assertNull(controller.pin)
+        assertTrue(controller.confirmPin("4321"))
+        assertEquals("4321", controller.pin)
+    }
+
+    @Test
     fun `an invalid PIN is not accepted`() {
         controller.start(REQUEST)
 

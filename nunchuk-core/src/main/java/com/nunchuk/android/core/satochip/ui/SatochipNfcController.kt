@@ -86,6 +86,20 @@ class SatochipNfcController {
         return true
     }
 
+    /**
+     * Starts an action whose PIN the screen collected itself (a form with a PIN field): scans
+     * right away with [pin], without the PIN dialog. A wrong PIN still asks for it again in the
+     * dialog. Returns false (and does nothing) while a command runs or when [pin] is invalid.
+     */
+    fun start(requestCode: Int, pin: String): Boolean {
+        if (_state.value.scan is Scan.InProgress || !SatochipPinValidator.isValidPin(pin)) return false
+        this.requestCode = requestCode
+        this.pin = pin
+        _state.value = State(scan = Scan.Waiting)
+        _event.trySend(Event.StartScan(requestCode))
+        return true
+    }
+
     /** False (and nothing happens) when [pin] is not a valid Satochip PIN. */
     fun confirmPin(pin: String): Boolean {
         if (requestCode == 0 || !SatochipPinValidator.isValidPin(pin)) return false

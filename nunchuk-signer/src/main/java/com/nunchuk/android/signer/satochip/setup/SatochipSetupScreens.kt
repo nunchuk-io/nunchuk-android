@@ -572,7 +572,7 @@ private fun SetupScaffold(
             .navigationBarsPadding()
             .imePadding(),
         topBar = {
-            NcTopAppBar(modifier = Modifier.statusBarsPadding(), title = title, onBackPress = onBack)
+            NcTopAppBar(modifier = Modifier.statusBarsPadding(), title = title, textStyle = NunchukTheme.typography.titleLarge, onBackPress = onBack)
         },
         bottomBar = bottomBar,
     ) { innerPadding ->
