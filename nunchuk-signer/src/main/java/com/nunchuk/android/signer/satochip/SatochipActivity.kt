@@ -155,7 +155,14 @@ class SatochipActivity : BaseComposeNfcActivity() {
                     }
                 }
 
-                SatochipNfcDialogs(nfcViewModel.satochip)
+                SatochipNfcDialogs(
+                    nfcViewModel = nfcViewModel,
+                    // The card is blank again: set it up from the PIN, in this screen.
+                    onSetUpCard = {
+                        setupViewModel.clear()
+                        navController.navigateToSatochipSetup(needsPin = true)
+                    },
+                )
 
                 state.typeChange?.let { typeChange ->
                     SatochipTypeChangeDialog(

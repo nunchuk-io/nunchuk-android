@@ -175,6 +175,15 @@ class SatochipViewModelTest {
     }
 
     @Test
+    fun `set up card after a factory reset opens Set up PIN without a status scan`() = runTest(dispatcher) {
+        val vm = viewModel(SatochipArgs.afterFactoryReset())
+        val events = events(vm)
+        vm.routeScannedStatus()
+        assertEquals(listOf(SatochipEvent.OpenSetupPin), events)
+        coVerify(exactly = 0) { getStatus.invoke(any()) }
+    }
+
+    @Test
     fun `a lost card is reported by the controller, not as a screen error`() = runTest(dispatcher) {
         val vm = viewModel()
         val events = events(vm)

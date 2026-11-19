@@ -4,10 +4,12 @@ import android.nfc.tech.IsoDep
 import com.nunchuk.android.core.R as CoreR
 import com.nunchuk.android.core.domain.satochip.ChangeSatochipPinUseCase
 import com.nunchuk.android.core.domain.satochip.GetSatochipLabelUseCase
+import com.nunchuk.android.core.domain.satochip.ResetSatochipSeedUseCase
 import com.nunchuk.android.core.domain.satochip.SetSatochipLabelUseCase
 import com.nunchuk.android.core.domain.satochip.TopUpSatochipXpubUseCase
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_CHANGE_PIN
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_LABEL
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_RESET_SEED
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_TOP_UP
 import com.nunchuk.android.core.satochip.SatochipException
 import com.nunchuk.android.core.satochip.SatochipPinValidator
@@ -16,6 +18,7 @@ import com.nunchuk.android.core.satochip.ui.SatochipNfcController.PinDialog
 import com.nunchuk.android.core.satochip.ui.SatochipNfcController.Scan
 import com.nunchuk.android.signer.components.details.satochip.SatochipKeyViewModel.ChangePinError
 import com.nunchuk.android.signer.components.details.satochip.SatochipKeyViewModel.Event
+import com.nunchuk.android.signer.components.details.satochip.SatochipKeyViewModel.ResetSeedDialog
 import com.nunchuk.android.signer.components.details.satochip.SatochipKeyViewModel.Screen
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -43,6 +46,7 @@ class SatochipKeyViewModelTest {
     private val changePin = mockk<ChangeSatochipPinUseCase>()
     private val getLabel = mockk<GetSatochipLabelUseCase>()
     private val setLabel = mockk<SetSatochipLabelUseCase>()
+    private val resetSeed = mockk<ResetSatochipSeedUseCase>()
     private val isoDep = mockk<IsoDep>(relaxed = true)
     private val controller = SatochipNfcController()
 
@@ -52,7 +56,7 @@ class SatochipKeyViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = SatochipKeyViewModel(topUp, changePin, getLabel, setLabel)
+    private fun viewModel() = SatochipKeyViewModel(topUp, changePin, getLabel, setLabel, resetSeed)
 
     private fun TestScope.events(vm: SatochipKeyViewModel): List<Event> {
         val events = mutableListOf<Event>()
@@ -294,6 +298,84 @@ class SatochipKeyViewModelTest {
 
         coVerify(exactly = 2) { getLabel.invoke(any()) }
         coVerify(exactly = 0) { setLabel.invoke(any()) }
+    }
+
+    // endregion
+
+    // region Reset seed
+
+    @Test
+    fun `reset seed asks to confirm, then the PIN, then erases the key's card and shows Seed reset`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        val data = slot<ResetSatochipSeedUseCase.Data>()
+        coEvery { resetSeed.invoke(capture(data)) } returns Result.success(Unit)
+
+        vm.requestResetSeed()
+        assertEquals(ResetSeedDialog.CONFIRM, vm.resetSeedDialog.value)
+        vm.confirmResetSeed(controller)
+        assertEquals(ResetSeedDialog.HIDDEN, vm.resetSeedDialog.value)
+        assertEquals(REQUEST_SATOCHIP_RESET_SEED, controller.requestCode)
+        assertEquals(PinDialog.Enter(), controller.state.value.pinDialog)
+
+        controller.confirmPin(PIN)
+        controller.onTagDiscovered()
+        vm.resetSeed(isoDep, controller, XFP)
+
+        assertEquals(PIN, data.captured.pin)
+        assertEquals(XFP, data.captured.expectedXfp)
+        assertEquals(ResetSeedDialog.DONE, vm.resetSeedDialog.value)
+        assertEquals(SatochipNfcController.State(), controller.state.value)
+        assertTrue(events.isEmpty())
+
+        vm.dismissResetSeed()
+        assertEquals(ResetSeedDialog.HIDDEN, vm.resetSeedDialog.value)
+    }
+
+    @Test
+    fun `cancel at the reset seed confirmation starts nothing`() {
+        val vm = viewModel()
+        vm.requestResetSeed()
+        vm.dismissResetSeed()
+        assertEquals(ResetSeedDialog.HIDDEN, vm.resetSeedDialog.value)
+        assertEquals(0, controller.requestCode)
+    }
+
+    @Test
+    fun `reset seed on another card shows the wrong card message`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        coEvery { resetSeed.invoke(any()) } returns Result.failure(SatochipException.WrongCard())
+        vm.requestResetSeed()
+        vm.confirmResetSeed(controller)
+        controller.confirmPin(PIN)
+        controller.onTagDiscovered()
+
+        vm.resetSeed(isoDep, controller, XFP)
+
+        assertEquals(ResetSeedDialog.HIDDEN, vm.resetSeedDialog.value)
+        assertEquals(listOf(Event.Error(CoreR.string.nc_satochip_wrong_card, null)), events)
+    }
+
+    @Test
+    fun `reset seed with a wrong PIN asks again, a blocked PIN shows the blocked dialog`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = events(vm)
+        coEvery { resetSeed.invoke(any()) } returns Result.failure(SatochipException.IncorrectPin(1))
+        vm.confirmResetSeed(controller)
+        controller.confirmPin(PIN)
+        controller.onTagDiscovered()
+        vm.resetSeed(isoDep, controller, XFP)
+        assertEquals(PinDialog.Enter(remainingAttempts = 1), controller.state.value.pinDialog)
+
+        coEvery { resetSeed.invoke(any()) } returns Result.failure(SatochipException.PinBlocked(resetSupported = true))
+        controller.confirmPin(PIN)
+        controller.onTagDiscovered()
+        vm.resetSeed(isoDep, controller, XFP)
+
+        assertEquals(PinDialog.Blocked(resetSupported = true), controller.state.value.pinDialog)
+        assertEquals(ResetSeedDialog.HIDDEN, vm.resetSeedDialog.value)
+        assertTrue(events.isEmpty())
     }
 
     // endregion

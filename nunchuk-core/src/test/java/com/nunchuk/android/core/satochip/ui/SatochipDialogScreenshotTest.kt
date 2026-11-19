@@ -68,6 +68,18 @@ class SatochipDialogScreenshotTest {
     @Test fun blockedResetDark() = capture("pin-blocked-reset", isDark = true) { SatochipPinBlockedDialogContent(resetSupported = true) }
     @Test fun blockedNoReset() = capture("pin-blocked-no-reset") { SatochipPinBlockedDialogContent(resetSupported = false) }
     @Test fun blockedNoResetDark() = capture("pin-blocked-no-reset", isDark = true) { SatochipPinBlockedDialogContent(resetSupported = false) }
+    @Test fun resetSeedConfirm() = capture("reset-seed-confirm") { SatochipResetSeedConfirmDialogContent() }
+    @Test fun resetSeedConfirmDark() = capture("reset-seed-confirm", isDark = true) { SatochipResetSeedConfirmDialogContent() }
+    @Test fun seedReset() = capture("seed-reset") { SatochipSeedResetDialogContent() }
+    @Test fun seedResetDark() = capture("seed-reset", isDark = true) { SatochipSeedResetDialogContent() }
+    @Test fun factoryResetConfirm() = capture("factory-reset-confirm") { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.Confirm) }
+    @Test fun factoryResetConfirmDark() = capture("factory-reset-confirm", isDark = true) { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.Confirm) }
+    @Test fun factoryResetRemoveCard() = capture("factory-reset-remove-card") { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.RemoveCard(2)) }
+    @Test fun factoryResetRemoveCardDark() = capture("factory-reset-remove-card", isDark = true) { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.RemoveCard(2)) }
+    @Test fun factoryResetDone() = capture("factory-reset-done") { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.Done) }
+    @Test fun factoryResetDoneDark() = capture("factory-reset-done", isDark = true) { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.Done) }
+    @Test fun factoryResetUnavailable() = capture("factory-reset-unavailable") { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.Unavailable) }
+    @Test fun factoryResetUnavailableDark() = capture("factory-reset-unavailable", isDark = true) { SatochipFactoryResetDialogContent(SatochipFactoryResetViewModel.Dialog.Unavailable) }
 
     @Test
     fun scanDialogStates() {

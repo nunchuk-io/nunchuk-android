@@ -47,5 +47,12 @@ data class SatochipArgs(
         const val EXTRA_ARGS = "EXTRA_SATOCHIP_ARGS"
 
         fun from(intent: Intent): SatochipArgs = intent.parcelable(EXTRA_ARGS) ?: SatochipArgs()
+
+        /** Set up a card that was just factory reset: starts at Set up PIN, without the intro and status scan. */
+        fun afterFactoryReset(): SatochipArgs =
+            SatochipArgs(scannedStatus = SatochipScannedStatus(setupDone = false, seeded = false))
+
+        /** Set up a seed again on a card whose seed was reset (the PIN is kept). */
+        fun afterSeedReset(): SatochipArgs = SatochipArgs(flow = SatochipFlow.SETUP_RESUME)
     }
 }

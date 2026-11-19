@@ -78,6 +78,7 @@ import com.nunchuk.android.core.ledger.LedgerSignMessageSheet
 import com.nunchuk.android.core.nfc.BaseComposeNfcActivity
 import com.nunchuk.android.core.nfc.BaseNfcActivity
 import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.util.TrezorCallbackHolder
 import com.nunchuk.android.core.util.copyToClipboard
@@ -126,7 +127,10 @@ class SignMessageActivity : BaseComposeNfcActivity() {
             val state by viewModel.state.collectAsStateWithLifecycle()
             NunchukTheme {
                 dialogs.Content()
-                SatochipNfcDialogs(nfcViewModel.satochip)
+                SatochipNfcDialogs(
+                    nfcViewModel = nfcViewModel,
+                    onSetUpCard = { navigator.openSatochipScreen(this@SignMessageActivity, SatochipArgs.afterFactoryReset()) },
+                )
                 SignMessageContent(
                     defaultPath = state.defaultPath,
                     isPathEditable = state.isPathEditable,

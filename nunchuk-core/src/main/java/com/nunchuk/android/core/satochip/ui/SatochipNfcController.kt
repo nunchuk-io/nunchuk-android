@@ -159,6 +159,11 @@ class SatochipNfcController {
         }
     }
 
+    /** Posts an error toast for this action (shown by the NFC base activity). */
+    fun showMessage(@StringRes messageRes: Int) {
+        _event.trySend(Event.Message(messageRes))
+    }
+
     private fun reset() {
         pin = null
         requestCode = 0

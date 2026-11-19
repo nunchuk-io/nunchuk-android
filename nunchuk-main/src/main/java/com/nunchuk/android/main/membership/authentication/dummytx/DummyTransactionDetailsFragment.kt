@@ -50,6 +50,7 @@ import com.nunchuk.android.core.domain.membership.TargetAction
 import com.nunchuk.android.core.ledger.LedgerSignPsbtSheet
 import com.nunchuk.android.core.nfc.BaseNfcActivity
 import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.BasePortalActivity
 import com.nunchuk.android.core.nfc.NfcActionListener
@@ -180,7 +181,10 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                             onShowMore = { handleMenuMore() }
                         )
 
-                        SatochipNfcDialogs(nfcViewModel.satochip)
+                        SatochipNfcDialogs(
+                            nfcViewModel = nfcViewModel,
+                            onSetUpCard = { navigator.openSatochipScreen(requireActivity(), SatochipArgs.afterFactoryReset()) },
+                        )
 
                         if (openTrezorSuiteDeeplink != null) {
                             NcConfirmationDialog(

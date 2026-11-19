@@ -50,9 +50,14 @@ import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_VIEW_B
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_CHANGE_PIN
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_HEALTH_CHECK
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_LABEL
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_RESET_SEED
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_TOP_UP
 import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.SatochipFactoryResetViewModel
 import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
+import com.nunchuk.android.core.satochip.ui.SatochipResetSeedConfirmDialog
+import com.nunchuk.android.core.satochip.ui.SatochipSeedResetDialog
 import com.nunchuk.android.core.nfc.NfcScanInfo
 import com.nunchuk.android.core.nfc.PortalDeviceEvent
 import com.nunchuk.android.core.util.TrezorCallbackHolder
@@ -106,6 +111,7 @@ class SignerInfoActivity : BaseComposePortalActivity() {
 
     private val viewModel: SignerInfoViewModel by viewModels()
     private val satochipKeyViewModel: SatochipKeyViewModel by viewModels()
+    private val satochipFactoryResetViewModel: SatochipFactoryResetViewModel by viewModels()
     private val args by lazy { SignerInfoArgs.fromBundle(requireNotNull(intent.extras)) }
     private var showWallets by mutableStateOf(false)
     private val walletsViewModel: WalletsBottomSheetViewModel by viewModels()
@@ -148,10 +154,16 @@ class SignerInfoActivity : BaseComposePortalActivity() {
         val isPrimaryKey =
             uiState.masterSigner?.let { viewModel.isPrimaryKey(it.device.masterFingerprint) } == true
         val satochipScreen by satochipKeyViewModel.screen.collectAsStateWithLifecycle()
+        val resetSeedDialog by satochipKeyViewModel.resetSeedDialog.collectAsStateWithLifecycle()
         NunchukTheme {
             WalletSelectionSheet()
             dialogs.Content()
-            SatochipNfcDialogs(nfcViewModel.satochip)
+            SatochipNfcDialogs(
+                nfcViewModel = nfcViewModel,
+                onSetUpCard = { openSatochipSetup(SatochipArgs.afterFactoryReset()) },
+                factoryReset = satochipFactoryResetViewModel,
+            )
+            SatochipResetSeedDialogs(resetSeedDialog)
             if (satochipScreen != SatochipKeyViewModel.Screen.None) {
                 SatochipKeyScreen(satochipScreen)
                 return@NunchukTheme
@@ -276,6 +288,26 @@ class SignerInfoActivity : BaseComposePortalActivity() {
         }
     }
 
+    /** "Reset seed?" and "Seed reset" of a Satochip key. */
+    @Composable
+    private fun SatochipResetSeedDialogs(dialog: SatochipKeyViewModel.ResetSeedDialog) {
+        when (dialog) {
+            SatochipKeyViewModel.ResetSeedDialog.HIDDEN -> Unit
+            SatochipKeyViewModel.ResetSeedDialog.CONFIRM -> SatochipResetSeedConfirmDialog(
+                onCancel = satochipKeyViewModel::dismissResetSeed,
+                onReset = { satochipKeyViewModel.confirmResetSeed(nfcViewModel.satochip) },
+            )
+
+            SatochipKeyViewModel.ResetSeedDialog.DONE -> SatochipSeedResetDialog(
+                onClose = satochipKeyViewModel::dismissResetSeed,
+                onSetUpSeed = {
+                    satochipKeyViewModel.dismissResetSeed()
+                    openSatochipSetup(SatochipArgs.afterSeedReset())
+                },
+            )
+        }
+    }
+
     /** Change PIN / Change label of a Satochip key, shown over Key Info. */
     @Composable
     private fun SatochipKeyScreen(screen: SatochipKeyViewModel.Screen) {
@@ -382,10 +414,15 @@ class SignerInfoActivity : BaseComposePortalActivity() {
             signerType == SignerType.SOFTWARE ||
             viewModel.isInAppHardwareSigner()
 
-    // Placeholders: the reset flows come with their own screens.
-    private fun onSatochipResetSeed() = dialogs.info(message = getString(CoreR.string.nc_satochip_option_unavailable))
+    private fun onSatochipResetSeed() = satochipKeyViewModel.requestResetSeed()
 
-    private fun onSatochipFactoryReset() = dialogs.info(message = getString(CoreR.string.nc_satochip_option_unavailable))
+    private fun onSatochipFactoryReset() = satochipFactoryResetViewModel.request()
+
+    /** Opens the Satochip setup; it ends on the key's Key Info, so this one closes. */
+    private fun openSatochipSetup(args: SatochipArgs) {
+        navigator.openSatochipScreen(this, args)
+        finish()
+    }
 
     private fun onChangeCvcOptionClicked() {
         viewModel.state.value.masterSigner?.id?.let { masterSignerId ->
@@ -467,6 +504,9 @@ class SignerInfoActivity : BaseComposePortalActivity() {
         }
         observeSatochipScan(REQUEST_SATOCHIP_LABEL) { isoDep, masterSigner ->
             satochipKeyViewModel.onLabelScanned(isoDep, nfcViewModel.satochip, masterSigner.id)
+        }
+        observeSatochipScan(REQUEST_SATOCHIP_RESET_SEED) { isoDep, masterSigner ->
+            satochipKeyViewModel.resetSeed(isoDep, nfcViewModel.satochip, masterSigner.id)
         }
         flowObserver(satochipKeyViewModel.event, collector = ::handleSatochipKeyEvent)
 

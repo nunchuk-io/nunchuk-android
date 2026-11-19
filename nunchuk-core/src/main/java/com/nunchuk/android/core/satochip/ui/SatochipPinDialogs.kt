@@ -2,6 +2,7 @@ package com.nunchuk.android.core.satochip.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -99,8 +100,8 @@ internal fun SatochipPinDialogContent(
     var pin by remember { mutableStateOf(initialPin) }
     val isValid = SatochipPinValidator.isValidPin(pin)
     val focusRequester = remember { FocusRequester() }
-    DialogCard {
-        DialogTitle(stringResource(R.string.nc_enter_pin))
+    SatochipDialogCard {
+        SatochipDialogTitle(stringResource(R.string.nc_enter_pin))
         remainingAttempts?.let {
             Text(
                 modifier = Modifier
@@ -127,7 +128,7 @@ internal fun SatochipPinDialogContent(
             // Kept as typed (or pasted): an overlong PIN disables Confirm rather than being cut.
             onValueChange = { pin = it },
         )
-        DialogButtons(
+        SatochipDialogButtons(
             negativeText = stringResource(R.string.nc_text_cancel),
             onNegative = onCancel,
             positiveText = stringResource(R.string.nc_text_confirm),
@@ -168,8 +169,8 @@ internal fun SatochipPinBlockedDialogContent(
     onClose: () -> Unit = {},
     onResetCard: () -> Unit = {},
 ) {
-    DialogCard {
-        DialogTitle(stringResource(R.string.nc_satochip_pin_blocked))
+    SatochipDialogCard {
+        SatochipDialogTitle(stringResource(R.string.nc_satochip_pin_blocked))
         Text(
             modifier = Modifier
                 .fillMaxWidth()
@@ -181,7 +182,7 @@ internal fun SatochipPinBlockedDialogContent(
             textAlign = TextAlign.Center,
         )
         if (resetSupported && showResetAction) {
-            DialogButtons(
+            SatochipDialogButtons(
                 negativeText = stringResource(R.string.nc_text_close),
                 onNegative = onClose,
                 positiveText = stringResource(R.string.nc_satochip_reset_card),
@@ -209,7 +210,7 @@ private fun satochipIncorrectPinMessage(remainingAttempts: Int): String =
     }
 
 @Composable
-private fun DialogCard(content: @Composable () -> Unit) {
+internal fun SatochipDialogCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .background(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(24.dp))
@@ -222,12 +223,12 @@ private fun DialogCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DialogTitle(text: String) {
+internal fun SatochipDialogTitle(text: String) {
     Text(text = text, style = NunchukTheme.typography.title, fontWeight = FontWeight.Bold)
 }
 
 @Composable
-private fun DialogButtons(
+internal fun SatochipDialogButtons(
     negativeText: String,
     onNegative: () -> Unit,
     positiveText: String,

@@ -7,10 +7,12 @@ import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.core.R as CoreR
 import com.nunchuk.android.core.domain.satochip.ChangeSatochipPinUseCase
 import com.nunchuk.android.core.domain.satochip.GetSatochipLabelUseCase
+import com.nunchuk.android.core.domain.satochip.ResetSatochipSeedUseCase
 import com.nunchuk.android.core.domain.satochip.SetSatochipLabelUseCase
 import com.nunchuk.android.core.domain.satochip.TopUpSatochipXpubUseCase
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_CHANGE_PIN
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_LABEL
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_RESET_SEED
 import com.nunchuk.android.core.satochip.SatochipException
 import com.nunchuk.android.core.satochip.SatochipPinValidator
 import com.nunchuk.android.core.satochip.ui.SatochipActionResult
@@ -25,7 +27,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Key management of a Satochip key on Key Info: top up XPUBs, change PIN and change label. Each
+ * Key management of a Satochip key on Key Info: top up XPUBs, change PIN, change label and reset
+ * seed (factory reset is the shared `SatochipFactoryResetViewModel`). Each
  * card action is one scan through the activity's [SatochipNfcController].
  *
  * The PINs are kept in memory only (never in saved state) and dropped when the screen closes.
@@ -37,6 +40,7 @@ internal class SatochipKeyViewModel @Inject constructor(
     private val changeSatochipPinUseCase: ChangeSatochipPinUseCase,
     private val getSatochipLabelUseCase: GetSatochipLabelUseCase,
     private val setSatochipLabelUseCase: SetSatochipLabelUseCase,
+    private val resetSatochipSeedUseCase: ResetSatochipSeedUseCase,
 ) : ViewModel() {
 
     sealed interface Screen {
@@ -44,6 +48,9 @@ internal class SatochipKeyViewModel @Inject constructor(
         data object ChangePin : Screen
         data class ChangeLabel(val label: String) : Screen
     }
+
+    /** Dialogs of the reset-seed flow. */
+    enum class ResetSeedDialog { HIDDEN, CONFIRM, DONE }
 
     sealed interface Event {
         data class Success(@param:StringRes val messageRes: Int) : Event
@@ -54,6 +61,9 @@ internal class SatochipKeyViewModel @Inject constructor(
 
     private val _screen = MutableStateFlow<Screen>(Screen.None)
     val screen = _screen.asStateFlow()
+
+    private val _resetSeedDialog = MutableStateFlow(ResetSeedDialog.HIDDEN)
+    val resetSeedDialog = _resetSeedDialog.asStateFlow()
 
     private val _event = MutableSharedFlow<Event>()
     val event = _event.asSharedFlow()
@@ -176,6 +186,38 @@ internal class SatochipKeyViewModel @Inject constructor(
             if (result is SatochipActionResult.Success) closeScreen()
             emitResult(result, CoreR.string.nc_satochip_label_changed)
         }
+    }
+
+    // endregion
+
+    // region Reset seed
+
+    fun requestResetSeed() {
+        _resetSeedDialog.value = ResetSeedDialog.CONFIRM
+    }
+
+    /** "Reset seed" confirmed: PIN dialog, then the scan. */
+    fun confirmResetSeed(controller: SatochipNfcController) {
+        _resetSeedDialog.value = ResetSeedDialog.HIDDEN
+        controller.start(REQUEST_SATOCHIP_RESET_SEED)
+    }
+
+    /** Erases the seed of the key's card (another card is refused); the local key stays. */
+    fun resetSeed(isoDep: IsoDep, controller: SatochipNfcController, masterId: String) {
+        viewModelScope.launch {
+            val result = controller.runSatochipAction { pin ->
+                resetSatochipSeedUseCase(ResetSatochipSeedUseCase.Data(isoDep = isoDep, pin = pin, expectedXfp = masterId))
+            }
+            if (result is SatochipActionResult.Success) {
+                _resetSeedDialog.value = ResetSeedDialog.DONE
+            } else {
+                emitResult(result, successRes = null)
+            }
+        }
+    }
+
+    fun dismissResetSeed() {
+        _resetSeedDialog.value = ResetSeedDialog.HIDDEN
     }
 
     // endregion

@@ -1054,7 +1054,26 @@
     <string name="nc_satochip_label_unreadable">Couldn’t read the card label. Try again.</string>
     <string name="nc_satochip_reset_seed">Reset seed</string>
     <string name="nc_satochip_factory_reset">Factory reset</string>
-    <string name="nc_satochip_option_unavailable">This option isn’t available yet.</string>
+    <string name="nc_satochip_reset_seed_title">Reset seed?</string>
+    <string name="nc_satochip_reset_seed_desc">This erases the seed and derived keys from your Satochip. Your PIN and card label stay unchanged.\n\nTo use this key again, you need your original seed phrase and passphrase, if used. Make sure you have your backup.</string>
+    <string name="nc_satochip_seed_reset_title">Seed reset</string>
+    <string name="nc_satochip_seed_reset_desc">The seed has been erased from your card. Your PIN is unchanged.\n\nSet up a seed before using the card again.</string>
+    <string name="nc_satochip_set_up_seed">Set up seed</string>
+    <string name="nc_satochip_factory_reset_title">Factory reset Satochip?</string>
+    <string name="nc_satochip_factory_reset_desc">This permanently erases the key, PIN and all card settings.\n\nTo restore the same key, you need your seed phrase and passphrase, if used. Make sure you have your backup before continuing.</string>
+    <string name="nc_satochip_reset_card_confirm">Reset card</string>
+    <string name="nc_satochip_remove_card_title">Remove your card</string>
+    <plurals name="nc_satochip_remove_card_desc">
+        <item quantity="one">%d reset scan remaining.\n\nMove your Satochip away from your phone’s NFC antenna. Then tap Continue to scan again.</item>
+        <item quantity="other">%d reset scans remaining.\n\nMove your Satochip away from your phone’s NFC antenna. Then tap Continue to scan again.</item>
+    </plurals>
+    <string name="nc_satochip_card_reset_title">Card reset</string>
+    <string name="nc_satochip_card_reset_desc">Your Satochip is ready to set up again.\n\nTo restore the same key, import your original seed phrase and use the same passphrase, if you had one.</string>
+    <string name="nc_satochip_set_up_card">Set up card</string>
+    <string name="nc_satochip_reset_stopped">Reset stopped. Move the card away from your phone before trying again.</string>
+    <string name="nc_satochip_factory_reset_unavailable_title">Factory reset is unavailable</string>
+    <string name="nc_satochip_factory_reset_unavailable_desc">This card’s firmware does not support factory reset.\n\nRecover the key on another device using your seed phrase and passphrase, if used.</string>
+    <string name="nc_satochip_factory_reset_failed">Couldn’t reset the card. Try again.</string>
     <string name="nc_satochip_key_removed">Key has been removed</string>
     <string name="nc_wallet_customize_address_type">Customize address type</string>
     <string name="nc_enter_your_wallet_name">Enter your wallet name</string>

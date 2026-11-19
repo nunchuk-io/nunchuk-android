@@ -69,6 +69,7 @@ import com.nunchuk.android.core.bitbox.BitBoxSignPsbtSheet
 import com.nunchuk.android.core.ledger.LedgerSignPsbtSheet
 import com.nunchuk.android.core.nfc.BaseNfcActivity
 import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.BasePortalActivity
 import com.nunchuk.android.core.nfc.NfcActionListener
@@ -115,7 +116,10 @@ class CheckSignMessageFragment : Fragment() {
             setContent {
                 CheckSignMessageScreen(walletAuthenticationViewModel)
                 NunchukTheme {
-                    SatochipNfcDialogs(nfcViewModel.satochip)
+                    SatochipNfcDialogs(
+                        nfcViewModel = nfcViewModel,
+                        onSetUpCard = { navigator.openSatochipScreen(requireActivity(), SatochipArgs.afterFactoryReset()) },
+                    )
                 }
 
                 // Ledger and BitBox sign the dummy tx PSBT in-app; the signature is extracted

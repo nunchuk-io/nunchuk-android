@@ -29,6 +29,7 @@ import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_MK4_IMPORT
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_SIGN_TRANSACTION
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_SIGN_TX
 import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.PortalDeviceEvent
 import com.nunchuk.android.core.nfc.RbfType
@@ -311,7 +312,10 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                     )
                 }
 
-                SatochipNfcDialogs(nfcViewModel.satochip)
+                SatochipNfcDialogs(
+                    nfcViewModel = nfcViewModel,
+                    onSetUpCard = { navigator.openSatochipScreen(this@TransactionDetailComposeActivity, SatochipArgs.afterFactoryReset()) },
+                )
 
                 // The Ledger and BitBox sheets sign + import the PSBT themselves; on success
                 // just let the ViewModel refresh and report it like any other signer, so the
