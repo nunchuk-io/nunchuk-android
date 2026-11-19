@@ -30,7 +30,7 @@ class SatochipTaprootTweakTest {
         val commandSet = mockk<SatochipCommandSet>()
         val tweak = slot<ByteArray>()
         every { commandSet.cardTaprootTweakPrivateKey(3, capture(tweak), true) } returns tweakedKey
-        val session = SatochipCardSession(commandSet, NoCard(), resetSupported = { true })
+        val session = SatochipCommandSession(commandSet, NoCard(), resetSupported = { true })
 
         val result = session.taprootTweakPrivateKey(3, ByteArray(0), true)
 

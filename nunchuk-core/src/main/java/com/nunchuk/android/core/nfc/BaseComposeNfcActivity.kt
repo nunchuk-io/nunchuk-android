@@ -31,6 +31,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nunchuk.android.core.R
+import com.nunchuk.android.core.satochip.ui.SatochipScanShortcut
 import com.nunchuk.android.core.base.BaseComposeShareSaveFileActivity
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.EXTRA_REQUEST_NFC_CODE
 import com.nunchuk.android.core.util.isValidCvc
@@ -38,10 +39,16 @@ import com.nunchuk.android.widget.NCInfoDialog
 import com.nunchuk.android.widget.NCInputDialog
 import com.nunchuk.android.widget.NUMBER_TYPE
 import kotlinx.coroutines.launch
+import java.util.Optional
+import javax.inject.Inject
 
 abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcActionListener {
     protected val nfcViewModel: NfcViewModel by viewModels()
     private var requestCode: Int = 0
+
+    /** Extra action of the Satochip scan prompt, when the build type binds one. */
+    @Inject
+    lateinit var satochipScanShortcut: Optional<SatochipScanShortcut>
 
     private val nfcDiscovery: NfcDiscoveryDelegate by lazy(LazyThreadSafetyMode.NONE) {
         NfcDiscoveryDelegate(this, ::onNfcTagDiscovered)
@@ -143,11 +150,13 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
 
     override fun startNfcFlow(requestCode: Int, description: String) {
         this.requestCode = requestCode
-        if (!nfcDiscovery.isSupported) {
+        // A scan shortcut completes Satochip scans without the reader, so it needs no NFC.
+        val hasShortcut = scanShortcutFor(requestCode) != null
+        if (!nfcDiscovery.isSupported && !hasShortcut) {
             nfcUnsupportedDialog.show()
             return
         }
-        if (nfcDiscovery.isEnabled) {
+        if (nfcDiscovery.isEnabled || hasShortcut) {
             if (shouldShowInputCvcFirst(requestCode)) {
                 showInputCvcDialog(descMessage = description)
             } else {
@@ -171,8 +180,20 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
         } else {
             askScanNfcDialog.update(message = getString(R.string.nc_hold_your_device_near_the_nfc))
         }
+        val shortcut = scanShortcutFor(requestCode)
+        val scanRequestCode = requestCode
+        askScanNfcDialog.setExtraAction(shortcut?.label(this)) {
+            shortcut?.onClick(this) { tag ->
+                if (askScanNfcDialog.isShowing && !satochipScan.isCommandRunning) {
+                    onNfcTagDiscovered(scanRequestCode, tag, emptyList())
+                }
+            }
+        }
         askScanNfcDialog.show()
     }
+
+    private fun scanShortcutFor(requestCode: Int): SatochipScanShortcut? =
+        satochipScanShortcut.orElse(null)?.takeIf { isSatochipRequest(requestCode) }
 
     private fun navigateTurnOnNfc() {
         requestEnableNfc.launch(Intent(this, TurnOnNfcActivity::class.java))

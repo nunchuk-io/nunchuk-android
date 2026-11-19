@@ -1,90 +1,29 @@
 package com.nunchuk.android.core.satochip
 
 import com.nunchuk.android.satochip.SatochipCard
-import org.satochip.client.SatochipCommandSet
 
 /**
- * One open, PIN-verified Satochip session, valid only inside [withSatochip]. Implements the native
- * [SatochipCard] callbacks; every 2FA challenge response is `null` (2FA cards are rejected).
+ * One open Satochip session, valid only inside the block given to
+ * [SatochipCardConnector.withSession]: the native [SatochipCard] callbacks plus the raw card
+ * commands the use cases need. PIN arguments are UTF-8 bytes; the caller wipes them.
  *
- * A callback that fails records its typed error, because the native call that invoked it rethrows
- * it as an `NCNativeException`; [withSatochip] then surfaces the recorded error instead.
+ * Failures are [SatochipException] for the typed cases (wrong PIN, blocked PIN, lost card, …).
  */
-class SatochipCardSession internal constructor(
-    private val commandSet: SatochipCommandSet,
-    private val channel: SatochipCardChannel,
-    private val resetSupported: () -> Boolean,
-) : SatochipCard {
+interface SatochipCardSession : SatochipCard {
+    /** Sets the PIN of a blank card with [retries] attempts, then unlocks it for the rest of the session. */
+    fun setupPin(pin: ByteArray, retries: Int)
 
-    @Volatile
-    internal var failure: SatochipException? = null
-        private set
+    fun changePin(oldPin: ByteArray, newPin: ByteArray)
 
     /**
-     * Runs a raw command (setup, label, change PIN, reset seed, …) with the same error mapping as
-     * the callbacks. Throws [SatochipException] for the typed cases, the original error otherwise.
+     * The label as the card returns it: [SatochipPinValidator.LABEL_NONE] when none is set,
+     * [SatochipPinValidator.LABEL_UNKNOWN] or null when it cannot be read.
      */
-    fun <T> command(block: (SatochipCommandSet) -> T): T {
-        val result = try {
-            block(commandSet)
-        } catch (e: Throwable) {
-            throw mapError(e)
-        }
-        // Satochip-Java returns an empty response instead of throwing when the tag is lost.
-        channel.transportError?.let { throw mapError(it) }
-        return result
-    }
+    fun readLabel(): String?
 
-    internal fun mapError(e: Throwable): Throwable {
-        val typed = channel.transportError?.let { SatochipException.CardLost(it) }
-            ?: e.toSatochipExceptionOrNull(resetSupported())
-            ?: return e
-        if (failure == null) failure = typed
-        return typed
-    }
+    /** True when the card stored [label]. */
+    fun writeLabel(label: String): Boolean
 
-    override fun getExtendedKey(path: String): Array<ByteArray> = command {
-        it.cardBip32GetExtendedKey(path, EXTENDED_KEY_FLAGS, null)
-    }
-
-    override fun signTransactionHash(keyNumber: Int, hash: ByteArray): ByteArray = command {
-        it.cardSignTransactionHash(keyNumber.toByte(), hash, null).checkOK().data
-    }
-
-    override fun taprootTweakPrivateKey(keyNumber: Int, tweak: ByteArray, bypass: Boolean): ByteArray = command {
-        it.cardTaprootTweakPrivateKey(keyNumber, tweak, bypass)
-    }
-
-    override fun signSchnorrHash(hash: ByteArray): ByteArray = command {
-        it.cardSignSchnorrHash(hash, null)
-    }
-
-    override fun musig2GenerateNonce(
-        keyNumber: Int,
-        aggPk: ByteArray,
-        msg: ByteArray,
-        extra: ByteArray,
-    ): Array<ByteArray> = command {
-        it.cardMusig2GenerateNonce(keyNumber, aggPk, msg, extra)
-    }
-
-    override fun musig2Sign(
-        keyNumber: Int,
-        secNonce: ByteArray,
-        b: ByteArray,
-        ea: ByteArray,
-        rHasEvenY: Boolean,
-        ggaccIs1: Boolean,
-    ): ByteArray = command {
-        it.cardMusig2Sign(keyNumber, secNonce, b, ea, rHasEvenY, ggaccIs1)
-    }
-
-    override fun importSeed(seed: ByteArray) {
-        command { it.cardBip32ImportSeed(seed).checkOK() }
-    }
-
-    private companion object {
-        /** BIP32 public key derivation, no BIP85 / private key / legacy optimisation flags. */
-        const val EXTENDED_KEY_FLAGS: Byte = 0x40
-    }
+    /** Removes the seed; the card checks [pin] again. */
+    fun resetSeed(pin: ByteArray)
 }
