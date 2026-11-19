@@ -33,7 +33,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.nunchuk.android.core.data.model.QuickWalletParam
+import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.core.nfc.BaseComposeNfcActivity
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_TOPUP_XPUBS
 import com.nunchuk.android.core.sheet.BottomSheetOption
 import com.nunchuk.android.core.sheet.BottomSheetOptionListener
@@ -50,6 +53,9 @@ import com.nunchuk.android.type.SignerType
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.wallet.ConfigureWalletEvent
 import com.nunchuk.android.wallet.ConfigureWalletViewModel
+import com.nunchuk.android.wallet.observeSatochipXpubScan
+import com.nunchuk.android.wallet.showSatochipWalletNotSupported
+import com.nunchuk.android.wallet.showSatochipXpubPrompt
 import com.nunchuk.android.wallet.InputBipPathBottomSheet
 import com.nunchuk.android.wallet.InputBipPathBottomSheetListener
 import com.nunchuk.android.wallet.personal.R
@@ -178,6 +184,14 @@ class TaprootActivity : BaseComposeNfcActivity(), InputBipPathBottomSheetListene
                     onContinue = viewModel::setEnableKeySet
                 )
             }
+            NunchukTheme {
+                SatochipNfcDialogs(
+                    nfcViewModel = nfcViewModel,
+                    onSetUpCard = {
+                        navigator.openSatochipScreen(this@TaprootActivity, SatochipArgs.afterFactoryReset())
+                    },
+                )
+            }
         }
 
         observeEvent()
@@ -201,6 +215,7 @@ class TaprootActivity : BaseComposeNfcActivity(), InputBipPathBottomSheetListene
             )
             nfcViewModel.clearScanInfo()
         }
+        observeSatochipXpubScan(nfcViewModel, viewModel)
     }
 
     private fun handleEvent(event: ConfigureWalletEvent) {
@@ -225,6 +240,8 @@ class TaprootActivity : BaseComposeNfcActivity(), InputBipPathBottomSheetListene
             is ConfigureWalletEvent.RequestCacheTapSignerXpub -> handleCacheXpub(event.signer)
             is ConfigureWalletEvent.CacheTapSignerXpubError -> handleCacheXpubError(event)
             is ConfigureWalletEvent.NfcLoading -> showOrHideNfcLoading(event.isLoading)
+            is ConfigureWalletEvent.RequestSatochipXpub -> showSatochipXpubPrompt(nfcViewModel)
+            is ConfigureWalletEvent.SatochipWalletNotSupported -> showSatochipWalletNotSupported(event.multisig)
             ConfigureWalletEvent.OpenConfigKeySet, ConfigureWalletEvent.ShowEnableKeySet -> Unit
         }
     }

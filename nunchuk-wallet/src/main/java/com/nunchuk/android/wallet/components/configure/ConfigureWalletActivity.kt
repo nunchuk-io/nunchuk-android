@@ -23,9 +23,15 @@ import android.content.Context
 import android.content.Intent
 import android.nfc.tech.IsoDep
 import android.os.Bundle
+import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
+import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.core.nfc.BaseNfcActivity
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.sheet.BottomSheetOption
 import com.nunchuk.android.core.sheet.BottomSheetOptionListener
 import com.nunchuk.android.core.sheet.SheetOption
@@ -48,6 +54,9 @@ import com.nunchuk.android.wallet.ConfigureWalletState
 import com.nunchuk.android.wallet.ConfigureWalletViewModel
 import com.nunchuk.android.wallet.InputBipPathBottomSheet
 import com.nunchuk.android.wallet.InputBipPathBottomSheetListener
+import com.nunchuk.android.wallet.observeSatochipXpubScan
+import com.nunchuk.android.wallet.showSatochipWalletNotSupported
+import com.nunchuk.android.wallet.showSatochipXpubPrompt
 import com.nunchuk.android.wallet.R
 import com.nunchuk.android.wallet.databinding.ActivityConfigureWalletBinding
 import com.nunchuk.android.widget.NCInfoDialog
@@ -82,6 +91,7 @@ class ConfigureWalletActivity : BaseNfcActivity<ActivityConfigureWalletBinding>(
         setLightStatusBar()
 
         setupViews()
+        addSatochipDialogs()
         observeEvent()
 
         viewModel.init(args)
@@ -105,6 +115,27 @@ class ConfigureWalletActivity : BaseNfcActivity<ActivityConfigureWalletBinding>(
             )
             nfcViewModel.clearScanInfo()
         }
+        observeSatochipXpubScan(nfcViewModel, viewModel)
+    }
+
+    /** The Satochip PIN / reset dialogs of the "New XPUB needed" scan, over the XML layout. */
+    private fun addSatochipDialogs() {
+        addContentView(
+            ComposeView(this).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setContent {
+                    NunchukTheme {
+                        SatochipNfcDialogs(
+                            nfcViewModel = nfcViewModel,
+                            onSetUpCard = {
+                                navigator.openSatochipScreen(this@ConfigureWalletActivity, SatochipArgs.afterFactoryReset())
+                            },
+                        )
+                    }
+                }
+            },
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
     }
 
     private fun handleEvent(event: ConfigureWalletEvent) {
@@ -129,6 +160,13 @@ class ConfigureWalletActivity : BaseNfcActivity<ActivityConfigureWalletBinding>(
             is ConfigureWalletEvent.RequestCacheTapSignerXpub -> handleCacheXpub(event.signer)
             is ConfigureWalletEvent.CacheTapSignerXpubError -> handleCacheXpubError(event)
             is ConfigureWalletEvent.NfcLoading -> showOrHideNfcLoading(event.isLoading)
+            is ConfigureWalletEvent.RequestSatochipXpub -> {
+                // The tapped checkbox ticked itself, but the key is only selected after the scan;
+                // re-bind from the state so it stays unticked on Cancel or a failed scan.
+                handleState(viewModel.state.value)
+                showSatochipXpubPrompt(nfcViewModel)
+            }
+            is ConfigureWalletEvent.SatochipWalletNotSupported -> showSatochipWalletNotSupported(event.multisig)
             ConfigureWalletEvent.OpenConfigKeySet, ConfigureWalletEvent.ShowEnableKeySet -> Unit
         }
     }

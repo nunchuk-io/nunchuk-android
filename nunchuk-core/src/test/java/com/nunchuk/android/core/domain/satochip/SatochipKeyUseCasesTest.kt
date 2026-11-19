@@ -5,6 +5,7 @@ import com.nunchuk.android.core.domain.satochip.SatochipTestCard.session
 import com.nunchuk.android.core.domain.satochip.SatochipTestCard.status
 import com.nunchuk.android.core.satochip.SatochipException
 import com.nunchuk.android.core.satochip.SatochipPinValidator
+import com.nunchuk.android.core.satochip.supportsWallet
 import com.nunchuk.android.core.satochip.toTaprootNotSupportedOrNull
 import com.nunchuk.android.exception.NCNativeException
 import com.nunchuk.android.type.AddressType
@@ -40,6 +41,71 @@ class SatochipKeyUseCasesTest {
     }
 
     @Test
+    fun `capability matrix - Taproot single-sig needs supportsTaproot, multisig needs supportsTaprootMultisig`() {
+        for (taproot in listOf(false, true)) for (multisig in listOf(false, true)) {
+            val card = status(taproot = taproot, taprootMultisig = multisig)
+            assertEquals(taproot, card.supportsWallet(WalletType.SINGLE_SIG, AddressType.TAPROOT))
+            assertEquals(multisig, card.supportsWallet(WalletType.MULTI_SIG, AddressType.TAPROOT))
+            assertEquals(multisig, card.supportsWallet(WalletType.MINISCRIPT, AddressType.TAPROOT))
+            for (addressType in listOf(AddressType.NATIVE_SEGWIT, AddressType.NESTED_SEGWIT, AddressType.LEGACY)) {
+                assertTrue(card.supportsWallet(WalletType.SINGLE_SIG, addressType))
+                assertTrue(card.supportsWallet(WalletType.MULTI_SIG, addressType))
+            }
+        }
+    }
+
+    @Test
+    fun `GetSatochipSigner checks the capability before reading the card`() {
+        val useCase = GetSatochipSignerUseCase(io, repository)
+        val cases = listOf(
+            Triple(WalletType.SINGLE_SIG, status(taproot = false, taprootMultisig = true), false),
+            Triple(WalletType.MULTI_SIG, status(taproot = true, taprootMultisig = false), true),
+        )
+        for ((walletType, card, multisig) in cases) {
+            val error = assertThrows<SatochipException.TaprootNotSupported> {
+                useCase.runOnCard(
+                    GetSatochipSignerUseCase.Data(isoDep, "1234", "a1b2c3d4", walletType, AddressType.TAPROOT, 0),
+                    card,
+                    session(),
+                )
+            }
+            assertEquals(multisig, error.multisig)
+        }
+        assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test
+    fun `GetSatochipSigner reads a supported Taproot account with progress`() {
+        val useCase = GetSatochipSignerUseCase(io, repository)
+        val progress = mutableListOf<Int>()
+        for ((walletType, card) in listOf(
+            WalletType.SINGLE_SIG to status(taproot = true),
+            WalletType.MULTI_SIG to status(taprootMultisig = true),
+        )) {
+            val signer = useCase.runOnCard(
+                GetSatochipSignerUseCase.Data(isoDep, "1234", "a1b2c3d4", walletType, AddressType.TAPROOT, 2, progress::add),
+                card,
+                session(),
+            )
+            assertEquals(2, signer.index)
+        }
+        assertEquals(listOf(50, 100, 50, 100), progress)
+    }
+
+    @Test
+    fun `GetSatochipSigner refuses another card`() {
+        val useCase = GetSatochipSignerUseCase(io, repository)
+        assertThrows<SatochipException.WrongCard> {
+            useCase.runOnCard(
+                GetSatochipSignerUseCase.Data(isoDep, "1234", "ffffffff", WalletType.SINGLE_SIG, AddressType.NATIVE_SEGWIT, 0),
+                status(),
+                session(),
+            )
+        }
+        assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test
     fun `GetSatochipSigner reports TaprootNotSupported for multisig`() {
         repository.signerError = taprootError
         val useCase = GetSatochipSignerUseCase(io, repository)
@@ -47,7 +113,7 @@ class SatochipKeyUseCasesTest {
         val error = assertThrows<SatochipException.TaprootNotSupported> {
             useCase.runOnCard(
                 GetSatochipSignerUseCase.Data(isoDep, "1234", "a1b2c3d4", WalletType.MULTI_SIG, AddressType.TAPROOT, 0),
-                status(),
+                status(taprootMultisig = true),
                 session(),
             )
         }

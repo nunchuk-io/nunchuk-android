@@ -1,6 +1,8 @@
 package com.nunchuk.android.core.satochip
 
 import com.nunchuk.android.satochip.SatochipCapabilities
+import com.nunchuk.android.type.AddressType
+import com.nunchuk.android.type.WalletType
 import org.satochip.client.ApplicationStatus
 
 /**
@@ -44,3 +46,21 @@ internal fun ApplicationStatus.toSatochipCardStatus() = SatochipCardStatus(
     supportsFactoryReset = cardVersionInt >= SatochipCardStatus.FACTORY_RESET_MIN_VERSION,
     version = cardVersionString,
 )
+
+/**
+ * Whether the card can hold a key of a [walletType] / [addressType] wallet. Only Taproot depends
+ * on the card: single-sig needs [SatochipCardStatus.supportsTaproot], multisig and miniscript
+ * (MuSig2) need [SatochipCardStatus.supportsTaprootMultisig].
+ */
+fun SatochipCardStatus.supportsWallet(walletType: WalletType, addressType: AddressType): Boolean = when {
+    addressType != AddressType.TAPROOT -> true
+    walletType == WalletType.SINGLE_SIG -> supportsTaproot
+    else -> supportsTaprootMultisig
+}
+
+/** Throws [SatochipException.TaprootNotSupported] unless [supportsWallet]. */
+fun SatochipCardStatus.requireWalletSupport(walletType: WalletType, addressType: AddressType) {
+    if (!supportsWallet(walletType, addressType)) {
+        throw SatochipException.TaprootNotSupported(multisig = walletType != WalletType.SINGLE_SIG)
+    }
+}
