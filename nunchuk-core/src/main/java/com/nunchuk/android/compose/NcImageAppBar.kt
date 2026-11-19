@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -56,6 +57,7 @@ fun NcImageAppBar(
     title: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     contentScale: ContentScale = ContentScale.Crop,
+    titleStyle: TextStyle = NunchukTheme.typography.titleSmall,
 ) {
     val onBackPressOwner = LocalOnBackPressedDispatcherOwner.current
     val defaultClosedClick = {
@@ -78,7 +80,7 @@ fun NcImageAppBar(
                         text = title,
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
-                        style = NunchukTheme.typography.titleSmall
+                        style = titleStyle
                     )
                 }
             }, navigationIcon = {

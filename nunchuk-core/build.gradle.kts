@@ -5,8 +5,6 @@ plugins {
     alias(libs.plugins.kotlin.parcelize)
 }
 
-val virtualSatochip = providers.gradleProperty("virtualSatochip").orNull.toBoolean()
-
 android {
     namespace = "com.nunchuk.android.core"
 
@@ -17,20 +15,6 @@ android {
     // Robolectric Compose UI tests.
     testOptions {
         unitTests.isIncludeAndroidResources = true
-    }
-
-    // Local test tooling, opt-in with -PvirtualSatochip=true and debug builds only: a software
-    // Satochip card behind the scan prompt. Off by default, so distributed debug builds never get it.
-    if (virtualSatochip) {
-        sourceSets.getByName("debug") {
-            java.srcDir("src/virtualSatochip/java")
-            kotlin.srcDir("src/virtualSatochip/java")
-            res.srcDir("src/virtualSatochip/res")
-        }
-        sourceSets.getByName("testDebug") {
-            java.srcDir("src/testVirtualSatochip/java")
-            kotlin.srcDir("src/testVirtualSatochip/java")
-        }
     }
 }
 

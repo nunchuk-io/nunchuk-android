@@ -21,7 +21,13 @@ internal class SatochipRepositoryImpl @Inject constructor(
     override fun setupCard(session: SatochipCardSession, pin: String, retries: Int) {
         val pinBytes = pin.toByteArray(Charsets.UTF_8)
         try {
-            session.setupPin(pinBytes, retries)
+            session.command {
+                it.cardSetup(retries.toByte(), pinBytes).checkOK()
+                // Unlock the new PIN for the rest of the session (seed import, key reads). The no-arg
+                // overload uses the copy cardSetup cached: Satochip-Java keeps the array it verified
+                // to re-verify on 9C06, so it must not be the one wiped below.
+                it.cardVerifyPIN().checkAuthOK()
+            }
         } finally {
             pinBytes.fill(0)
         }
@@ -31,7 +37,7 @@ internal class SatochipRepositoryImpl @Inject constructor(
         val oldBytes = oldPin.toByteArray(Charsets.UTF_8)
         val newBytes = newPin.toByteArray(Charsets.UTF_8)
         try {
-            session.changePin(oldBytes, newBytes)
+            session.command { it.cardChangePin(oldBytes, newBytes) }
         } finally {
             oldBytes.fill(0)
             newBytes.fill(0)
@@ -39,14 +45,14 @@ internal class SatochipRepositoryImpl @Inject constructor(
     }
 
     override fun getLabel(session: SatochipCardSession): String =
-        when (val label = session.readLabel()) {
+        when (val label = session.command { it.cardLabel }) {
             SatochipPinValidator.LABEL_NONE -> ""
             SatochipPinValidator.LABEL_UNKNOWN, null -> throw SatochipException.LabelUnreadable()
             else -> label
         }
 
     override fun setLabel(session: SatochipCardSession, label: String) {
-        if (!session.writeLabel(label)) {
+        if (session.command { it.setCardLabel(label) } != true) {
             throw SatochipException.CommandFailed("set label")
         }
     }
@@ -54,7 +60,7 @@ internal class SatochipRepositoryImpl @Inject constructor(
     override fun resetSeed(session: SatochipCardSession, pin: String) {
         val pinBytes = pin.toByteArray(Charsets.UTF_8)
         try {
-            session.resetSeed(pinBytes)
+            session.command { it.cardResetSeed(pinBytes, null).checkAuthOK() }
         } finally {
             pinBytes.fill(0)
         }

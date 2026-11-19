@@ -41,7 +41,7 @@ internal fun <T> withSatochip(
     // Its log lines carry APDUs: derivation paths, public keys and chain codes.
     commandSet.setLoggerLevel(Level.OFF)
     var status: SatochipCardStatus? = null
-    val session = SatochipCommandSession(commandSet, channel) { status?.supportsFactoryReset == true }
+    val session = SatochipCardSession(commandSet, channel) { status?.supportsFactoryReset == true }
     val pinBytes = pin?.toByteArray(Charsets.UTF_8)
     try {
         val select = commandSet.cardSelect(SATOCHIP_APPLET)

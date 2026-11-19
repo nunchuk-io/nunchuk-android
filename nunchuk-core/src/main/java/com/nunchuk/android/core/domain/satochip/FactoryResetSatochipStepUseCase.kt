@@ -1,8 +1,11 @@
 package com.nunchuk.android.core.domain.satochip
 
 import android.nfc.tech.IsoDep
-import com.nunchuk.android.core.satochip.SatochipCardConnector
+import com.nunchuk.android.core.satochip.IsoDepSatochipChannel
 import com.nunchuk.android.core.satochip.SatochipFactoryResetStep
+import com.nunchuk.android.core.satochip.connectSatochip
+import com.nunchuk.android.core.satochip.runConnected
+import com.nunchuk.android.core.satochip.sendSatochipFactoryReset
 import com.nunchuk.android.domain.di.IoDispatcher
 import com.nunchuk.android.usecase.UseCase
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,12 +20,14 @@ import javax.inject.Inject
  */
 class FactoryResetSatochipStepUseCase @Inject constructor(
     @IoDispatcher dispatcher: CoroutineDispatcher,
-    private val connector: SatochipCardConnector,
 ) : UseCase<FactoryResetSatochipStepUseCase.Data, SatochipFactoryResetStep>(dispatcher) {
     private val mutex = Mutex()
 
     override suspend fun execute(parameters: Data): SatochipFactoryResetStep = mutex.withLock {
-        connector.factoryResetStep(parameters.isoDep)
+        val isoDep = parameters.isoDep
+        runConnected(connect = { connectSatochip(isoDep) }, close = isoDep::close) {
+            sendSatochipFactoryReset(IsoDepSatochipChannel(isoDep))
+        }
     }
 
     class Data(val isoDep: IsoDep)

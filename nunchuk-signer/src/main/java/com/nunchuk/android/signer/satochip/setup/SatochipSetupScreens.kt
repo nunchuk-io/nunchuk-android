@@ -118,6 +118,7 @@ internal fun SatochipSetupPinScreen(
                 backgroundRes = R.drawable.nc_bg_satochip_pin,
                 contentScale = ContentScale.FillWidth,
                 title = stringResource(CoreR.string.nc_satochip_setup_pin_title),
+                titleStyle = NunchukTheme.typography.titleLarge,
                 onClosedClicked = onBack,
             )
             SatochipPinForm(

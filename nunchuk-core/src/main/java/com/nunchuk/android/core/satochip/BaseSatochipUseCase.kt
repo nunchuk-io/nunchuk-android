@@ -8,13 +8,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
-import javax.inject.Inject
 
 /**
  * Base for Satochip use cases, with the same semantics as `BaseNfcUseCase` (connect with the NFC
  * timeout, one card operation at a time, always close the tag) minus the CKTAP rate-limit handling,
  * and with a tag lost while connecting reported as [SatochipException.CardLost]. Opens the
- * session (select, status, 2FA check, PIN) through [connector] around [executeSatochip]. Inject the
+ * [withSatochip] session (select, status, 2FA check, PIN) around [executeSatochip]. Inject the
  * `@IoDispatcher` dispatcher.
  */
 abstract class BaseSatochipUseCase<P : BaseSatochipUseCase.Data, R>(
@@ -22,13 +21,12 @@ abstract class BaseSatochipUseCase<P : BaseSatochipUseCase.Data, R>(
 ) : UseCase<P, R>(dispatcher) {
     private val mutex = Mutex()
 
-    /** Set by Hilt (method injection, so subclasses keep their constructors); the NFC card otherwise. */
-    @set:Inject
-    var connector: SatochipCardConnector = NfcSatochipCardConnector()
-
     final override suspend fun execute(parameters: P): R = mutex.withLock {
-        connector.withSession(parameters.isoDep, parameters.pin) { status, session ->
-            executeSatochip(parameters, status, session)
+        val isoDep = parameters.isoDep
+        runConnected(connect = { connectSatochip(isoDep) }, close = isoDep::close) {
+            withSatochip(isoDep, parameters.pin) { status, session ->
+                executeSatochip(parameters, status, session)
+            }
         }
     }
 
