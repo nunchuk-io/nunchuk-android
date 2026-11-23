@@ -69,6 +69,16 @@
         android:text="@string/nc_settings_enable_sync" />
 
     <com.nunchuk.android.widget.NCFontTextView
+        android:id="@+id/migrateGuest"
+        style="@style/NCText.Settings"
+        android:background="?android:selectableItemBackground"
+        android:drawableStart="@drawable/ic_import"
+        android:drawableEnd="@drawable/ic_arrow"
+        android:text="@string/nc_guest_migration_settings_entry"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+    <com.nunchuk.android.widget.NCFontTextView
         android:id="@+id/delete"
         style="@style/NCText.Settings"
         android:background="?android:selectableItemBackground"

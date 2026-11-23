@@ -24,11 +24,11 @@ import androidx.multidex.MultiDexApplication
 import androidx.work.Configuration
 import com.nunchuk.android.BuildConfig
 import com.nunchuk.android.core.account.AccountManager
+import com.nunchuk.android.core.account.nativeAccountId
 import com.nunchuk.android.core.appearance.ThemeManager
 import com.nunchuk.android.core.domain.GetDisplayUnitSettingUseCase
 import com.nunchuk.android.core.locale.AppLanguageManager
 import com.nunchuk.android.core.domain.data.CURRENT_DISPLAY_UNIT_TYPE
-import com.nunchuk.android.core.guestmode.SignInMode
 import com.nunchuk.android.core.manager.ActivityManager
 import com.nunchuk.android.core.manager.NcToastManager
 import com.nunchuk.android.core.matrix.MatrixInitializerUseCase
@@ -101,14 +101,9 @@ internal class NunchukApplication : MultiDexApplication(), Configuration.Provide
         Branch.getAutoInstance(this)
         runBlocking {
             val account = accountManager.getAccount()
-            val accountId = if (account.loginType == SignInMode.PRIMARY_KEY.value) {
-                account.username
-            } else {
-                account.email
-            }
             initNunchukUseCase(
                 InitNunchukUseCase.Param(
-                    accountId = accountId,
+                    accountId = account.nativeAccountId,
                 )
             )
         }

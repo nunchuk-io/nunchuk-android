@@ -1414,4 +1414,22 @@
     <string name="nc_language_name_russian">Russian</string>
     <string name="nc_language_name_spanish">Spanish</string>
     <string name="nc_language_name_vietnamese">Vietnamese</string>
+    <!-- Guest to account migration -->
+    <string name="nc_guest_migration_title">Migrate Guest wallets and keys?</string>
+    <string name="nc_guest_migration_desc">You have %1$s in Guest mode on this device. Migrate them to this account to use them here.</string>
+    <plurals name="nc_guest_migration_wallets">
+        <item quantity="one">%d wallet</item>
+        <item quantity="other">%d wallets</item>
+    </plurals>
+    <plurals name="nc_guest_migration_keys">
+        <item quantity="one">%d key</item>
+        <item quantity="other">%d keys</item>
+    </plurals>
+    <string name="nc_guest_migration_wallets_and_keys">%1$s and %2$s</string>
+    <string name="nc_guest_migration_migrate_and_delete">Migrate and delete from Guest</string>
+    <string name="nc_guest_migration_migrate_and_keep">Migrate and keep in Guest</string>
+    <string name="nc_guest_migration_not_now">Not now</string>
+    <string name="nc_guest_migration_success_keep">Migrated %1$s to your account.</string>
+    <string name="nc_guest_migration_success_delete">Migrated %1$s to your account and removed them from Guest mode.</string>
+    <string name="nc_guest_migration_settings_entry">Migrate Guest wallets and keys</string>
 </resources>

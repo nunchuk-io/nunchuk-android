@@ -57,4 +57,7 @@ sealed class PushEvent {
     data class LocalUserSignerAdded(val signer: SingleSigner) : PushEvent()
     data class ClaimSignerAdded(val signer: SingleSigner) : PushEvent()
     data object CloseWalletDetail : PushEvent()
+
+    /** Guest wallets and keys were migrated into the signed-in account: reload wallets and keys. */
+    data object GuestDataMigrated : PushEvent()
 }

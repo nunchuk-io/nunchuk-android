@@ -21,6 +21,7 @@ package com.nunchuk.android.settings
 
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.arch.vm.NunchukViewModel
+import com.nunchuk.android.core.guestmode.migration.GetGuestMigrationInfoUseCase
 import com.nunchuk.android.core.account.PrimaryKeySignerInfoHolder
 import com.nunchuk.android.core.domain.ClearInfoSessionUseCase
 import com.nunchuk.android.core.domain.DeletePrimaryKeyUseCase
@@ -59,6 +60,7 @@ internal class AccountSettingViewModel @Inject constructor(
     private val getAssistedWalletsFlowUseCase: GetAssistedWalletsFlowUseCase,
     private val getSyncSettingUseCase: GetSyncSettingUseCase,
     private val getLocalMembershipPlansFlowUseCase: GetLocalMembershipPlansFlowUseCase,
+    private val getGuestMigrationInfoUseCase: GetGuestMigrationInfoUseCase,
 ) : NunchukViewModel<AccountSettingState, AccountSettingEvent>() {
 
     override val initialState = AccountSettingState()
@@ -87,6 +89,12 @@ internal class AccountSettingViewModel @Inject constructor(
                     }
                 }
         }
+        loadGuestMigrationInfo()
+    }
+
+    fun loadGuestMigrationInfo() = viewModelScope.launch {
+        val info = getGuestMigrationInfoUseCase(Unit).getOrNull()
+        updateState { copy(guestMigrationInfo = info) }
     }
 
     fun sendRequestDeleteAccount() {

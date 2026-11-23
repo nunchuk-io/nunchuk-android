@@ -323,7 +323,8 @@ internal class WalletsViewModel @Inject constructor(
 
                     is PushEvent.PrimaryOwnerUpdated -> syncGroupWallets(event.walletId)
 
-                    is PushEvent.WalletChanged, is PushEvent.SignedChanged -> {
+                    is PushEvent.WalletChanged, is PushEvent.SignedChanged,
+                    PushEvent.GuestDataMigrated -> {
                         retrieveData()
                     }
 
