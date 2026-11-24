@@ -1,6 +1,2 @@
-- On-chain inheritance: set up a primary inheritance plan with fallback keys and timelocks
-- Claim an inheritance with configurable conditions
-- Choose the app language in Settings
-- Archive any zero-balance assisted wallet
-- Encrypt key secrets on this device with an internal key
+- Inheritance: on-chain timelock plans now need two inheritance keys to claim, so no single compromised device can take the inheritance. Add optional Fallbacks for a second heir or your own recovery.
 - Bug fixes and improvements
