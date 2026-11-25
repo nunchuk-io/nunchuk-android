@@ -39,29 +39,18 @@ import javax.inject.Inject
 class MigrateGuestToAccountUseCase @Inject constructor(
     @IoDispatcher dispatcher: CoroutineDispatcher,
     private val accountManager: AccountManager,
-    private val guestMigrationStore: GuestMigrationStore,
     private val nativeSdk: NunchukNativeSdk,
     private val fileHelper: FileHelper,
     private val pushEventManager: PushEventManager,
 ) : UseCase<MigrateGuestToAccountUseCase.Param, Unit>(dispatcher) {
 
     override suspend fun execute(parameters: Param) {
-        val guestWalletCount = guestMigrationStore.guestWalletCount
-        val guestKeyCount = guestMigrationStore.guestKeyCount
-        // Cleared before a move starts: if the process dies mid-move, libnunchuk finishes it on the
-        // next init, and the counts must not keep offering Guest data that is gone.
-        if (!parameters.keep) guestMigrationStore.saveGuestCounts(walletCount = 0, keyCount = 0)
-        try {
-            nativeSdk.migrateGuestToAccount(
-                storagePath = fileHelper.getOrCreateNunchukRootDir(),
-                account = accountManager.getAccount().nativeAccountId,
-                passphrase = "",
-                keep = parameters.keep,
-            )
-        } catch (e: Exception) {
-            guestMigrationStore.saveGuestCounts(guestWalletCount, guestKeyCount)
-            throw e
-        }
+        nativeSdk.migrateGuestToAccount(
+            storagePath = fileHelper.getOrCreateNunchukRootDir(),
+            account = accountManager.getAccount().nativeAccountId,
+            passphrase = "",
+            keep = parameters.keep,
+        )
         pushEventManager.push(PushEvent.GuestDataMigrated)
     }
 

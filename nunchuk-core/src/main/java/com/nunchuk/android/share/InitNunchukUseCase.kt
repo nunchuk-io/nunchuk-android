@@ -21,8 +21,6 @@ package com.nunchuk.android.share
 
 import com.nunchuk.android.core.account.AccountInfo
 import com.nunchuk.android.core.account.AccountManager
-import com.nunchuk.android.core.guestmode.migration.GuestMigrationStore
-import com.nunchuk.android.core.guestmode.migration.countWalletsAndKeys
 import com.nunchuk.android.core.domain.GetAppSettingUseCase
 import com.nunchuk.android.core.guestmode.SignInMode
 import com.nunchuk.android.core.matrix.SessionHolder
@@ -63,7 +61,6 @@ class InitNunchukUseCase @Inject constructor(
     private val accountManager: AccountManager,
     private val internalEncryptKeyStore: InternalEncryptKeyStore,
     private val preferenceKeyHasher: PreferenceKeyHasher,
-    private val guestMigrationStore: GuestMigrationStore,
 ) : UseCase<InitNunchukUseCase.Param, Boolean>(ioDispatcher) {
     private var lastParam: Param? = null
     private var lastSettings: AppSettings? = null
@@ -84,7 +81,6 @@ class InitNunchukUseCase @Inject constructor(
         if (parameters == lastParam && lastSettings == settings && lastDecoyPin == decoyPin) return false
         Timber.d("InitNunchukUseCase: $settings")
         consumeJob?.cancel()
-        recordGuestCountsIfLeavingGuest(parameters)
         initNunchuk(
             appSettings = settings,
             passphrase = parameters.passphrase,
@@ -103,18 +99,6 @@ class InitNunchukUseCase @Inject constructor(
         }
         fileLog(message = "end nativeSdk enableGroupWalletUseCase")
         return true
-    }
-
-    /**
-     * Leaving Guest mode for an account: remember what Guest holds, since the account instance
-     * cannot read it and the "Migrate Guest wallets and keys" popup needs the counts.
-     */
-    private fun recordGuestCountsIfLeavingGuest(next: Param) {
-        val current = lastParam ?: return
-        if (current.accountId.isNotEmpty() || lastDecoyPin.isNotEmpty() || next.accountId.isEmpty()) return
-        runCatching { nativeSdk.countWalletsAndKeys() }
-            .onSuccess { guestMigrationStore.saveGuestCounts(it.walletCount, it.keyCount) }
-            .onFailure { Timber.e(it, "Failed to count Guest wallets and keys") }
     }
 
     private suspend fun initGroupWallet() {

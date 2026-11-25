@@ -24,6 +24,7 @@ import com.nunchuk.android.core.guestmode.SignInMode
 import com.nunchuk.android.domain.di.IoDispatcher
 import com.nunchuk.android.nativelib.NunchukNativeSdk
 import com.nunchuk.android.usecase.UseCase
+import com.nunchuk.android.util.FileHelper
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Inject
 
@@ -35,18 +36,20 @@ import javax.inject.Inject
 class GetGuestMigrationInfoUseCase @Inject constructor(
     @IoDispatcher dispatcher: CoroutineDispatcher,
     private val accountManager: AccountManager,
-    private val guestMigrationStore: GuestMigrationStore,
     private val nativeSdk: NunchukNativeSdk,
+    private val fileHelper: FileHelper,
 ) : UseCase<Unit, GuestMigrationInfo?>(dispatcher) {
 
     override suspend fun execute(parameters: Unit): GuestMigrationInfo? {
         val account = accountManager.getAccount()
         if (!accountManager.isAccountExisted() || account.loginType == SignInMode.GUEST_MODE.value) return null
         if (accountManager.getLastDecoyPin().isNotEmpty()) return null
-        val guest = GuestMigrationInfo(
-            walletCount = guestMigrationStore.guestWalletCount,
-            keyCount = guestMigrationStore.guestKeyCount,
+        // Read from Guest storage directly (all chains), while the account instance stays open.
+        val (walletCount, keyCount) = nativeSdk.getGuestWalletSignerCount(
+            storagePath = fileHelper.getOrCreateNunchukRootDir(),
+            passphrase = "",
         )
+        val guest = GuestMigrationInfo(walletCount = walletCount, keyCount = keyCount)
         if (!guest.hasData) return null
         if (nativeSdk.countWalletsAndKeys().hasData) return null
         return guest

@@ -27,11 +27,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Device-level state for migrating Guest wallets and keys into an account. Kept apart from the
+ * Device-level state for the Guest-to-account migration prompt. Kept apart from the
  * account preferences so it survives sign-out.
- *
- * libnunchuk has no way yet to count Guest data while an account instance is open, so the counts
- * are taken from the Guest instance right before it is replaced (see InitNunchukUseCase).
  */
 @Singleton
 class GuestMigrationStore @Inject constructor(
@@ -39,16 +36,6 @@ class GuestMigrationStore @Inject constructor(
     private val preferenceKeyHasher: PreferenceKeyHasher,
 ) {
     private val prefs = context.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)
-
-    val guestWalletCount: Int get() = prefs.getInt(KEY_GUEST_WALLET_COUNT, 0)
-
-    val guestKeyCount: Int get() = prefs.getInt(KEY_GUEST_KEY_COUNT, 0)
-
-    // Synchronous: the move that follows may kill the process before an async apply lands.
-    fun saveGuestCounts(walletCount: Int, keyCount: Int) = prefs.edit(commit = true) {
-        putInt(KEY_GUEST_WALLET_COUNT, walletCount)
-        putInt(KEY_GUEST_KEY_COUNT, keyCount)
-    }
 
     fun isPromptShown(accountId: String): Boolean =
         prefs.getBoolean(promptShownKey(accountId), false)
@@ -63,8 +50,6 @@ class GuestMigrationStore @Inject constructor(
 
     private companion object {
         const val PREFERENCE_NAME = "com.nunchuk.android.guest_migration"
-        const val KEY_GUEST_WALLET_COUNT = "guest_wallet_count"
-        const val KEY_GUEST_KEY_COUNT = "guest_key_count"
         const val KEY_PROMPT_SHOWN_PREFIX = "prompt_shown_"
     }
 }
