@@ -1063,7 +1063,7 @@
     <string name="nc_satochip_seed_reset_desc">The seed has been erased from your card. Your PIN is unchanged.\n\nSet up a seed before using the card again.</string>
     <string name="nc_satochip_set_up_seed">Set up seed</string>
     <string name="nc_satochip_factory_reset_title">Factory reset Satochip?</string>
-    <string name="nc_satochip_factory_reset_desc">This permanently erases the key, PIN and all card settings.\n\nTo restore the same key, you need your seed phrase and passphrase, if used. Make sure you have your backup before continuing.</string>
+    <string name="nc_satochip_factory_reset_desc">This permanently erases the seed, imported keys, PIN and all card settings.\n\nTo restore your key, you need your seed phrase and passphrase, if used. Make sure you have your backup.</string>
     <string name="nc_satochip_reset_card_confirm">Reset card</string>
     <string name="nc_satochip_remove_card_title">Remove your card</string>
     <plurals name="nc_satochip_remove_card_desc">

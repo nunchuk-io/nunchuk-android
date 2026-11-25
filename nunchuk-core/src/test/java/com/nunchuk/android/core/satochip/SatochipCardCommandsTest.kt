@@ -4,10 +4,13 @@ import com.nunchuk.android.nativelib.NunchukNativeSdk
 import io.mockk.mockk
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.satochip.client.Constants
+import org.satochip.io.APDUException
+import org.satochip.io.APDUResponse
 import java.io.IOException
 
 /** Raw card commands of [SatochipRepositoryImpl] and the factory-reset step, over a scripted card. */
@@ -149,6 +152,52 @@ class SatochipCardCommandsTest {
         assertThrows<SatochipException.CardLost> {
             sendSatochipFactoryReset(ScriptedCard(mapOf(Constants.INS_RESET_TO_FACTORY to null)))
         }
+    }
+
+    @Test
+    fun `protocol 0_16 card resets in one V3 command, legacy command never sent`() {
+        val card = ScriptedCard(emptyMap(), select = statusResponse(intArrayOf(0, 16, 0, 2)))
+        var v3Calls = 0
+
+        val step = sendSatochipFactoryReset(card) { v3Calls++; APDUResponse(sw(0x9000)) }
+
+        assertEquals(SatochipFactoryResetStep.Done, step)
+        assertEquals(1, v3Calls)
+        assertEquals(listOf(0xA4.toByte()), card.instructions)
+    }
+
+    @Test
+    fun `older card whose select returns its status keeps the legacy countdown`() {
+        val card = ScriptedCard(
+            mapOf(Constants.INS_RESET_TO_FACTORY to sw(0xFF02)),
+            select = statusResponse(intArrayOf(0, 12, 0, 4)),
+        )
+
+        val step = sendSatochipFactoryReset(card) { throw AssertionError("V3 must not run on a legacy card") }
+
+        assertEquals(SatochipFactoryResetStep.Remaining(2), step)
+        assertEquals(listOf(0xA4.toByte(), Constants.INS_RESET_TO_FACTORY), card.instructions)
+    }
+
+    @Test
+    fun `V3 failures map to steps`() {
+        fun v3(error: Throwable) = sendSatochipFactoryReset(
+            ScriptedCard(emptyMap(), select = statusResponse(intArrayOf(0, 16, 0, 2))),
+        ) { throw error }
+
+        assertEquals(SatochipFactoryResetStep.Done, v3(APDUException(0x9C04, "Card setup not done")))
+        assertEquals(SatochipFactoryResetStep.Error(0x6F00), v3(APDUException(0x6F00, "Factory reset failed")))
+        assertTrue((v3(UnsupportedOperationException("no V3")) as SatochipFactoryResetStep.Error).unsupported)
+        assertThrows<SatochipException.CardLost> { v3(IOException("Tag was lost.")) }
+    }
+
+    @Test
+    fun `V3 support is read from the select response`() {
+        assertTrue(supportsFactoryResetV3(statusResponse(intArrayOf(0, 16, 0, 2))))
+        assertTrue(supportsFactoryResetV3(statusResponse(intArrayOf(1, 0, 0, 1))))
+        assertFalse(supportsFactoryResetV3(statusResponse(intArrayOf(0, 15, 0, 9))))
+        assertFalse(supportsFactoryResetV3(ByteArray(0)))
+        assertFalse(supportsFactoryResetV3(null))
     }
 
     // endregion

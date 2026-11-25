@@ -65,7 +65,7 @@ class SatochipResetDialogsTest {
     fun factoryResetConfirmation() {
         factoryReset(Dialog.Confirm)
         compose.onNodeWithText("Factory reset Satochip?").assertIsDisplayed()
-        compose.onNodeWithText("This permanently erases the key, PIN and all card settings.", substring = true)
+        compose.onNodeWithText("This permanently erases the seed, imported keys, PIN and all card settings.", substring = true)
             .assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Reset card").performClick()

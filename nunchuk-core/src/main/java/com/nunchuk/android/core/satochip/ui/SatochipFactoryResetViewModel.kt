@@ -19,8 +19,9 @@ import javax.inject.Inject
 /**
  * Factory reset of a Satochip card, from a key's menu or from the "PIN blocked" dialog.
  *
- * Confirm → scan (no PIN) → one reset command per scan ([FactoryResetSatochipStepUseCase]):
- * - [SatochipFactoryResetStep.Remaining] → "Remove your card", then Continue scans again
+ * Confirm → scan (no PIN) → one reset command per scan ([FactoryResetSatochipStepUseCase]).
+ * Protocol 0.16+ cards finish in that one scan; older cards count down over several:
+ * - [SatochipFactoryResetStep.Remaining] (legacy only) → "Remove your card", then Continue scans again
  * - [SatochipFactoryResetStep.Done] → "Card reset" (Set up card)
  * - [SatochipFactoryResetStep.Interrupted] → toast; the user starts over
  * - an unsupported firmware → "Factory reset is unavailable"
