@@ -40,10 +40,10 @@ dependencies {
     // Commit, not tag — a tag is mutable and JitPack would serve whatever it points at.
     implementation("com.github.Nunchuk1:LibPortal:97c9ef136ba17e65c773a9fc915cbd89cebccf84@aar") // v5
     implementation("net.java.dev.jna:jna:5.14.0@aar")
-    // Satochip-Java satochip-lib, nunchuk-integration @ ac09a01, built locally (JitPack does not
-    // publish this module): see libs/README.md. Its only dependency, BouncyCastle, is declared here
-    // (bcprov-jdk15to18, the artifact it declares; keep a single bcprov artifact on the classpath).
-    implementation(files("libs/satochip-lib-ac09a01.jar"))
+    // Satochip-Java satochip-lib, upstream master @ v0.3.7 (pinned by commit, like LibPortal).
+    // Its only dependency is bcprov-jdk15to18 (1.86); the newer one declared here wins. Keep a
+    // single bcprov artifact on the classpath.
+    implementation("com.github.Toporin.Satochip-Java:satochip-lib:60b068eecbd51dee841827298e944fbbe41d2e7e")
     implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
     implementation(libs.androidx.biometric)
     implementation(libs.kotlinx.serialization.json)

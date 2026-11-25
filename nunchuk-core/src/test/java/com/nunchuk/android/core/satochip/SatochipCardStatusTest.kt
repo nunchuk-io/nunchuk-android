@@ -43,14 +43,19 @@ class SatochipCardStatusTest {
         assertFalse(legacy.supportsTaproot)
         assertFalse(legacy.supportsTaprootMultisig)
 
-        val musig = applicationStatus(version(0, 15, 0, 1), extra = ByteArray(5)).toSatochipCardStatus()
+        // Taproot tweaking needs applet protocol 0.16, whatever the policy bytes say.
+        val v015 = applicationStatus(version(0, 15, 0, 1), extra = ByteArray(5)).toSatochipCardStatus()
+        assertFalse(v015.supportsTaproot)
+        assertFalse(v015.supportsTaprootMultisig)
+
+        val musig = applicationStatus(version(0, 16, 0, 1), extra = ByteArray(5)).toSatochipCardStatus()
         assertTrue(musig.supportsTaproot)
         assertTrue(musig.supportsTaprootMultisig)
         assertEquals(musig.supportsTaproot, musig.capabilities.supportsTaproot)
         assertEquals(musig.supportsTaprootMultisig, musig.capabilities.supportsTaprootMultisig)
 
         // MuSig2 policy byte set: single-sig Taproot only.
-        val singleSig = applicationStatus(version(0, 15, 0, 1), extra = byteArrayOf(0, 0, 0, 0, 1))
+        val singleSig = applicationStatus(version(0, 16, 0, 1), extra = byteArrayOf(0, 0, 0, 0, 1))
             .toSatochipCardStatus()
         assertTrue(singleSig.supportsTaproot)
         assertFalse(singleSig.supportsTaprootMultisig)

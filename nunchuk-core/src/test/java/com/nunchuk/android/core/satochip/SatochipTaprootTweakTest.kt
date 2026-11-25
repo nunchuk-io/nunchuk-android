@@ -6,7 +6,9 @@ import io.mockk.slot
 import io.mockk.verify
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.satochip.client.Constants
@@ -16,8 +18,8 @@ import org.satochip.io.APDUCommand
 import java.security.Security
 
 /**
- * Taproot key tweaking: the session forwards the native tweak unchanged, and Satochip-Java encodes
- * an empty (no script tree) tweak for the card's firmware.
+ * Taproot key tweaking: the session forwards the native tweak unchanged; Satochip-Java sends it as
+ * is on applet protocol 0.16+ and refuses below that.
  */
 class SatochipTaprootTweakTest {
 
@@ -50,30 +52,27 @@ class SatochipTaprootTweakTest {
     }
 
     @Test
-    fun `empty tweak on older firmware is sent as 32 zero bytes, without another status read`() {
-        val card = TweakCard(v012)
+    fun `older firmware refuses to tweak, without sending the tweak APDU`() {
+        // Below applet protocol 0.16 the card status reports no Taproot support, so the app never
+        // gets here; Satochip-Java refuses rather than produce a different output key.
+        for (tweak in listOf(ByteArray(0), ByteArray(32) { (0xA0 + it).toByte() })) {
+            val card = TweakCard(v012)
 
-        val sentByTweak = withSatochip(card, "1234") { _, session ->
-            val before = card.instructions.size
-            session.taprootTweakPrivateKey(0, ByteArray(0), false)
-            card.instructions.drop(before)
+            assertThrows(UnsupportedOperationException::class.java) {
+                withSatochip(card, "1234") { _, session -> session.taprootTweakPrivateKey(0, tweak, false) }
+            }
+            assertFalse(Constants.INS_TAPROOT_TWEAK_PRIVKEY in card.instructions)
         }
-
-        assertArrayEquals(byteArrayOf(32) + ByteArray(32), card.tweakData)
-        // The status read at session start is reused: the tweak is a single APDU.
-        assertEquals(listOf(Constants.INS_TAPROOT_TWEAK_PRIVKEY), sentByTweak)
     }
 
     @Test
-    fun `a 32-byte tweak is sent as is on any firmware`() {
+    fun `a 32-byte tweak is sent as is`() {
         val tweak = ByteArray(32) { (0xA0 + it).toByte() }
-        for (firmware in listOf(v016, v012)) {
-            val card = TweakCard(firmware)
+        val card = TweakCard(v016)
 
-            withSatochip(card, "1234") { _, session -> session.taprootTweakPrivateKey(1, tweak, false) }
+        withSatochip(card, "1234") { _, session -> session.taprootTweakPrivateKey(1, tweak, false) }
 
-            assertArrayEquals(byteArrayOf(32) + tweak, card.tweakData)
-        }
+        assertArrayEquals(byteArrayOf(32) + tweak, card.tweakData)
     }
 
     @Test
