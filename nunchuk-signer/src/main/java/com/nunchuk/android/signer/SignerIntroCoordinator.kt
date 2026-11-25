@@ -87,6 +87,8 @@ class SignerIntroCoordinator(val request: SignerIntroRequest) {
         // Another account of a device already added has to come off that device, not a saved key.
         is SignerIntroFlow.ClaimInheritance -> if (flow.accountDevice != null) false else when (keyType) {
             KeyType.TAPSIGNER, KeyType.SOFTWARE -> true
+            // A claim cannot take a challenge signature from a Satochip yet.
+            KeyType.SATOCHIP -> false
             KeyType.COLDCARD, KeyType.JADE, KeyType.SEEDSIGNER, KeyType.KEYSTONE,
             KeyType.FOUNDATION, KeyType.KRUX -> !flow.isOnChain
             KeyType.LEDGER, KeyType.BITBOX, KeyType.TREZOR, KeyType.PORTAL,
@@ -130,6 +132,7 @@ class SignerIntroCoordinator(val request: SignerIntroRequest) {
         KeyType.BITBOX -> hardware(SignerHardwareDevice.BITBOX)
         KeyType.TREZOR -> hardware(SignerHardwareDevice.TREZOR)
         KeyType.PORTAL -> SignerIntroAction.Portal
+        KeyType.SATOCHIP -> SignerIntroAction.Satochip(isManagedKeyFlow)
         KeyType.SOFTWARE -> if (flow is SignerIntroFlow.ClaimInheritance) {
             SignerIntroAction.RecoverSoftware
         } else SignerIntroAction.CreateSoftware
@@ -204,6 +207,7 @@ sealed interface SignerIntroAction {
     data class ReturnHardwareTag(val tag: SignerTag) : SignerIntroAction
     data class ReturnKeyType(val keyType: KeyType) : SignerIntroAction
     data object Portal : SignerDeviceAction
+    data class Satochip(val returnResult: Boolean) : SignerDeviceAction
     data object CreateSoftware : SignerDeviceAction
     data object RecoverSoftware : SignerIntroAction
     data object ReturnPlatformKey : SignerIntroAction
@@ -229,7 +233,7 @@ private val KeyType.isDevice: Boolean
 private val KeyType.hasSeedPhrase: Boolean
     get() = when (this) {
         KeyType.TAPSIGNER, KeyType.PLATFORM_KEY -> false
-        KeyType.COLDCARD, KeyType.JADE, KeyType.PORTAL, KeyType.SEEDSIGNER, KeyType.KEYSTONE,
+        KeyType.COLDCARD, KeyType.JADE, KeyType.PORTAL, KeyType.SATOCHIP, KeyType.SEEDSIGNER, KeyType.KEYSTONE,
         KeyType.FOUNDATION, KeyType.LEDGER, KeyType.BITBOX, KeyType.TREZOR, KeyType.KRUX,
         KeyType.SOFTWARE, KeyType.GENERIC_AIRGAP -> true
     }

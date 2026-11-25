@@ -67,6 +67,12 @@
             android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
+            android:name=".satochip.SatochipActivity"
+            android:label="Satochip"
+            android:screenOrientation="portrait"
+            android:theme="@style/NunchukNoActionBar.Light"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".trezor.TrezorActivity"
             android:label="Trezor"
             android:launchMode="singleTop"

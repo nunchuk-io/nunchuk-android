@@ -13,6 +13,7 @@ class SigningDeviceTest {
             SignerType.NFC to SigningDevice.TAPSIGNER,
             SignerType.COLDCARD_NFC to SigningDevice.COLDCARD,
             SignerType.PORTAL_NFC to SigningDevice.PORTAL,
+            SignerType.SATOCHIP_NFC to SigningDevice.SATOCHIP,
             SignerType.SOFTWARE to SigningDevice.SOFTWARE,
             SignerType.FOREIGN_SOFTWARE to SigningDevice.FOREIGN_SOFTWARE,
             SignerType.SERVER to SigningDevice.SERVER,

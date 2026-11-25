@@ -29,6 +29,11 @@ import com.nunchuk.android.compose.wallet.pathKey as signerPathKey
 import com.nunchuk.android.core.account.PrimaryKeySignerInfoHolder
 import com.nunchuk.android.core.domain.CacheDefaultTapsignerMasterSignerXPubUseCase
 import com.nunchuk.android.core.domain.HasSignerUseCase
+import com.nunchuk.android.core.domain.satochip.GetSatochipSignerUseCase
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.runSatochipAction
 import com.nunchuk.android.core.guestmode.SignInMode
 import com.nunchuk.android.core.guestmode.SignInModeHolder
 import com.nunchuk.android.core.mapper.MasterSignerMapper
@@ -50,6 +55,7 @@ import com.nunchuk.android.usecase.GetUnusedSignerFromMasterSignerUseCase
 import com.nunchuk.android.usecase.SendSignerPassphraseUseCase
 import com.nunchuk.android.usecase.free.groupwallet.GetGroupSandboxUseCase
 import com.nunchuk.android.usecase.pathKey
+import com.nunchuk.android.usecase.signer.GetCurrentSignerIndexUseCase
 import com.nunchuk.android.usecase.signer.GetSignerUseCase
 import com.nunchuk.android.usecase.signer.GetSupportedSignersUseCase
 import com.nunchuk.android.usecase.wallet.GetWallets2UseCase
@@ -92,6 +98,8 @@ class ConfigureWalletViewModel @Inject constructor(
     private val hasSignerUseCase: HasSignerUseCase,
     private val singleSignerMapper: SingleSignerMapper,
     private val getNonStandardPathSignersUseCase: GetNonStandardPathSignersUseCase,
+    private val getSatochipSignerUseCase: GetSatochipSignerUseCase,
+    private val getCurrentSignerIndexUseCase: GetCurrentSignerIndexUseCase,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -246,6 +254,7 @@ class ConfigureWalletViewModel @Inject constructor(
             getState().masterSigners.find { it.device.masterFingerprint == signer.fingerPrint }
         savedStateHandle[EXTRA_CURRENT_SELECTED_MASTER_SIGNER] = signer
         val device = masterSigner?.device
+        if (checked && requestSatochipXpubIfMissing(signer, walletTypeWith(signer))) return@launch
         val isShouldCacheXpub = signer.type == SignerType.NFC
                 && !(masterSignerSingleMap.contains(signer.id) && masterSignerMutisigMap.contains(
             signer.id
@@ -258,6 +267,103 @@ class ConfigureWalletViewModel @Inject constructor(
             updateStateSelectedSigner(checked, signer)
         }
     }
+
+    /**
+     * A Satochip key is added from its xpub cache; when the cache has no unused account for
+     * [walletType] (e.g. a Taproot type the card skipped when the key was added), asks for a scan
+     * (the "New XPUB needed" prompt) and returns true. The key is selected after the scan.
+     */
+    private suspend fun requestSatochipXpubIfMissing(signer: SignerModel, walletType: WalletType): Boolean {
+        if (signer.type != SignerType.SATOCHIP_NFC || !masterSignerIdSet.contains(signer.id)) return false
+        if (signerMapFor(walletType).containsKey(signer.id)) return false
+        savedStateHandle[EXTRA_CURRENT_SELECTED_MASTER_SIGNER] = signer
+        savedStateHandle[EXTRA_SATOCHIP_WALLET_TYPE] = walletType
+        _event.emit(ConfigureWalletEvent.RequestSatochipXpub(signer))
+        return true
+    }
+
+    /**
+     * A ticked Satochip key whose xpub is missing for the wallet the selection makes now (the
+     * selection grew from one key to several, or shrank): asks for its scan and returns true.
+     */
+    private suspend fun requestMissingSatochipXpub(): Boolean {
+        val state = getState()
+        if (state.groupSigners.isNotEmpty()) return false
+        val walletType = walletTypeOf(state.selectedSigners.size)
+        return state.selectedSigners.any { requestSatochipXpubIfMissing(it, walletType) }
+    }
+
+    /**
+     * Scan of the "New XPUB needed" prompt for a Satochip key: checks that the card can do this
+     * wallet type, reads the next unused account from the card, then selects the key. A card
+     * without Taproot (multisig) support leaves the key unselected.
+     */
+    fun getSatochipXpub(isoDep: IsoDep, controller: SatochipNfcController) = viewModelScope.launch {
+        val signer: SignerModel? = savedStateHandle[EXTRA_CURRENT_SELECTED_MASTER_SIGNER]
+        val walletType: WalletType? = savedStateHandle[EXTRA_SATOCHIP_WALLET_TYPE]
+        if (signer == null || walletType == null) {
+            controller.onFailure(SatochipException.CardLost())
+            return@launch
+        }
+        val result = controller.runSatochipAction { pin ->
+            // The account after the last one used in a wallet (0 when none is).
+            val lastUsed = getCurrentSignerIndexUseCase(
+                GetCurrentSignerIndexUseCase.Param(signer.id, walletType, args.addressType)
+            ).getOrElse { return@runSatochipAction Result.failure(it) }
+            getSatochipSignerUseCase(
+                GetSatochipSignerUseCase.Data(
+                    isoDep = isoDep,
+                    pin = pin,
+                    masterId = signer.id,
+                    walletType = walletType,
+                    addressType = args.addressType,
+                    index = lastUsed.coerceAtLeast(-1) + 1,
+                    onProgress = controller::onProgress,
+                )
+            )
+        }
+        when (result) {
+            is SatochipActionResult.Success -> {
+                signerMapFor(walletType)[signer.id] = result.value
+                val selected = getState().selectedSigners
+                if (selected.none { it.id == signer.id }) {
+                    updateStateSelectedSigner(true, signer)
+                } else {
+                    updateSelectedSigners(selected)
+                }
+                // Only this key's entry changes; a full reload would drop edited paths of other keys.
+                _state.update { it.copy(allSigners = mapSigners(it.masterSigners, it.remoteSigners)) }
+            }
+
+            SatochipActionResult.Handled -> Unit
+            is SatochipActionResult.Failed -> {
+                val error = result.error
+                if (error is SatochipException.TaprootNotSupported) {
+                    deselectSigner(signer.id)
+                    _event.emit(ConfigureWalletEvent.SatochipWalletNotSupported(error.multisig))
+                } else {
+                    val message = result.messageRes?.let { context.withAppLocale().getString(it) }
+                        ?: error.message.orUnknownError()
+                    _event.emit(ConfigureWalletEvent.ShowError(message))
+                }
+            }
+        }
+    }
+
+    private fun deselectSigner(id: String) {
+        val newSet = getState().selectedSigners.filterNot { it.id == id }.toSet()
+        updateSelectedSigners(newSet)
+        _state.update { it.copy(totalRequireSigns = it.totalRequireSigns.coerceAtMost(newSet.size)) }
+    }
+
+    /** The wallet type the selection makes once [signer] is ticked too. */
+    private fun walletTypeWith(signer: SignerModel): WalletType =
+        walletTypeOf(getState().selectedSigners.count { it.id != signer.id } + 1)
+
+    private fun walletTypeOf(keyCount: Int) = if (keyCount > 1) WalletType.MULTI_SIG else WalletType.SINGLE_SIG
+
+    private fun signerMapFor(walletType: WalletType) =
+        if (walletType == WalletType.SINGLE_SIG) masterSignerSingleMap else masterSignerMutisigMap
 
     fun verifyPassphrase(signer: SignerModel, passphrase: String) {
         viewModelScope.launch {
@@ -340,6 +446,7 @@ class ConfigureWalletViewModel @Inject constructor(
     }
 
     fun handleContinueEvent() = viewModelScope.launch {
+        if (requestMissingSatochipXpub()) return@launch
         val state = getState()
         val hasSigners = state.selectedSigners.isNotEmpty()
         val isValidRequireSigns = state.totalRequireSigns > 0
@@ -422,7 +529,8 @@ class ConfigureWalletViewModel @Inject constructor(
         val signerMap = getSignerModelMap()
         return masterSigners.mapNotNull { masterSigner ->
             val singleSigner = signerMap[masterSigner.id]
-            if (masterSigner.type == SignerType.NFC) {
+            if (masterSigner.type == SignerType.NFC || masterSigner.type == SignerType.SATOCHIP_NFC) {
+                // Card keys are listed even without a cached xpub; selecting one asks for a scan.
                 masterSignerMapper(masterSigner, singleSigner?.derivationPath.orEmpty())
             } else if (singleSigner != null) {
                 masterSignerMapper(masterSigner, singleSigner.derivationPath)
@@ -431,6 +539,7 @@ class ConfigureWalletViewModel @Inject constructor(
     }
 
     fun checkShowRiskSignerDialog() = viewModelScope.launch {
+        if (requestMissingSatochipXpub()) return@launch
         val hasNonPassphraseSigner =
             getState().selectedSigners.any { selectedSigner -> getState().masterSigners.find { masterSigner -> masterSigner.id == selectedSigner.id }?.device?.needPassPhraseSent == false }
 
@@ -520,6 +629,7 @@ class ConfigureWalletViewModel @Inject constructor(
 
     companion object {
         private const val EXTRA_CURRENT_SELECTED_MASTER_SIGNER = "_a"
+        private const val EXTRA_SATOCHIP_WALLET_TYPE = "_satochip_wallet_type"
     }
 }
 

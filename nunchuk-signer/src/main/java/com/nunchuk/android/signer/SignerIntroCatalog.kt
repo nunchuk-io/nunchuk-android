@@ -84,6 +84,12 @@ val defaultSupportedSigners = listOf(
         addressType = AddressType.NATIVE_SEGWIT
     ),
     SupportedSigner(
+        type = SignerType.SATOCHIP_NFC,
+        tag = null,
+        walletType = WalletType.MULTI_SIG,
+        addressType = AddressType.NATIVE_SEGWIT
+    ),
+    SupportedSigner(
         type = SignerType.AIRGAP,
         tag = SignerTag.JADE,
         walletType = WalletType.MULTI_SIG,
@@ -155,8 +161,10 @@ internal val onChainTimelockCardOrder: List<KeyType> =
 
 /**
  * Key types offered for a regular key of an assisted off-chain wallet: every type its old option
- * sheet listed, so the picker drops none of them. Unlike the inheritance slot this list is not
+ * sheet listed, so the picker drops none of them. Satochip is not among them: the assisted key
+ * lists have no Satochip setup path yet. Unlike the inheritance slot this list is not
  * server-driven; the flow itself narrows it (software key, limited keyholder). Declared after
  * [defaultSupportedSigners], which it reads at initialization.
  */
-internal val offChainAssistedKeyTypes = defaultSupportedSigners + multiSigSigner(SignerType.AIRGAP)
+internal val offChainAssistedKeyTypes =
+    defaultSupportedSigners.filterNot { it.type == SignerType.SATOCHIP_NFC } + multiSigSigner(SignerType.AIRGAP)

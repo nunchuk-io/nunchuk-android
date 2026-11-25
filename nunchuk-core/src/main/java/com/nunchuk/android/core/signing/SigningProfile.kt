@@ -176,7 +176,9 @@ fun SigningDevice.profile(): SignerProfile = when (this) {
         ),
         psbt = SigningMethod.Unsupported,
     )
-    SigningDevice.FOREIGN_SOFTWARE, SigningDevice.PORTAL,
+    // Satochip is a PIN-based NFC card like TAPSIGNER, but it signs through its own card session,
+    // which the claim does not have yet; it stays unsupported until that signing path exists.
+    SigningDevice.FOREIGN_SOFTWARE, SigningDevice.PORTAL, SigningDevice.SATOCHIP,
     SigningDevice.OTHER_HARDWARE, SigningDevice.SERVER, SigningDevice.PLATFORM, SigningDevice.UNKNOWN ->
         SignerProfile(SigningMethod.Unsupported, SigningMethod.Unsupported)
 }

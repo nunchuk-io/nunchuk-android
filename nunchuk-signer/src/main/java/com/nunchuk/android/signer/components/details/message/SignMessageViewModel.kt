@@ -19,6 +19,11 @@
 
 package com.nunchuk.android.signer.components.details.message
 
+import com.nunchuk.android.core.domain.satochip.SignSatochipMessageUseCase
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.runSatochipAction
+import androidx.annotation.StringRes
 import android.nfc.tech.IsoDep
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -59,6 +64,7 @@ class SignMessageViewModel @Inject constructor(
     private val getHealthCheckPathUseCase: GetHealthCheckPathUseCase,
     private val isValidDerivationPathUseCase: IsValidDerivationPathUseCase,
     private val signMessageByTapSignerUseCase: SignMessageByTapSignerUseCase,
+    private val signSatochipMessageUseCase: SignSatochipMessageUseCase,
     private val signMessageBySoftwareKeyUseCase: SignMessageBySoftwareKeyUseCase,
     private val getTrezorSignMessagePathUseCase: GetTrezorSignMessagePathUseCase,
     private val getTrezorSignMessageDeeplinkUseCase: GetTrezorSignMessageDeeplinkUseCase,
@@ -316,6 +322,39 @@ class SignMessageViewModel @Inject constructor(
         }
     }
 
+    /** The Satochip scan found a card; the PIN is in [controller]. Signs at the path on screen. */
+    fun signMessageBySatochip(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            val result = controller.runSatochipAction { pin ->
+                signSatochipMessageUseCase(
+                    SignSatochipMessageUseCase.Data(
+                        isoDep = isoDep,
+                        pin = pin,
+                        masterId = args.masterSignerId,
+                        path = savedStateHandle.get<String>(KEY_PATH).orEmpty(),
+                        message = savedStateHandle.get<String>(KEY_MESSAGE).orEmpty(),
+                    )
+                )
+            }
+            when (result) {
+                is SatochipActionResult.Success -> {
+                    _state.update { it.copy(signedMessage = result.value) }
+                    if (result.value.signature.isEmpty()) {
+                        _event.emit(SignMessageEvent.NoSignatureDetected)
+                    } else {
+                        _event.emit(SignMessageEvent.SignSuccess)
+                    }
+                }
+
+                is SatochipActionResult.Failed -> _event.emit(
+                    result.messageRes?.let(SignMessageEvent::ShowErrorRes) ?: SignMessageEvent.ShowError(result.error)
+                )
+
+                SatochipActionResult.Handled -> Unit
+            }
+        }
+    }
+
     fun handleHealthCheck(passPhrase: String) {
         viewModelScope.launch {
             sendSignerPassphraseUseCase(
@@ -408,6 +447,7 @@ sealed class SignMessageEvent {
     object SignSuccess : SignMessageEvent()
     data class ShowOpenTrezorSuiteConfirmation(val deeplink: String) : SignMessageEvent()
     data class ShowError(val e: Throwable) : SignMessageEvent()
+    data class ShowErrorRes(@param:StringRes val messageRes: Int) : SignMessageEvent()
     data class ShareFile(val path: String) : SignMessageEvent()
     data class Loading(val isLoading: Boolean) : SignMessageEvent()
     data class NfcLoading(val isLoading: Boolean) : SignMessageEvent()

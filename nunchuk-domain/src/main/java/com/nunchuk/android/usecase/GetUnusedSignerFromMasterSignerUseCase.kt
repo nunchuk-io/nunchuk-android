@@ -60,6 +60,15 @@ internal class GetUnusedSignerFromMasterSignerUseCaseImpl @Inject constructor(
                             walletType = walletType.ordinal,
                             addressType = addressType.ordinal
                         )
+                    } else if (masterSigner.type == SignerType.SATOCHIP_NFC) {
+                        // An HD key on a card: the next unused account from the xpub cache. With
+                        // none cached (or a Taproot type the card skipped) it fails, and the
+                        // screen asks for a scan.
+                        nativeSdk.getUnusedSignerFromMasterSigner(
+                            masterSignerId = masterSigner.id,
+                            walletType = walletType,
+                            addressType = addressType
+                        )
                     } else {
                         nativeSdk.getUnusedSignerFromMasterSigner(
                             masterSignerId = masterSigner.id,

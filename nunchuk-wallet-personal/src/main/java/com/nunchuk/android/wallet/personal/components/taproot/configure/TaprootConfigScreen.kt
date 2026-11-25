@@ -53,6 +53,7 @@ import com.nunchuk.android.compose.wallet.pathKey
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.model.signer.SupportedSigner
 import com.nunchuk.android.model.signer.matches
+import com.nunchuk.android.type.SignerType
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.wallet.ConfigureWalletState
 import com.nunchuk.android.wallet.ConfigureWalletViewModel
@@ -311,11 +312,16 @@ fun TaprootConfigScreen(
     }
 }
 
-private fun isSupportedSigner(
+/**
+ * Taproot support of a Satochip depends on the card's firmware, so it is checked against the card
+ * when its Taproot xpub is read (the "New XPUB needed" scan), not against the supported-signer list.
+ */
+internal fun isSupportedSigner(
     supportedSigners: List<SupportedSigner>,
     signer: SignerModel,
     walletType: WalletType
-) = supportedSigners.isEmpty() || supportedSigners.any { it.matches(signer.type, signer.tags, walletType) }
+) = signer.type == SignerType.SATOCHIP_NFC || supportedSigners.isEmpty() ||
+    supportedSigners.any { it.matches(signer.type, signer.tags, walletType) }
 
 @Composable
 private fun CircleButton(

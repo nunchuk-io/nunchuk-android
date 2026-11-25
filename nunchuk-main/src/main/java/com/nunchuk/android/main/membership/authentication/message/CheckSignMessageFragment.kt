@@ -21,6 +21,7 @@ package com.nunchuk.android.main.membership.authentication.message
 
 import android.app.Activity
 import android.content.Intent
+import android.nfc.tech.IsoDep
 import android.nfc.tech.Ndef
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -67,6 +68,9 @@ import com.nunchuk.android.core.domain.data.SignTransaction
 import com.nunchuk.android.core.bitbox.BitBoxSignPsbtSheet
 import com.nunchuk.android.core.ledger.LedgerSignPsbtSheet
 import com.nunchuk.android.core.nfc.BaseNfcActivity
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.nfc.BasePortalActivity
 import com.nunchuk.android.core.nfc.NfcActionListener
 import com.nunchuk.android.core.nfc.NfcViewModel
@@ -111,6 +115,12 @@ class CheckSignMessageFragment : Fragment() {
 
             setContent {
                 CheckSignMessageScreen(walletAuthenticationViewModel)
+                NunchukTheme {
+                    SatochipNfcDialogs(
+                        nfcViewModel = nfcViewModel,
+                        onSetUpCard = { navigator.openSatochipScreen(requireActivity(), SatochipArgs.afterFactoryReset()) },
+                    )
+                }
 
                 // Ledger and BitBox sign the dummy tx PSBT in-app; the signature is extracted
                 // from the PSBT they hand back. This flow always has a local wallet, so the policy
@@ -163,6 +173,10 @@ class CheckSignMessageFragment : Fragment() {
 
                         is WalletAuthenticationEvent.ScanTapSigner -> (requireActivity() as NfcActionListener).startNfcFlow(
                             BaseNfcActivity.REQUEST_NFC_SIGN_TRANSACTION
+                        )
+
+                        is WalletAuthenticationEvent.ScanSatochip -> nfcViewModel.satochip.start(
+                            BaseNfcActivity.REQUEST_SATOCHIP_SIGN_TX
                         )
 
                         WalletAuthenticationEvent.ScanColdCard -> (requireActivity() as NfcActionListener).startNfcFlow(
@@ -225,6 +239,16 @@ class CheckSignMessageFragment : Fragment() {
                 )
             }
             nfcViewModel.clearScanInfo()
+        }
+
+        flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == BaseNfcActivity.REQUEST_SATOCHIP_SIGN_TX }) {
+            nfcViewModel.clearScanInfo()
+            val isoDep = IsoDep.get(it.tag)
+            if (isoDep == null) {
+                nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
+            } else {
+                walletAuthenticationViewModel.handleSignSatochip(isoDep, nfcViewModel.satochip)
+            }
         }
 
         flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == BaseNfcActivity.REQUEST_GENERATE_HEAL_CHECK_MSG }) { scanInfo ->

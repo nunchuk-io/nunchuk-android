@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -32,10 +34,13 @@ import com.nunchuk.android.compose.NcTopAppBar
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.signer.R
 
+internal const val KEY_NAME_MAX_LENGTH = 20
+internal const val KEY_NAME_FIELD_TAG = "key_name_field"
+
 /**
- * "Name your key" step, shared by the hardware add-key flows (Trezor, Ledger) where the user
+ * "Name your key" step, shared by the add-key flows (Trezor, Ledger, Satochip) where the user
  * names the key themselves. Assisted/group membership flows skip this screen and auto-name
- * the key instead.
+ * the key instead. Names are cut to [KEY_NAME_MAX_LENGTH] characters.
  */
 @Composable
 fun SetKeyNameScreen(
@@ -43,10 +48,13 @@ fun SetKeyNameScreen(
     onBack: () -> Unit = {},
     onContinue: (String) -> Unit = {}
 ) {
-    var name by rememberSaveable(defaultName) { mutableStateOf(defaultName) }
+    var name by rememberSaveable(defaultName) { mutableStateOf(defaultName.take(KEY_NAME_MAX_LENGTH)) }
 
     NcScaffold(
-        modifier = Modifier.systemBarsPadding(),
+        // The IME padding keeps Continue above the keyboard in edge-to-edge activities.
+        modifier = Modifier
+            .systemBarsPadding()
+            .imePadding(),
         topBar = {
             NcTopAppBar(
                 title = stringResource(id = R.string.nc_name_your_key),
@@ -75,15 +83,16 @@ fun SetKeyNameScreen(
             verticalArrangement = Arrangement.Top,
         ) {
             NcTextField(
+                modifier = Modifier.testTag(KEY_NAME_FIELD_TAG),
                 title = stringResource(id = R.string.nc_ssigner_text_name),
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = it.take(KEY_NAME_MAX_LENGTH) },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,
                     imeAction = ImeAction.Done,
                     capitalization = KeyboardCapitalization.Sentences,
                 ),
-                maxLength = 20,
+                maxLength = KEY_NAME_MAX_LENGTH,
                 enableMaxLength = true,
                 rightContent = {
                     if (name.isNotEmpty()) {

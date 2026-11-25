@@ -19,6 +19,7 @@
 
 package com.nunchuk.android.main.components.tabs.wallet
 
+import com.nunchuk.android.core.satochip.SatochipArgs
 import android.app.Activity
 import android.app.Dialog
 import android.nfc.tech.IsoDep
@@ -304,6 +305,11 @@ internal class WalletsFragment : Fragment() {
                 }
             )
 
+            is WalletsEvent.OpenSatochip -> navigator.openSatochipScreen(
+                activity = requireActivity(),
+                args = SatochipArgs(scannedStatus = event.status),
+            )
+            is WalletsEvent.ShowErrorRes -> showError(getString(event.messageRes))
             is GoToSatsCardScreen -> openSatsCardActiveSlotScreen(event)
             is NeedSetupSatsCard -> handleNeedSetupSatsCard(event)
             is SatsCardUsedUp -> handleSatsCardUsedUp(event.numberOfSlot)

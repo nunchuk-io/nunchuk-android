@@ -7,6 +7,9 @@ object NativeErrorCode {
     const val GROUP_WALLET_JOINED = -7012
     const val INVALID_SIGNED_MESSAGE = -1017
 
+    /** The device firmware cannot do what was asked (e.g. a Satochip without Taproot support). */
+    const val VERSION_NOT_SUPPORTED = -1023
+
     /** A TAPSIGNER's xpub for the requested path is not cached; the card has to be tapped. */
     const val XPUB_NOT_CACHED = -1009
 

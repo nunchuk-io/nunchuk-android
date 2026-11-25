@@ -11,6 +11,11 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    // Robolectric Compose UI tests.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -35,10 +40,20 @@ dependencies {
     // Commit, not tag — a tag is mutable and JitPack would serve whatever it points at.
     implementation("com.github.Nunchuk1:LibPortal:97c9ef136ba17e65c773a9fc915cbd89cebccf84@aar") // v5
     implementation("net.java.dev.jna:jna:5.14.0@aar")
+    // Satochip-Java satochip-lib, upstream master @ v0.3.7 (pinned by commit, like LibPortal).
+    // Its only dependency is bcprov-jdk15to18 (1.86); the newer one declared here wins. Keep a
+    // single bcprov artifact on the classpath.
+    implementation("com.github.Toporin.Satochip-Java:satochip-lib:60b068eecbd51dee841827298e944fbbe41d2e7e")
+    implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
     implementation(libs.androidx.biometric)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.firebase.messaging.ktx)
 
     implementation(libs.androidx.credentials)
     testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.compose.ui.test.manifest)
+    testImplementation(libs.robolectric)
 }

@@ -89,6 +89,9 @@ internal sealed class WalletsEvent {
     class NfcLoading(val loading: Boolean) : WalletsEvent()
     class GoToSatsCardScreen(val status: SatsCardStatus) : WalletsEvent()
     class GetTapSignerStatusSuccess(val status: TapSignerStatus) : WalletsEvent()
+    /** The Home NFC scan found a Satochip card. */
+    data class OpenSatochip(val status: com.nunchuk.android.core.satochip.SatochipScannedStatus) : WalletsEvent()
+    data class ShowErrorRes(val messageRes: Int) : WalletsEvent()
     class SatsCardUsedUp(val numberOfSlot: Int) : WalletsEvent()
     data object DenyWalletInvitationSuccess : WalletsEvent()
     data object None : WalletsEvent()

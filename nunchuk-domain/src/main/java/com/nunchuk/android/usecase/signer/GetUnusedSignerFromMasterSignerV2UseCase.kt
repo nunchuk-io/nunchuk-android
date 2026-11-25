@@ -42,6 +42,13 @@ class GetUnusedSignerFromMasterSignerV2UseCase @Inject constructor(
                 walletType = parameters.walletType.ordinal,
                 addressType = parameters.addressType.ordinal
             )
+        } else if (parameters.masterSigners.type == SignerType.SATOCHIP_NFC) {
+            // Next unused account from the xpub cache; fails when none is cached (needs a scan).
+            return nativeSdk.getUnusedSignerFromMasterSigner(
+                masterSignerId = parameters.masterSigners.id,
+                walletType = parameters.walletType,
+                addressType = parameters.addressType
+            )
         } else {
             return nativeSdk.getUnusedSignerFromMasterSigner(
                 masterSignerId = parameters.masterSigners.id,

@@ -35,6 +35,8 @@ import com.nunchuk.android.core.repository.PremiumWalletRepositoryImpl
 import com.nunchuk.android.core.repository.RecurringPaymentRepositoryImpl
 import com.nunchuk.android.core.repository.SettingRepositoryImpl
 import com.nunchuk.android.core.repository.TransactionRepositoryImpl
+import com.nunchuk.android.core.satochip.SatochipRepository
+import com.nunchuk.android.core.satochip.SatochipRepositoryImpl
 import com.nunchuk.android.repository.BannerRepository
 import com.nunchuk.android.repository.CampaignsRepository
 import com.nunchuk.android.repository.ClaimWalletRepository
@@ -117,4 +119,8 @@ internal interface DataModule {
     @Binds
     @Singleton
     fun bindSharedWalletRepository(repository: SharedWalletRepositoryImpl): SharedWalletRepository
+
+    @Binds
+    @Singleton
+    fun bindSatochipRepository(repository: SatochipRepositoryImpl): SatochipRepository
 }

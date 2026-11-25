@@ -40,9 +40,13 @@ import com.nunchuk.android.core.domain.membership.CheckSignMessageTapsignerUseCa
 import com.nunchuk.android.core.domain.membership.CheckSignMessageUseCase
 import com.nunchuk.android.core.domain.membership.GetSignatureFromColdCardPsbt
 import com.nunchuk.android.core.domain.membership.TargetAction
+import com.nunchuk.android.core.domain.satochip.SignSatochipPsbtUseCase
 import com.nunchuk.android.core.domain.utils.GetTrezorSignTransactionDeeplinkUseCase
 import com.nunchuk.android.core.domain.utils.ParseTrezorSignTransactionResponseUseCase
 import com.nunchuk.android.core.nfc.NfcScanInfo
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.runSatochipAction
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
 import com.nunchuk.android.core.signer.toSingleSigner
@@ -139,6 +143,7 @@ class WalletAuthenticationViewModel @Inject constructor(
     private val signInViaDigitalSignatureUseCase: SignInViaDigitalSignatureUseCase,
     private val initNunchukUseCase: InitNunchukUseCase,
     private val accountManager: AccountManager,
+    private val signSatochipPsbtUseCase: SignSatochipPsbtUseCase,
 ) : ViewModel() {
 
     private val args = WalletAuthenticationActivityArgs.fromSavedStateHandle(savedStateHandle)
@@ -429,6 +434,8 @@ class WalletAuthenticationViewModel @Inject constructor(
 
             signerModel.type == SignerType.HARDWARE -> _event.emit(WalletAuthenticationEvent.CanNotSignHardwareKey)
             signerModel.type == SignerType.AIRGAP -> _event.emit(WalletAuthenticationEvent.ShowAirgapOption)
+            signerModel.type == SignerType.SATOCHIP_NFC -> requestSignSatochip()
+
             signerModel.type == SignerType.PORTAL_NFC -> _event.emit(
                 WalletAuthenticationEvent.RequestSignPortal(
                     fingerprint = signerModel.fingerPrint,
@@ -555,6 +562,75 @@ class WalletAuthenticationViewModel @Inject constructor(
                 ),
                 singleSigner = signer
             )
+        }
+    }
+
+    /**
+     * Satochip signs the dummy transaction PSBT on the card against the wallet's policy: the
+     * loaded wallet, or at sign-in the one parsed from the BSMS (as Trezor does). The other
+     * wallet-less flows describe no wallet, so like Ledger they go through the desktop app.
+     * Checked before the PIN is asked, so the user never scans for nothing.
+     */
+    private suspend fun requestSignSatochip() {
+        if (resolveSatochipWallet() == null) {
+            _event.emit(WalletAuthenticationEvent.CanNotSignHardwareKey)
+            return
+        }
+        if (dataToSign.value.isBlank()) {
+            _event.emit(WalletAuthenticationEvent.CanNotSignDummyTx)
+            return
+        }
+        _event.emit(WalletAuthenticationEvent.ScanSatochip)
+    }
+
+    private suspend fun resolveSatochipWallet(): Wallet? =
+        if (args.walletId.isBlank() && !isSignInSignatureFlow) null
+        else resolveWallet()?.also { currentWallet = it }
+
+    /**
+     * The Satochip scan found a card; the PIN is in [controller]. The card signs the dummy PSBT
+     * (refusing a card that does not hold the selected key), the signature is extracted from the
+     * signed PSBT and uploaded like any other signer's.
+     */
+    fun handleSignSatochip(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            val signer = getInteractSingleSigner()
+            val wallet = resolveSatochipWallet()
+            val psbt = dataToSign.value
+            if (signer == null || wallet == null || psbt.isBlank()) {
+                controller.cancelPin()
+                _event.emit(WalletAuthenticationEvent.CanNotSignDummyTx)
+                return@launch
+            }
+            val result = controller.runSatochipAction { pin ->
+                signSatochipPsbtUseCase(
+                    SignSatochipPsbtUseCase.Data(
+                        isoDep = isoDep,
+                        pin = pin,
+                        wallet = wallet,
+                        psbt = psbt,
+                        expectedXfp = signer.masterFingerprint,
+                        onProgress = controller::onProgress,
+                    )
+                )
+            }
+            when (result) {
+                is SatochipActionResult.Success -> handleSignatureResult(
+                    result = getDummyTransactionSignatureUseCase(
+                        GetDummyTransactionSignatureUseCase.Param(signer, result.value)
+                    ),
+                    singleSigner = signer
+                )
+
+                is SatochipActionResult.Failed -> _event.emit(
+                    WalletAuthenticationEvent.ShowError(
+                        message = result.error.message.orUnknownError(),
+                        messageRes = result.messageRes,
+                    )
+                )
+
+                SatochipActionResult.Handled -> Unit
+            }
         }
     }
 
@@ -1059,6 +1135,7 @@ class WalletAuthenticationViewModel @Inject constructor(
                 || type == SignerType.COLDCARD_NFC
                 || type == SignerType.FOREIGN_SOFTWARE
                 || type == SignerType.PORTAL_NFC
+                || type == SignerType.SATOCHIP_NFC
     }
 
     fun getDummyTransactionType() = _state.value.dummyTransactionType

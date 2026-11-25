@@ -35,9 +35,16 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
-class NCToastMessage(private val activity: Activity) : DefaultLifecycleObserver {
+/**
+ * [outlivesActivity]: keep the toast up after [activity] is destroyed, for a message shown right
+ * before the screen finishes. By default the toast is cancelled with the activity.
+ */
+class NCToastMessage @JvmOverloads constructor(
+    private val activity: Activity,
+    outlivesActivity: Boolean = false,
+) : DefaultLifecycleObserver {
     init {
-        if (activity is AppCompatActivity) {
+        if (activity is AppCompatActivity && !outlivesActivity) {
             activity.lifecycle.addObserver(this)
         }
     }

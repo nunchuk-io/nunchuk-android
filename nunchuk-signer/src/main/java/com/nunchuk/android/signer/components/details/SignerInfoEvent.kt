@@ -19,6 +19,7 @@
 
 package com.nunchuk.android.signer.components.details
 
+import androidx.annotation.StringRes
 import com.nunchuk.android.model.HealthCheckHistory
 import com.nunchuk.android.model.MasterSigner
 import com.nunchuk.android.model.SingleSigner
@@ -39,8 +40,11 @@ sealed class SignerInfoEvent {
 
     data object HealthCheckSuccessEvent : SignerInfoEvent()
 
-    data class HealthCheckErrorEvent(val message: String? = null, val e: Throwable? = null) :
-        SignerInfoEvent()
+    data class HealthCheckErrorEvent(
+        val message: String? = null,
+        val e: Throwable? = null,
+        @param:StringRes val messageRes: Int? = null,
+    ) : SignerInfoEvent()
 
     data class GetTapSignerBackupKeyEvent(val backupKeyPath: String) : SignerInfoEvent()
 

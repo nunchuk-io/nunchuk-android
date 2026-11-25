@@ -429,6 +429,7 @@ A key is identified by `SignerType` **plus** `SignerTag` — neither alone is en
 | COLDCARD (NFC/QR/file) | `COLDCARD_NFC` | `COLDCARD` |
 | COLDCARD (USB) | `HARDWARE` | `COLDCARD` |
 | Portal | `PORTAL_NFC` | — |
+| Satochip | `SATOCHIP_NFC` | — |
 | Ledger | `HARDWARE` | `LEDGER` |
 | Trezor | `HARDWARE` | `TREZOR` |
 | BitBox | `HARDWARE` | `BITBOX` |
@@ -478,6 +479,7 @@ Two dispatchers, one per host, each a `when` over the type/tag pair. They are **
 | TAPSIGNER | NFC scan | NFC scan |
 | COLDCARD | NFC / QR / file export + import signature | same |
 | Portal | `handlePortalAction(SignTransaction)` | `RequestSignPortal` |
+| Satochip | PIN → scan → `handleSignBySatochip` (stored tx) | `ScanSatochip` → PIN → scan → `handleSignSatochip` (signs the PSBT against the loaded wallet, or the BSMS one at sign-in) |
 | Ledger | `LedgerSignTransactionSheet` (signs + imports PSBT) | `LedgerSignPsbtSheet(walletId)`, or `LedgerSignPsbtSheet(wallet)` at sign-in |
 | Trezor | deeplink to Trezor Suite + callback | same |
 | BitBox / other `HARDWARE` | "use the desktop app" | same |

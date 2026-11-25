@@ -45,6 +45,7 @@ import com.nunchuk.android.signer.R
 import com.nunchuk.android.signer.components.details.model.SingerOption
 import com.nunchuk.android.type.SignerType
 import kotlinx.coroutines.delay
+import com.nunchuk.android.core.R as CoreR
 
 @Composable
 internal fun SignerOptionsSheet(
@@ -55,21 +56,7 @@ internal fun SignerOptionsSheet(
     onOption: (SingerOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val options = buildList {
-        if (canQrUnlock) add(SingerOption.QR_UNLOCK to R.string.nc_jade_qr_unlock)
-        if (canSignMessage) add(SingerOption.SIGN_MESSAGE to R.string.nc_signer_sign_message)
-        if (canExportXpub) add(SingerOption.EXPORT_XPUB to R.string.nc_export_xpub)
-        if (signerType == SignerType.NFC) {
-            add(SingerOption.TOP_UP to R.string.nc_top_up_xpubs)
-            add(SingerOption.CHANGE_CVC to R.string.nc_change_cvc)
-            add(SingerOption.BACKUP_KEY to R.string.nc_back_up_key)
-        }
-        if (signerType == SignerType.PORTAL_NFC) {
-            add(SingerOption.CHECK_FIRMWARE to R.string.nc_check_firmware_verion)
-            add(SingerOption.UPDATE_FIRMWARE to R.string.nc_update_firmware)
-        }
-        add(SingerOption.REMOVE_KEY to R.string.nc_remove_key)
-    }
+    val options = signerOptions(signerType, canSignMessage, canQrUnlock, canExportXpub)
     SignerInfoBottomSheet(onDismiss = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
             options.forEach { (option, label) ->
@@ -77,11 +64,11 @@ internal fun SignerOptionsSheet(
                     text = stringResource(label),
                     style = NunchukTheme.typography.body,
                     color = colorResource(
-                        if (option == SingerOption.REMOVE_KEY) R.color.nc_orange_dark_color
+                        if (option.isDestructive) R.color.nc_orange_dark_color
                         else R.color.nc_text_primary
                     ),
                     modifier = Modifier
-                        .padding(top = if (option == SingerOption.CHANGE_CVC) 0.dp else 4.dp)
+                        .padding(top = if (option == SingerOption.CHANGE_CVC && signerType == SignerType.NFC) 0.dp else 4.dp)
                         .fillMaxWidth()
                         .clickable { onOption(option) }
                         .padding(vertical = 16.dp),
@@ -90,6 +77,43 @@ internal fun SignerOptionsSheet(
         }
     }
 }
+
+/** Options of the Key Info more menu, in display order, with their labels. */
+internal fun signerOptions(
+    signerType: SignerType?,
+    canSignMessage: Boolean,
+    canQrUnlock: Boolean,
+    canExportXpub: Boolean,
+): List<Pair<SingerOption, Int>> = buildList {
+    if (signerType == SignerType.SATOCHIP_NFC) {
+        // The Satochip menu has its own fixed order.
+        if (canSignMessage) add(SingerOption.SIGN_MESSAGE to R.string.nc_signer_sign_message)
+        add(SingerOption.TOP_UP to CoreR.string.nc_satochip_top_up_xpubs)
+        add(SingerOption.CHANGE_CVC to CoreR.string.nc_satochip_change_pin)
+        add(SingerOption.CHANGE_LABEL to CoreR.string.nc_satochip_change_label)
+        add(SingerOption.RESET_SEED to CoreR.string.nc_satochip_reset_seed)
+        add(SingerOption.FACTORY_RESET to CoreR.string.nc_satochip_factory_reset)
+        add(SingerOption.REMOVE_KEY to R.string.nc_remove_key)
+        return@buildList
+    }
+    if (canQrUnlock) add(SingerOption.QR_UNLOCK to R.string.nc_jade_qr_unlock)
+    if (canSignMessage) add(SingerOption.SIGN_MESSAGE to R.string.nc_signer_sign_message)
+    if (canExportXpub) add(SingerOption.EXPORT_XPUB to R.string.nc_export_xpub)
+    if (signerType == SignerType.NFC) {
+        add(SingerOption.TOP_UP to R.string.nc_top_up_xpubs)
+        add(SingerOption.CHANGE_CVC to R.string.nc_change_cvc)
+        add(SingerOption.BACKUP_KEY to R.string.nc_back_up_key)
+    }
+    if (signerType == SignerType.PORTAL_NFC) {
+        add(SingerOption.CHECK_FIRMWARE to R.string.nc_check_firmware_verion)
+        add(SingerOption.UPDATE_FIRMWARE to R.string.nc_update_firmware)
+    }
+    add(SingerOption.REMOVE_KEY to R.string.nc_remove_key)
+}
+
+/** Shown in red in the more menu. */
+internal val SingerOption.isDestructive: Boolean
+    get() = this == SingerOption.REMOVE_KEY || this == SingerOption.RESET_SEED || this == SingerOption.FACTORY_RESET
 
 @Composable
 internal fun SignerNameSheet(name: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
@@ -196,6 +220,21 @@ private fun SignerOptionsSheetPreview() {
             canSignMessage = true,
             canQrUnlock = false,
             canExportXpub = true,
+            onOption = {},
+            onDismiss = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SatochipOptionsSheetPreview() {
+    NunchukTheme {
+        SignerOptionsSheet(
+            signerType = SignerType.SATOCHIP_NFC,
+            canSignMessage = true,
+            canQrUnlock = false,
+            canExportXpub = false,
             onOption = {},
             onDismiss = {},
         )

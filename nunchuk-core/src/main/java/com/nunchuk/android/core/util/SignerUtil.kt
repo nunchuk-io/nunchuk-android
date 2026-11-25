@@ -20,6 +20,7 @@
 package com.nunchuk.android.core.util
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import com.nunchuk.android.core.R
 import com.nunchuk.android.core.signer.SignerModel
@@ -35,6 +36,7 @@ import com.nunchuk.android.type.SignerType.FOREIGN_SOFTWARE
 import com.nunchuk.android.type.SignerType.HARDWARE
 import com.nunchuk.android.type.SignerType.NFC
 import com.nunchuk.android.type.SignerType.PORTAL_NFC
+import com.nunchuk.android.type.SignerType.SATOCHIP_NFC
 import com.nunchuk.android.type.SignerType.SERVER
 import com.nunchuk.android.type.SignerType.SOFTWARE
 import com.nunchuk.android.type.SignerType.UNKNOWN
@@ -62,16 +64,21 @@ val SignerModel.isColdCard: Boolean
 val SignerType.isPlatformKey: Boolean
     get() = this == SERVER || this == SignerType.PLATFORM
 
-fun SignerType.toReadableString(context: Context, isPrimaryKey: Boolean): String {
-    if (isPrimaryKey) return context.getString(R.string.nc_signer_type_primary_key)
+fun SignerType.toReadableString(context: Context, isPrimaryKey: Boolean): String =
+    context.getString(toReadableStringRes(isPrimaryKey))
+
+/** The key-type badge: every NFC card (TAPSIGNER, COLDCARD, Portal, Satochip) reads "NFC". */
+@StringRes
+fun SignerType.toReadableStringRes(isPrimaryKey: Boolean): Int {
+    if (isPrimaryKey) return R.string.nc_signer_type_primary_key
     return when (this) {
-        AIRGAP -> context.getString(R.string.nc_signer_type_airgapped)
-        SOFTWARE -> context.getString(R.string.nc_signer_type_software)
-        HARDWARE -> context.getString(R.string.nc_signer_type_hardware)
-        FOREIGN_SOFTWARE -> context.getString(R.string.nc_signer_type_foreign_software)
-        NFC, COLDCARD_NFC, PORTAL_NFC -> context.getString(R.string.nc_nfc)
-        UNKNOWN -> context.getString(R.string.nc_unknown)
-        SERVER, SignerType.PLATFORM -> context.getString(R.string.nc_server_key)
+        AIRGAP -> R.string.nc_signer_type_airgapped
+        SOFTWARE -> R.string.nc_signer_type_software
+        HARDWARE -> R.string.nc_signer_type_hardware
+        FOREIGN_SOFTWARE -> R.string.nc_signer_type_foreign_software
+        NFC, COLDCARD_NFC, PORTAL_NFC, SATOCHIP_NFC -> R.string.nc_nfc
+        UNKNOWN -> R.string.nc_unknown
+        SERVER, SignerType.PLATFORM -> R.string.nc_server_key
     }
 }
 
@@ -80,7 +87,7 @@ fun String?.toSignerType() = SignerType.values().find { it.name == this } ?: UNK
 fun SignerModel.toReadableSignerType(context: Context, isIgnorePrimary: Boolean = false) =
     type.toReadableString(context, if (isIgnorePrimary) false else isPrimaryKey)
 
-private fun toReadableDrawableResId(
+internal fun toReadableDrawableResId(
     type: SignerType,
     tags: List<SignerTag>,
     isPrimaryKey: Boolean = false,
@@ -106,6 +113,7 @@ private fun toReadableDrawableResId(
         type == NFC -> R.drawable.ic_nfc_card
         type.isPlatformKey -> R.drawable.ic_server_key_dark
         type == PORTAL_NFC -> R.drawable.ic_portal_nfc
+        type == SATOCHIP_NFC -> R.drawable.ic_satochip
         else -> R.drawable.ic_unknown_key
     }
 }

@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.nunchuk.android.core.portal.PortalDeviceArgs
 import com.nunchuk.android.core.portal.PortalDeviceFlow
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.signer.KeyFlow
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
@@ -148,6 +149,20 @@ internal class SignerDeviceLauncher(
                     ),
                 )
                 activity.finish()
+            }
+            is SignerIntroAction.Satochip -> {
+                val args = SatochipArgs(
+                    returnResult = action.returnResult,
+                    isAssisted = params != null,
+                    walletId = request.walletId,
+                    groupId = request.groupId,
+                )
+                if (action.returnResult) {
+                    navigator.openSatochipScreen(activity, args, signerLauncher)
+                } else {
+                    navigator.openSatochipScreen(activity, args)
+                    activity.finish()
+                }
             }
             SignerIntroAction.CreateSoftware -> {
                 navigator.openAddSoftwareSignerScreen(

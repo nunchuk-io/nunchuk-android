@@ -25,6 +25,7 @@ import android.view.LayoutInflater
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.Window
 import androidx.core.view.isVisible
+import com.nunchuk.android.core.R
 import com.nunchuk.android.core.databinding.NfcScanDialogBinding
 import javax.inject.Inject
 
@@ -45,8 +46,18 @@ class NfcScanDialog @Inject constructor(activity: Activity) : Dialog(activity) {
     }
 
     fun update(message: String, hint: String = "") {
+        binding.btnCancel.isVisible = true
         binding.hint.isVisible = hint.isNotEmpty()
         binding.hint.text = hint
         binding.message.text = message
+    }
+
+    /**
+     * Satochip: the card is being read; [percent] is 0–100. A running command cannot be stopped,
+     * so Cancel is hidden until the dialog is dismissed by the end of the command.
+     */
+    fun updateProgress(percent: Int) {
+        update(message = context.getString(R.string.nc_satochip_command_in_progress, percent))
+        binding.btnCancel.isVisible = false
     }
 }

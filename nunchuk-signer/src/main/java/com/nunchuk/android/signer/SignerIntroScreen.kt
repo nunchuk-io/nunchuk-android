@@ -309,6 +309,7 @@ enum class KeyType {
     COLDCARD,
     JADE,
     PORTAL,
+    SATOCHIP,
     SEEDSIGNER,
     KEYSTONE,
     FOUNDATION,

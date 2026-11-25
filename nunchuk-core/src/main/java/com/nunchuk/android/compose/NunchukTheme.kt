@@ -19,6 +19,7 @@
 
 package com.nunchuk.android.compose
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -163,8 +164,10 @@ fun NunchukTheme(
     }
 }
 
+/** Theme without the [ThemeManager] lookup; for tests that run without Hilt. */
+@VisibleForTesting
 @Composable
-private fun NunchukThemeContent(
+fun NunchukThemeContent(
     isDark: Boolean,
     content: @Composable () -> Unit,
 ) {

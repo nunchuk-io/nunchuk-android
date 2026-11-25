@@ -37,6 +37,10 @@ sealed class ConfigureWalletEvent {
     data class ShowRiskSignerDialog(val isShow: Boolean) : ConfigureWalletEvent()
     data class RequestCacheTapSignerXpub(val signer: SignerModel) : ConfigureWalletEvent()
     data class CacheTapSignerXpubError(val error: Throwable?) : ConfigureWalletEvent()
+    /** A Satochip key has no xpub for this wallet yet: show the "New XPUB needed" prompt, then scan. */
+    data class RequestSatochipXpub(val signer: SignerModel) : ConfigureWalletEvent()
+    /** The scanned Satochip can't do this Taproot wallet type; the key stays unselected. */
+    data class SatochipWalletNotSupported(val multisig: Boolean) : ConfigureWalletEvent()
     data class NfcLoading(val isLoading: Boolean) : ConfigureWalletEvent()
     data object ShowEnableKeySet : ConfigureWalletEvent()
 }

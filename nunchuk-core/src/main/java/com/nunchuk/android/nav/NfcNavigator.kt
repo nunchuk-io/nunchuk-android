@@ -24,6 +24,7 @@ import android.app.Activity
 import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
 import com.nunchuk.android.core.portal.PortalDeviceArgs
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.signer.OnChainAddSignerParam
 import com.nunchuk.android.model.MembershipStep
 import com.nunchuk.android.nav.args.SetupMk4Args
@@ -93,6 +94,13 @@ interface NfcNavigator {
     fun openPortalScreen(
         launcher: ActivityResultLauncher<Intent>? = null,
         activity: Activity, args: PortalDeviceArgs
+    )
+
+    /** Opens the Satochip add-key flow; with [launcher] the caller gets the key back as a result. */
+    fun openSatochipScreen(
+        activity: Activity,
+        args: SatochipArgs,
+        launcher: ActivityResultLauncher<Intent>? = null,
     )
 
     fun openAddDesktopKey(

@@ -65,10 +65,22 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
             }
         }
 
+    private val satochipScan by lazy(LazyThreadSafetyMode.NONE) {
+        SatochipScanDialogDelegate(
+            activity = this,
+            controller = { nfcViewModel.satochip },
+            scanDialog = { askScanNfcDialog },
+            startScan = { startNfcFlow(it, "") },
+        )
+    }
+
     private val askScanNfcDialog: NfcScanDialog by lazy(LazyThreadSafetyMode.NONE) {
         NfcScanDialog(this).apply {
             // Re-arming here would drop the tag this dismissal was triggered by.
-            setOnDismissListener { nfcDiscovery.updateRequestCode(0) }
+            setOnDismissListener {
+                nfcDiscovery.updateRequestCode(0)
+                satochipScan.onScanDialogDismissed()
+            }
         }
     }
 
@@ -81,6 +93,7 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
             description = savedInstanceState.getString(EXTRA_REQUEST_NFC_DESCRIPTION, "")
         }
         observer()
+        satochipScan.observe()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -128,7 +141,7 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
     override fun onResume() {
         super.onResume()
         // Armed with 0 when idle, so tags are not dispatched to other apps.
-        nfcDiscovery.arm(if (askScanNfcDialog.isShowing) requestCode else 0)
+        nfcDiscovery.arm(if (askScanNfcDialog.isShowing && !satochipScan.isCommandRunning) requestCode else 0)
     }
 
     override fun onPause() {
@@ -163,6 +176,8 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
                 message = getString(R.string.nc_hold_device_near_the_coldcard),
                 hint = hint
             )
+        } else if (isSatochipRequest(requestCode)) {
+            askScanNfcDialog.update(message = getString(R.string.nc_satochip_hold_near_nfc))
         } else {
             askScanNfcDialog.update(message = getString(R.string.nc_hold_your_device_near_the_nfc))
         }
@@ -174,7 +189,12 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
     }
 
     private fun onNfcTagDiscovered(requestCode: Int, tag: Tag, records: List<NdefRecord>) {
-        askScanNfcDialog.dismiss()
+        if (satochipScan.onTagDiscovered(requestCode)) {
+            // One card per command; the dialog stays up to show the progress.
+            nfcDiscovery.updateRequestCode(0)
+        } else {
+            askScanNfcDialog.dismiss()
+        }
         nfcViewModel.updateNfcScanInfo(requestCode, tag, records)
     }
 
@@ -237,5 +257,20 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
 
         // PORTAL
         const val REQUEST_PORTAL = 18
+
+        // SATOCHIP (ISO-DEP, reader mode; the PIN is collected by the Satochip dialogs, not the CVC one)
+        const val REQUEST_SATOCHIP_ADD_KEY = 19
+        const val REQUEST_SATOCHIP_SIGN_TX = 20
+        const val REQUEST_SATOCHIP_SIGN_MESSAGE = 21
+        const val REQUEST_SATOCHIP_HEALTH_CHECK = 22
+        const val REQUEST_SATOCHIP_TOP_UP = 23
+        const val REQUEST_SATOCHIP_CHANGE_PIN = 24
+        const val REQUEST_SATOCHIP_LABEL = 25
+        const val REQUEST_SATOCHIP_RESET_SEED = 26
+        const val REQUEST_SATOCHIP_FACTORY_RESET = 27
+        /** Status read without a PIN (add-key router). */
+        const val REQUEST_SATOCHIP_STATUS = 28
+        /** Blank or unseeded card: set the PIN if needed, import the seed and add the key (setup flow). */
+        const val REQUEST_SATOCHIP_INIT = 29
     }
 }

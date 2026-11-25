@@ -52,7 +52,7 @@ playServicesBase = "18.2.0"
 playServicesAdsId = "18.1.0"
 playReview = "2.0.1"
 matrixSdk = "1.6.50"
-nativeSdk = "1.2.29"
+nativeSdk = "1.2.29-satochip"
 # Commit, not tag: a tag is mutable and nothing here records a checksum. See RELEASE_CHECKLIST.md.
 prebuildNativeSdk = "cebf7eb13e0f47a3cc0f910c141adaa3c8b07fdb" # tag 1.2.29
 timber = "5.0.1"
@@ -77,6 +77,8 @@ reorderable = "2.4.3"
 composeRuntimeLivedata = "1.7.8"
 revealswipe = "1.0.0"
 junit = "4.12"
+mockk = "1.14.12"
+robolectric = "4.18.1"
 spoon = "1.6.4"
 powermock17rc = "1.7.0RC2"
 powermock17 = "1.7.0"
@@ -181,6 +183,8 @@ androidx-camera-extensions = { module = "androidx.camera:camera-extensions", ver
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-ui-viewbinding = { module = "androidx.compose.ui:ui-viewbinding" }
@@ -221,6 +225,8 @@ revealswipe = { module = "de.charlex.compose:revealswipe", version.ref = "reveal
 
 # test
 junit = { module = "junit:junit", version.ref = "junit" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 spoon-client = { module = "com.squareup.spoon:spoon-client", version.ref = "spoon" }
 mockito-inline = { module = "org.mockito:mockito-inline", version.ref = "mockito" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }

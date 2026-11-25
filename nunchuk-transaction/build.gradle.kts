@@ -26,4 +26,6 @@ dependencies {
     implementation(libs.play.review.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
 }
