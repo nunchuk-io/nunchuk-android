@@ -73,6 +73,10 @@ class SatochipActivity : BaseComposeNfcActivity() {
                                 name = event.signer.name,
                                 type = event.signer.type,
                                 justAdded = event.justAdded,
+                                // Re-scanning a card that is already a Satochip key lands here too.
+                                customMessage = if (event.justAdded) "" else {
+                                    getString(com.nunchuk.android.core.R.string.nc_error_add_same_key)
+                                },
                             )
                             finish()
                         }
