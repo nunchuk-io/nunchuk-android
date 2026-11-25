@@ -41,7 +41,8 @@ class SignersViewModel @Inject constructor(
                         getAllSigners()
                     }
 
-                    is PushEvent.WalletChanged, is PushEvent.SignedChanged -> {
+                    is PushEvent.WalletChanged, is PushEvent.SignedChanged,
+                    PushEvent.GuestDataMigrated -> {
                         getAllSigners()
                     }
 

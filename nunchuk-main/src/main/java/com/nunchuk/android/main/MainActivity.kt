@@ -34,6 +34,7 @@ import androidx.navigation.fragment.NavHostFragment
 import com.google.android.material.badge.BadgeDrawable
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.nunchuk.android.contact.components.contacts.ContactsViewModel
+import com.nunchuk.android.core.guestmode.migration.GuestMigrationBottomSheet
 import com.nunchuk.android.core.data.model.AppUpdateResponse
 import com.nunchuk.android.core.matrix.MatrixEvenBus
 import com.nunchuk.android.core.matrix.MatrixEvent
@@ -179,6 +180,9 @@ class MainActivity : BaseNfcActivity<ActivityMainBinding>() {
 
     private fun subscribeEvents() {
         viewModel.event.observe(this, ::handleEvent)
+        flowObserver(viewModel.guestMigrationPrompt) {
+            GuestMigrationBottomSheet.show(supportFragmentManager, it)
+        }
         syncRoomViewModel.event.observe(this, ::handleEvent)
         roomViewModel.state.observe(this, ::handleRoomState)
         flowObserver(signersViewModel.uiState) {

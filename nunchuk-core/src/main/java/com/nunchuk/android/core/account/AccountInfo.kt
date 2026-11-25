@@ -57,3 +57,7 @@ data class PrimaryKeyInfo(
     @SerializedName("xfp")
     val xfp: String = ""
 )
+
+/** The id libnunchuk keeps this account's data under (the `account` of MakeNunchukForAccount). */
+val AccountInfo.nativeAccountId: String
+    get() = if (loginType == SignInMode.PRIMARY_KEY.value) username else email

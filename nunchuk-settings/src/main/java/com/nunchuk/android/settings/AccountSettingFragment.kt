@@ -29,6 +29,7 @@ import androidx.navigation.fragment.findNavController
 import com.nunchuk.android.core.account.AccountManager
 import com.nunchuk.android.core.base.BaseFragment
 import com.nunchuk.android.core.guestmode.SignInModeHolder
+import com.nunchuk.android.core.guestmode.migration.GuestMigrationBottomSheet
 import com.nunchuk.android.core.guestmode.isPrimaryKey
 import com.nunchuk.android.core.util.hideLoading
 import com.nunchuk.android.core.util.showOrHideLoading
@@ -81,6 +82,7 @@ class AccountSettingFragment : BaseFragment<FragmentAccountSettingBinding>() {
     private fun handleState(state: AccountSettingState) {
         binding.enableSync.isVisible = state.hasAssistedWallets.not() || state.isSyncEnable
         binding.changeEmail.isVisible = viewModel.isPremiumUser()
+        binding.migrateGuest.isVisible = state.guestMigrationInfo != null
     }
 
     private fun handleEvent(event: AccountSettingEvent) {
@@ -140,6 +142,14 @@ class AccountSettingFragment : BaseFragment<FragmentAccountSettingBinding>() {
         binding.changeEmail.setOnDebounceClickListener {
             enterPasswordDialog()
         }
+        binding.migrateGuest.setOnDebounceClickListener {
+            viewModel.state.value?.guestMigrationInfo?.let {
+                GuestMigrationBottomSheet.show(childFragmentManager, it)
+            }
+        }
+        childFragmentManager.setFragmentResultListener(
+            GuestMigrationBottomSheet.REQUEST_KEY, viewLifecycleOwner
+        ) { _, _ -> viewModel.loadGuestMigrationInfo() }
     }
 
     private fun showDeletePrimaryKeyConfirmation() {

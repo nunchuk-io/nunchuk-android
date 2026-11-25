@@ -25,6 +25,8 @@ import com.nunchuk.android.arch.vm.NunchukViewModel
 import com.nunchuk.android.callbacks.DownloadFileCallBack
 import com.nunchuk.android.callbacks.UploadFileCallBack
 import com.nunchuk.android.core.account.AccountManager
+import com.nunchuk.android.core.guestmode.migration.ConsumeGuestMigrationPromptUseCase
+import com.nunchuk.android.core.guestmode.migration.GuestMigrationInfo
 import com.nunchuk.android.core.data.model.SyncFileModel
 import com.nunchuk.android.core.domain.CheckUpdateRecommendUseCase
 import com.nunchuk.android.core.domain.CreateOrUpdateSyncFileUseCase
@@ -70,6 +72,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collect
@@ -79,6 +82,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.matrix.android.sdk.api.session.Session
@@ -115,6 +119,7 @@ internal class MainActivityViewModel @Inject constructor(
     private val sessionHolder: SessionHolder,
     private val accountManager: AccountManager,
     private val notificationDeviceRegisterUseCase: NotificationDeviceRegisterUseCase,
+    private val consumeGuestMigrationPromptUseCase: ConsumeGuestMigrationPromptUseCase,
     @IoDispatcher private val dispatcher: CoroutineDispatcher,
 ) : NunchukViewModel<Unit, MainAppEvent>() {
 
@@ -132,9 +137,15 @@ internal class MainActivityViewModel @Inject constructor(
         .map { it.getOrElse { false } }
         .stateIn(viewModelScope, SharingStarted.Lazily, false)
 
+    // Not on the replaying `event` LiveData: a recreated activity must not show the popup again.
+    private val _guestMigrationPrompt = Channel<GuestMigrationInfo>(Channel.CONFLATED)
+    val guestMigrationPrompt = _guestMigrationPrompt.receiveAsFlow()
+
     init {
         if (accountManager.shouldShowOnboard() == true) {
             setEvent(MainAppEvent.ShowOnBoardEvent)
+        } else {
+            checkGuestMigrationPrompt()
         }
         viewModelScope.launch {
             timelineListenerAdapter.data.collect(::handleTimelineEvents)
@@ -237,6 +248,10 @@ internal class MainActivityViewModel @Inject constructor(
                     }
                 }
         }
+    }
+
+    private fun checkGuestMigrationPrompt() = viewModelScope.launch {
+        consumeGuestMigrationPromptUseCase(Unit).getOrNull()?.let(_guestMigrationPrompt::trySend)
     }
 
     fun checkAppUpdateRecommend(isResume: Boolean) {
