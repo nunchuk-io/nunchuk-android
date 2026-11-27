@@ -87,9 +87,11 @@ fun ReplaceKeysScreen(
         }
     }
 
+    val context = LocalContext.current
     LaunchedEffect(uiState.message) {
         if (uiState.message.isNotEmpty()) {
-            snackState.showNunchukSnackbar(message = uiState.message, type = NcToastType.ERROR)
+            val message = uiState.messageRes?.let(context::getString) ?: uiState.message
+            snackState.showNunchukSnackbar(message = message, type = NcToastType.ERROR)
             viewModel.onHandledMessage()
         }
     }
@@ -210,8 +212,10 @@ private fun ReplaceKeysContent(
                             claimState = claimState,
                             onSetUpClaimOptionsClicked = onSetUpClaimOptionsClicked,
                             onInheritanceBackupClicked = onInheritanceBackupClicked,
+                            // A Satochip's backup is its seed phrase: it never owes an upload.
                             isMissingBackup = uiState.coldCardBackUpFileName[uiState.replaceSigners[item.fingerPrint]?.fingerPrint].isNullOrEmpty() &&
-                                    uiState.replaceSigners[item.fingerPrint]?.type != SignerType.NFC,
+                                    uiState.replaceSigners[item.fingerPrint]?.type != SignerType.NFC &&
+                                    uiState.replaceSigners[item.fingerPrint]?.type != SignerType.SATOCHIP_NFC,
                             isReplaced = uiState.replaceSigners.containsKey(item.fingerPrint),
                             onRemoveClicked = {
                                 removeXfp = it.fingerPrint

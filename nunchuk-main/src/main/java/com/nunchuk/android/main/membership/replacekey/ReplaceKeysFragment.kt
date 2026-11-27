@@ -21,6 +21,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.nunchuk.android.core.portal.PortalDeviceArgs
 import com.nunchuk.android.core.portal.PortalDeviceFlow
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.sheet.BottomSheetOption
 import com.nunchuk.android.core.sheet.BottomSheetOptionListener
 import com.nunchuk.android.core.sheet.SheetOption
@@ -90,6 +91,17 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
             }
         }
 
+    /** The Satochip add flow hands back the master key; the wallet's account is derived from it. */
+    private val addSatochipLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val data = result.data
+            if (result.resultCode == Activity.RESULT_OK && data != null) {
+                data.parcelable<SignerModel>(GlobalResultKey.EXTRA_SIGNER)?.let {
+                    viewModel.addExistingSatochipKey(it)
+                }
+            }
+        }
+
     private val addTrezorLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val data = result.data
@@ -147,12 +159,13 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
             val data = result.data
             if (result.resultCode != Activity.RESULT_OK || data == null) return@registerForActivityResult
             data.parcelable<SignerModel>(GlobalResultKey.EXTRA_SIGNER)?.let { signer ->
-                // A TAPSIGNER is a master signer: the key for the wallet still has to be derived
-                // from it, which the rest cannot do.
-                if (signer.type == SignerType.NFC) {
-                    viewModel.addExistingTapSignerKey(signer)
-                } else {
-                    viewModel.onReplaceKey(signer.toSingleSigner())
+                // A TAPSIGNER or a Satochip is a master signer: the key for the wallet still has to
+                // be derived from it, which the rest cannot do.
+                when (inheritancePickerRoute(signer.type)) {
+                    ReplacementKeyRoute.DERIVE_TAPSIGNER -> viewModel.addExistingTapSignerKey(signer)
+                    ReplacementKeyRoute.DERIVE_SATOCHIP -> viewModel.addExistingSatochipKey(signer)
+                    ReplacementKeyRoute.CHOOSE_ACCOUNT,
+                    ReplacementKeyRoute.AS_IS -> viewModel.onReplaceKey(signer.toSingleSigner())
                 }
                 return@registerForActivityResult
             }
@@ -265,7 +278,12 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
                         }
                     }
 
-                    else -> {
+                    else -> if (
+                        existingKeyRoute(signer.type, viewModel.isActiveAssistedWallet) ==
+                        ReplacementKeyRoute.DERIVE_SATOCHIP
+                    ) {
+                        viewModel.addExistingSatochipKey(signer)
+                    } else {
                         findNavController().navigate(
                             ReplaceKeysFragmentDirections.actionReplaceKeysFragmentToCustomKeyAccountFragmentFragment(
                                 signer = signer,
@@ -284,6 +302,7 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
                     SignerType.AIRGAP -> handleSelectAddAirgapType(selectedSignerTag)
                     SignerType.COLDCARD_NFC -> showAddColdcardOptions()
                     SignerType.PORTAL_NFC -> openSetupPortal()
+                    SignerType.SATOCHIP_NFC -> openSetupSatochip()
                     SignerType.SOFTWARE -> openAddSoftwareKey()
                     SignerType.HARDWARE -> selectedSignerTag?.let { tag ->
                         openInAppHardwareOrDesktopFlow(tag)
@@ -398,7 +417,10 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
         } else {
             backUpFileName.isNotEmpty()
         }
-        if (signer.type == SignerType.NFC) {
+        if (signer.type == SignerType.SATOCHIP_NFC) {
+            // A Satochip has no encrypted backup: its backup is the seed phrase.
+            openSeedPhraseBackup(signer)
+        } else if (signer.type == SignerType.NFC) {
             // With BYOH the backup is made after the sharing method is chosen, so a TAPSIGNER can
             // reach this with nothing to verify yet.
             if (!hasEncryptedBackup && claimOption != null) {
@@ -459,6 +481,18 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
         membershipActivity?.setTapSignerCachingCallback { isoDep, cvc ->
             viewModel.onTapSignerCardTapped(isoDep, cvc)
         }
+        // A Satochip account that is not cached ("New XPUB needed" → PIN → scan).
+        membershipActivity?.setSatochipScanCallback { isoDep, controller ->
+            viewModel.onSatochipCardScanned(isoDep, controller)
+        }
+        flowObserver(
+            viewModel.uiState.map { it.requestSatochipXpub }.distinctUntilChanged()
+        ) { isRequested ->
+            if (isRequested) {
+                viewModel.onSatochipXpubRequestHandled()
+                membershipActivity?.requestSatochipXpub(onCancel = viewModel::cancelSatochipXpub)
+            }
+        }
         flowObserver(
             viewModel.uiState.map { it.requestTapSignerCardTap }.distinctUntilChanged()
         ) { isRequested ->
@@ -500,6 +534,7 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
     override fun onDestroyView() {
         // The callback outlives this fragment otherwise, and would tap into a dead view model.
         (activity as? MembershipActivity)?.clearTapSignerCachingCallback()
+        (activity as? MembershipActivity)?.clearSatochipScanCallback()
         super.onDestroyView()
     }
 
@@ -606,6 +641,12 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
                     SignerType.HARDWARE
                 ) { openTrezorFlow() }
             }
+
+            SheetOptionType.TYPE_ADD_SATOCHIP -> handleShowKeysOrCreate(
+                viewModel.getSatochips(),
+                SignerType.SATOCHIP_NFC,
+                ::openSetupSatochip
+            )
 
             SheetOptionType.TYPE_ADD_COLDCARD_USB -> showAddKeyByDesktopApp()
             SheetOptionType.TYPE_ADD_BITBOX -> {
@@ -751,6 +792,18 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
             groupId = (activity as MembershipActivity).groupId,
             replacedXfp = viewModel.replacedXfp,
             walletId = args.walletId
+        )
+    }
+
+    /**
+     * The Satochip add flow, with the assisted passphrase copy. It hands the master key back, and
+     * the replacement account is resolved and uploaded here against the slot being replaced.
+     */
+    private fun openSetupSatochip() {
+        navigator.openSatochipScreen(
+            activity = requireActivity(),
+            args = SatochipArgs(isAssisted = true, returnResult = true),
+            launcher = addSatochipLauncher,
         )
     }
 

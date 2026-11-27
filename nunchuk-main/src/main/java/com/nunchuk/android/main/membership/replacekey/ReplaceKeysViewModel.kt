@@ -16,6 +16,8 @@ import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
 import com.nunchuk.android.core.util.isRecommendedMultiSigPath
 import com.nunchuk.android.core.util.orUnknownError
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.main.membership.key.SatochipKeyResolver
 import com.nunchuk.android.main.membership.key.TapSignerKeyResolver
 import com.nunchuk.android.main.membership.model.InheritanceClaimState
 import com.nunchuk.android.main.membership.model.toInheritanceClaimState
@@ -32,6 +34,7 @@ import com.nunchuk.android.model.signer.SignerServer
 import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.SignerTag
 import com.nunchuk.android.type.SignerType
+import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.GetIndexFromPathUseCase
 import com.nunchuk.android.usecase.UpdateRemoteSignerUseCase
 import com.nunchuk.android.usecase.UpdateWalletUseCase
@@ -89,6 +92,7 @@ class ReplaceKeysViewModel @Inject constructor(
     private val removeKeyReplacementUseCase: RemoveKeyReplacementUseCase,
     private val setReplaceKeyVerifiedUseCase: SetReplaceKeyVerifiedUseCase,
     private val tapSignerKeyResolver: TapSignerKeyResolver,
+    private val satochipKeyResolver: SatochipKeyResolver,
 ) : ViewModel() {
     private val args = ReplaceKeysFragmentArgs.fromSavedStateHandle(savedStateHandle)
     val isActiveAssistedWallet: Boolean by lazy {
@@ -449,7 +453,7 @@ class ReplaceKeysViewModel @Inject constructor(
     }
 
     fun onHandledMessage() {
-        _uiState.update { it.copy(message = "") }
+        _uiState.update { it.copy(message = "", messageRes = null) }
     }
 
     fun onCancelReplaceWallet() {
@@ -487,6 +491,10 @@ class ReplaceKeysViewModel @Inject constructor(
         get() = savedStateHandle.get<String>(REPLACE_XFP).orEmpty()
 
     fun isMultiSig() = _uiState.value.isMultiSig
+    /** Satochip keys on the phone that are neither on this wallet nor already a replacement. */
+    fun getSatochips() =
+        _uiState.value.signers.filter { it.type == SignerType.SATOCHIP_NFC && isSignerExist(it.fingerPrint).not() }
+
     fun getPortalSigners() =
         _uiState.value.signers.filter { it.type == SignerType.PORTAL_NFC && isSignerExist(it.fingerPrint).not() }
 
@@ -612,6 +620,49 @@ class ReplaceKeysViewModel @Inject constructor(
     }
 
     /**
+     * A Satochip picked as the replacement: one already on the phone, or the one the Satochip add
+     * flow just added. It is a master signer, so the wallet's key is derived from it, and an account
+     * that is not cached is read off the card (PIN and one scan).
+     */
+    fun addExistingSatochipKey(signerModel: SignerModel) {
+        viewModelScope.launch {
+            val state = _uiState.value
+            handleSatochipOutcome(
+                satochipKeyResolver.resolve(
+                    masterSignerId = signerModel.fingerPrint,
+                    walletType = if (state.isMultiSig) WalletType.MULTI_SIG else WalletType.SINGLE_SIG,
+                    addressType = state.addressType,
+                )
+            )
+        }
+    }
+
+    /** The card was scanned for the account the resolver asked for. */
+    fun onSatochipCardScanned(isoDep: android.nfc.tech.IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            handleSatochipOutcome(satochipKeyResolver.resolveAfterScan(isoDep, controller))
+        }
+    }
+
+    fun onSatochipXpubRequestHandled() {
+        _uiState.update { it.copy(requestSatochipXpub = false) }
+    }
+
+    /** "New XPUB needed" → Cancel: the slot keeps what it had. */
+    fun cancelSatochipXpub() = satochipKeyResolver.cancel()
+
+    private fun handleSatochipOutcome(outcome: SatochipKeyResolver.Outcome) {
+        when (outcome) {
+            is SatochipKeyResolver.Outcome.Resolved -> onReplaceKey(outcome.signer)
+            SatochipKeyResolver.Outcome.NeedsCardScan -> _uiState.update { it.copy(requestSatochipXpub = true) }
+            SatochipKeyResolver.Outcome.Handled -> Unit
+            is SatochipKeyResolver.Outcome.Failed -> _uiState.update {
+                it.copy(message = outcome.message.orUnknownError(), messageRes = outcome.messageRes)
+            }
+        }
+    }
+
+    /**
      * Records that the seed-phrase backup of a replacement inheritance key was proven: the owner
      * restored it onto a device and the device reported the fingerprint back.
      *
@@ -673,6 +724,10 @@ data class ReplaceKeysUiState(
     val pendingClaimOptionsSigner: SignerModel? = null,
     /** The TAPSIGNER picked for the inheritance slot needs another tap to read its xpub. */
     val requestTapSignerCardTap: Boolean = false,
+    /** The Satochip account is not cached: show "New XPUB needed", then the PIN and the scan. */
+    val requestSatochipXpub: Boolean = false,
+    /** Shown instead of [message] when set (a Satochip error with a designed message). */
+    val messageRes: Int? = null,
     /** The seed-phrase backup of this key was just proven; the confirmation screen follows. */
     val seedPhraseVerifiedSigner: StateEvent = StateEvent.None,
     val addressType: AddressType = AddressType.NATIVE_SEGWIT

@@ -38,8 +38,6 @@ internal class SignerIntroPickerPolicy(private val request: SignerIntroRequest) 
     }
     private val offChainAssistedKey = request.flow as? SignerIntroFlow.OffChainAssistedKey
     private val isAddInheritanceOffChainSetup = request.flow is SignerIntroFlow.OffChainInheritanceKey
-    private val isReplacingOffChainInheritanceKey =
-        (request.flow as? SignerIntroFlow.OffChainInheritanceKey)?.replaceInfo != null
     private val isOffChainClaim = (request.flow as? SignerIntroFlow.ClaimInheritance)?.isOnChain == false
     private val isInheritanceSlot = when (val flow = request.flow) {
         is SignerIntroFlow.OnChainTimelockKey -> flow.isInheritanceKey
@@ -138,9 +136,6 @@ internal class SignerIntroPickerPolicy(private val request: SignerIntroRequest) 
      * limited keyholder only the keys they can add themselves: TAPSIGNER, Ledger and Trezor.
      */
     private fun isAllowedByFlow(signer: SupportedSigner): Boolean {
-        // Replacing an off-chain inheritance key cannot take a Satochip yet: its key list has no
-        // way to derive the wallet's account from the card (assisted replace key adds that).
-        if (isReplacingOffChainInheritanceKey && signer.type == SignerType.SATOCHIP_NFC) return false
         val flow = offChainAssistedKey ?: return true
         return when {
             signer.type == SignerType.SOFTWARE -> flow.allowSoftwareKey

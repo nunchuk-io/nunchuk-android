@@ -88,6 +88,12 @@ fun getKeyOptions(context: Context,
                 type = SheetOptionType.TYPE_ADD_TREZOR,
                 label = context.getString(R.string.nc_trezor)
             ),
+            // Same place as on the assisted key lists: right after Trezor. A limited keyholder
+            // is not offered one (TAPSIGNER, Ledger and Trezor only).
+            SheetOption(
+                type = SheetOptionType.TYPE_ADD_SATOCHIP,
+                label = context.getString(R.string.nc_satochip)
+            ),
         )
     }
 /**
