@@ -32,7 +32,7 @@ class SatochipTaprootTweakTest {
         val commandSet = mockk<SatochipCommandSet>()
         val tweak = slot<ByteArray>()
         every { commandSet.cardTaprootTweakPrivateKey(3, capture(tweak), true) } returns tweakedKey
-        val session = SatochipCardSession(commandSet, NoCard(), resetSupported = { true })
+        val session = SatochipCommandSession(commandSet, NoCard(), resetSupported = { true })
 
         val result = session.taprootTweakPrivateKey(3, ByteArray(0), true)
 
@@ -77,15 +77,23 @@ class SatochipTaprootTweakTest {
 
     @Test
     fun `secure channel crypto needs no provider registered as BC`() {
-        withSatochip(TweakCard(v016), null) { _, _ -> }
-        assertNull(Security.getProvider("BC"))
+        // Robolectric tests in the same JVM may have registered one; take it out for this test.
+        val registered = Security.getProviders().indexOfFirst { it.name == "BC" }
+        val previous = Security.getProvider("BC")
+        Security.removeProvider("BC")
+        try {
+            withSatochip(TweakCard(v016), null) { _, _ -> }
+            assertNull(Security.getProvider("BC"))
 
-        val client = SecureChannelSession()
-        client.initiateSecureChannel(SecureChannelSession().publicKey)
-        val encrypted = client.encrypt_secure_channel(APDUCommand(0xB0, 0x3C, 0, 0, ByteArray(4)))
+            val client = SecureChannelSession()
+            client.initiateSecureChannel(SecureChannelSession().publicKey)
+            val encrypted = client.encrypt_secure_channel(APDUCommand(0xB0, 0x3C, 0, 0, ByteArray(4)))
 
-        assertTrue(client.initializedSecureChannel())
-        assertTrue(encrypted.data.isNotEmpty())
+            assertTrue(client.initializedSecureChannel())
+            assertTrue(encrypted.data.isNotEmpty())
+        } finally {
+            if (previous != null) Security.insertProviderAt(previous, registered + 1)
+        }
     }
 
     private fun sw(sw: Int) = byteArrayOf((sw shr 8).toByte(), sw.toByte())

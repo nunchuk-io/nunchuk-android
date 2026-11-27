@@ -4,6 +4,7 @@ import android.nfc.tech.IsoDep
 import com.nunchuk.android.core.satochip.SatochipCardChannel
 import com.nunchuk.android.core.satochip.SatochipCardSession
 import com.nunchuk.android.core.satochip.SatochipCardStatus
+import com.nunchuk.android.core.satochip.SatochipCommandSession
 import io.mockk.mockk
 import org.junit.Assert.fail
 import org.satochip.client.SatochipCommandSet
@@ -18,7 +19,7 @@ internal object SatochipTestCard {
             override fun transceive(apdu: ByteArray) = byteArrayOf(0x6D, 0x00)
             override fun isConnected() = true
         }
-        return SatochipCardSession(SatochipCommandSet(channel), channel) { true }
+        return SatochipCommandSession(SatochipCommandSet(channel), channel) { true }
     }
 
     fun status(

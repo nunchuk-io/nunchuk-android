@@ -52,6 +52,13 @@ class NfcScanDialog @Inject constructor(activity: Activity) : Dialog(activity) {
         binding.message.text = message
     }
 
+    /** An extra action under Cancel, or none when [label] is null. Hidden again by [updateProgress]. */
+    fun setExtraAction(label: String?, onClick: () -> Unit = {}) {
+        binding.btnExtra.isVisible = label != null
+        binding.btnExtra.text = label
+        binding.btnExtra.setOnClickListener { onClick() }
+    }
+
     /**
      * Satochip: the card is being read; [percent] is 0–100. A running command cannot be stopped,
      * so Cancel is hidden until the dialog is dismissed by the end of the command.
@@ -59,5 +66,6 @@ class NfcScanDialog @Inject constructor(activity: Activity) : Dialog(activity) {
     fun updateProgress(percent: Int) {
         update(message = context.getString(R.string.nc_satochip_command_in_progress, percent))
         binding.btnCancel.isVisible = false
+        binding.btnExtra.isVisible = false
     }
 }

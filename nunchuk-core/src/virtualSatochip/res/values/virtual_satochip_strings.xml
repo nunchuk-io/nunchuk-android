@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds with -PvirtualSatochip=true only: the virtual Satochip cards used for runs without a card. -->
+<resources>
+    <string name="nc_virtual_satochip_use" translatable="false">Use virtual card</string>
+    <string name="nc_virtual_satochip_title" translatable="false">Virtual Satochip</string>
+    <string name="nc_virtual_satochip_use_current" translatable="false">Use this card (%1$s)</string>
+    <string name="nc_virtual_satochip_use_blank" translatable="false">Use a new blank card</string>
+    <string name="nc_virtual_satochip_use_seeded" translatable="false">Use a seeded test card (PIN 123456)</string>
+    <string name="nc_virtual_satochip_use_second_current" translatable="false">Use the second card (%1$s)</string>
+    <string name="nc_virtual_satochip_use_second_seeded" translatable="false">Use a second seeded card (PIN 123456)</string>
+    <string name="nc_virtual_satochip_reset" translatable="false">Reset to a blank card</string>
+    <string name="nc_virtual_satochip_state_blank" translatable="false">blank</string>
+    <string name="nc_virtual_satochip_state_unseeded" translatable="false">PIN set, no seed, %1$d PIN attempts left</string>
+    <string name="nc_virtual_satochip_state_seeded" translatable="false">seeded, %1$d PIN attempts left</string>
+    <string name="nc_virtual_satochip_state_resetting" translatable="false">factory reset in progress</string>
+    <string name="nc_virtual_satochip_reset_done" translatable="false">Virtual card reset to blank</string>
+</resources>
