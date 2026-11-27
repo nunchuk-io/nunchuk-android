@@ -164,6 +164,8 @@ fun AddKeyData.owesEncryptedBackup(extra: SignerExtra?): Boolean = when {
     // On a legacy plan a TAPSIGNER always backed up while it was being added, so it was never
     // the one missing a backup.
     signer.type == SignerType.NFC -> false
+    // A Satochip makes no encrypted backup at all; its backup is the seed phrase.
+    signer.type == SignerType.SATOCHIP_NFC -> false
     else -> extra != null && extra.userKeyFileName.isEmpty()
 }
 

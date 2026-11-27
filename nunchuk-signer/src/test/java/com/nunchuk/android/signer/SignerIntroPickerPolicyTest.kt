@@ -71,7 +71,7 @@ class SignerIntroPickerPolicyTest {
     }
 
     private val oldSheetKeyTypes = listOf(
-        KeyType.TAPSIGNER, KeyType.TREZOR, KeyType.JADE, KeyType.PORTAL, KeyType.SEEDSIGNER,
+        KeyType.TAPSIGNER, KeyType.TREZOR, KeyType.SATOCHIP, KeyType.JADE, KeyType.PORTAL, KeyType.SEEDSIGNER,
         KeyType.KEYSTONE, KeyType.FOUNDATION, KeyType.COLDCARD, KeyType.BITBOX, KeyType.LEDGER,
         KeyType.KRUX, KeyType.GENERIC_AIRGAP,
     )
@@ -81,6 +81,54 @@ class SignerIntroPickerPolicyTest {
         assertFalse(policy.usesWalletConfigs)
         assertTrue(policy.loadsExistingSigners)
         return policy.displayInfos(SignerIntroState(supportedSigners = policy.initialSigners))
+    }
+
+    @Test fun `assisted off-chain regular key offers Satochip after Trezor, as in the standard order`() {
+        val types = offChainAssistedCards(SignerIntroFlow.OffChainAssistedKey()).map { it.keyType }
+        assertEquals(types.indexOf(KeyType.TREZOR) + 1, types.indexOf(KeyType.SATOCHIP))
+    }
+
+    @Test fun `limited keyholder is not offered Satochip`() {
+        val types = offChainAssistedCards(SignerIntroFlow.OffChainAssistedKey(isKeyHolderLimited = true)).map { it.keyType }
+        assertFalse(KeyType.SATOCHIP in types)
+    }
+
+    @Test fun `off-chain inheritance fallback offers Satochip until the server list arrives`() {
+        val policy = SignerIntroPickerPolicy(SignerIntroRequest(flow = SignerIntroFlow.OffChainInheritanceKey()))
+        val cards = policy.displayInfos(SignerIntroState(supportedSigners = policy.initialSigners))
+        val satochip = cards.single { it.keyType == KeyType.SATOCHIP }
+        assertFalse(satochip.isDisabled)
+        assertEquals(cards.indexOfFirst { it.keyType == KeyType.TREZOR } + 1, cards.indexOf(satochip))
+    }
+
+    @Test fun `replacing an off-chain inheritance key does not offer Satochip yet`() {
+        val policy = SignerIntroPickerPolicy(SignerIntroRequest(
+            flow = SignerIntroFlow.OffChainInheritanceKey(
+                replaceInfo = com.nunchuk.android.core.signer.OnChainAddSignerParam.ReplaceInfo(replacedXfp = "aabbccdd", step = null),
+            ),
+            walletType = WalletType.MULTI_SIG,
+        ))
+        val initial = SignerIntroState(supportedSigners = policy.initialSigners)
+        assertTrue(policy.displayInfos(initial).none { it.keyType == KeyType.SATOCHIP })
+        val fromServer = policy.applyConfigs(initial, listOf(config(WalletType.MULTI_SIG, true, SignerType.SATOCHIP_NFC)))
+        assertTrue(policy.displayInfos(fromServer).none { it.keyType == KeyType.SATOCHIP })
+    }
+
+    @Test fun `off-chain inheritance list shows Satochip only when the server sends it`() {
+        val policy = SignerIntroPickerPolicy(SignerIntroRequest(
+            flow = SignerIntroFlow.OffChainInheritanceKey(), walletType = WalletType.MULTI_SIG,
+        ))
+        val initial = SignerIntroState(supportedSigners = policy.initialSigners)
+        val without = policy.applyConfigs(initial, listOf(config(WalletType.MULTI_SIG, true, SignerType.NFC)))
+        assertTrue(policy.displayInfos(without).none { it.keyType == KeyType.SATOCHIP })
+        val with = policy.applyConfigs(initial, listOf(
+            config(WalletType.MULTI_SIG, true, SignerType.NFC),
+            config(WalletType.MULTI_SIG, true, SignerType.SATOCHIP_NFC),
+        ))
+        assertEquals(
+            listOf(KeyType.TAPSIGNER, KeyType.SATOCHIP, KeyType.GENERIC_AIRGAP),
+            policy.displayInfos(with).map { it.keyType },
+        )
     }
 
     @Test fun `assisted off-chain regular key keeps every key type of the old option sheet`() {

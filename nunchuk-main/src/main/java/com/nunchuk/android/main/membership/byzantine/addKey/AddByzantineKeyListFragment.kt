@@ -57,6 +57,7 @@ import com.nunchuk.android.main.membership.honey.distribution.openInheritanceVer
 import com.nunchuk.android.main.membership.honey.distribution.verifyClaimOptionRequest
 import com.nunchuk.android.model.inheritance.ClaimOption
 import com.nunchuk.android.core.signer.toSingleSigner
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.util.flowObserver
 import com.nunchuk.android.core.util.isAirgapTag
 import com.nunchuk.android.core.util.showError
@@ -188,6 +189,9 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
     /** An existing key picked for the slot, from the key picker or from the reuse sheet. */
     private fun onExistingSignerSelected(signer: SignerModel) {
         when (signer.type) {
+            // The wallet's account is resolved from the key (or read off the card).
+            SignerType.SATOCHIP_NFC -> viewModel.addExistingSatochipKey(signer)
+
             SignerType.AIRGAP -> {
                 val hasTag = signer.tags.any { it.isAirgapTag || it == SignerTag.COLDCARD }
                 val selectedSignerTag = selectedSignerTag
@@ -239,10 +243,11 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
                 viewModel.onInheritanceKeyAdded(signer.fingerPrint)
                 // A TAPSIGNER is a master signer: the key for the wallet still has to be derived
                 // from it, which the rest cannot do.
-                if (signer.type == SignerType.NFC) {
-                    viewModel.addExistingTapSignerKey(signer)
-                } else {
-                    viewModel.handleSignerNewIndex(signer.toSingleSigner())
+                when (signer.type) {
+                    SignerType.NFC -> viewModel.addExistingTapSignerKey(signer)
+                    // A master signer too, whose account may have to be read off the card.
+                    SignerType.SATOCHIP_NFC -> viewModel.addExistingSatochipKey(signer)
+                    else -> viewModel.handleSignerNewIndex(signer.toSingleSigner())
                 }
                 return@registerForActivityResult
             }
@@ -263,6 +268,17 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
             if (result.resultCode == Activity.RESULT_OK && data != null) {
                 data.parcelable<SingleSigner>(GlobalResultKey.EXTRA_SIGNER)?.let {
                     viewModel.handleSignerNewIndex(it)
+                }
+            }
+        }
+
+    /** The Satochip add flow hands back the master key; the wallet's account is derived from it. */
+    private val addSatochipLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val data = result.data
+            if (result.resultCode == Activity.RESULT_OK && data != null) {
+                data.parcelable<SignerModel>(GlobalResultKey.EXTRA_SIGNER)?.let {
+                    viewModel.addExistingSatochipKey(it)
                 }
             }
         }
@@ -338,6 +354,19 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
         membershipActivity?.setTapSignerCachingCallback { isoDep, cvc ->
             viewModel.onTapSignerCardTapped(isoDep, cvc)
         }
+        membershipActivity?.setSatochipScanCallback { isoDep, controller ->
+            viewModel.onSatochipCardScanned(isoDep, controller)
+        }
+        flowObserver(
+            viewModel.state
+                .map { it.requestSatochipXpub }
+                .distinctUntilChanged()
+        ) { isRequested ->
+            if (isRequested) {
+                viewModel.onSatochipXpubRequestHandled()
+                membershipActivity?.requestSatochipXpub(onCancel = viewModel::cancelSatochipXpub)
+            }
+        }
         flowObserver(
             viewModel.state
                 .map { it.requestTapSignerCardTap }
@@ -379,6 +408,7 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
                     }
 
                     SignerType.PORTAL_NFC -> openSetupPortal()
+                    SignerType.SATOCHIP_NFC -> openSetupSatochip()
                     SignerType.SOFTWARE -> openAddSoftwareKey()
 
                     else -> throw IllegalArgumentException("Signer type invalid ${data.signers.first().type}")
@@ -402,6 +432,7 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
     override fun onDestroyView() {
         // The callback outlives this fragment otherwise, and would tap into a dead view model.
         (activity as? MembershipActivity)?.clearTapSignerCachingCallback()
+        (activity as? MembershipActivity)?.clearSatochipScanCallback()
         super.onDestroyView()
     }
 
@@ -430,6 +461,12 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
                     ::showAddColdcardOptions
                 )
             }
+
+            SheetOptionType.TYPE_ADD_SATOCHIP -> handleShowKeysOrCreate(
+                viewModel.getSatochips(),
+                SignerType.SATOCHIP_NFC,
+                ::openSetupSatochip
+            )
 
             SheetOptionType.TYPE_ADD_COLDCARD_NFC -> navigator.openSetupMk4(
                 activity = requireActivity(),
@@ -671,18 +708,24 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
         flowObserver(viewModel.event) { event ->
             when (event) {
                 is AddKeyListEvent.OnAddKey -> handleOnAddKey(event.data)
-                is AddKeyListEvent.OnVerifySigner -> {
-                    if (event.signer.type == SignerType.NFC) {
-                        // With BYOH the backup is made after the sharing method is chosen, so a
-                        // TAPSIGNER can reach this with nothing to verify yet.
-                        if (event.backUpFileName.isEmpty()) {
-                            openBackUpTapSigner(event)
-                        } else {
-                            openVerifyTapSigner(event)
-                        }
+                is AddKeyListEvent.OnVerifySigner -> when (event.signer.type) {
+                    // With BYOH the backup is made after the sharing method is chosen, so a
+                    // TAPSIGNER can reach this with nothing to verify yet.
+                    SignerType.NFC -> if (event.backUpFileName.isEmpty()) {
+                        openBackUpTapSigner(event)
                     } else {
-                        openVerifyColdCard(event)
+                        openVerifyTapSigner(event)
                     }
+                    // A Satochip has no encrypted backup: its backup is the seed phrase.
+                    SignerType.SATOCHIP_NFC -> openInheritanceSeedPhraseBackup(
+                        navigator = navigator,
+                        canRestartWizard = canRestartWizard,
+                        signer = event.signer,
+                        groupId = args.groupId,
+                        walletId = membershipWalletId,
+                        launcher = verifySeedPhraseBackupLauncher,
+                    )
+                    else -> openVerifyColdCard(event)
                 }
                 AddKeyListEvent.OnAddAllKey -> onAddAllKey()
                 is AddKeyListEvent.OnSeedPhraseBackupVerified -> openInheritanceSeedPhraseVerified(
@@ -693,6 +736,7 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
                     walletId = membershipWalletId,
                 )
                 is AddKeyListEvent.ShowError -> showError(event.message)
+                is AddKeyListEvent.ShowErrorRes -> showError(getString(event.messageRes))
                 AddKeyListEvent.SelectAirgapType -> showAirgapOptions()
 
                 is AddKeyListEvent.UpdateSignerTag -> findNavController().navigate(
@@ -888,6 +932,18 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
             fromMembershipFlow = true,
             masterSignerId = masterSignerId,
             groupId = (activity as MembershipActivity).groupId,
+        )
+    }
+
+    /**
+     * The Satochip add flow, with the assisted passphrase copy. It hands the key back without
+     * "Name your key" (the key keeps its free default name); the account is resolved here.
+     */
+    private fun openSetupSatochip() {
+        navigator.openSatochipScreen(
+            activity = requireActivity(),
+            args = SatochipArgs(isAssisted = true, returnResult = true),
+            launcher = addSatochipLauncher,
         )
     }
 

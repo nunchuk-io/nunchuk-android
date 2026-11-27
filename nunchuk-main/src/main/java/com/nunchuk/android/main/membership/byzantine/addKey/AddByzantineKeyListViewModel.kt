@@ -19,6 +19,8 @@
 
 package com.nunchuk.android.main.membership.byzantine.addKey
 
+import android.nfc.tech.IsoDep
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,10 +30,12 @@ import com.nunchuk.android.core.mapper.MasterSignerMapper
 import com.nunchuk.android.core.persistence.NcDataStore
 import com.nunchuk.android.core.push.PushEvent
 import com.nunchuk.android.core.push.PushEventManager
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
 import com.nunchuk.android.core.util.isRecommendedMultiSigPath
 import com.nunchuk.android.core.util.orUnknownError
+import com.nunchuk.android.main.membership.key.SatochipKeyResolver
 import com.nunchuk.android.main.membership.key.TapSignerKeyResolver
 import com.nunchuk.android.main.membership.model.AddKeyData
 import com.nunchuk.android.main.membership.model.encryptedBackupClaimOption
@@ -95,6 +99,7 @@ class AddByzantineKeyListViewModel @Inject constructor(
     private val getWallets2UseCase: GetWallets2UseCase,
     private val setKeyVerifiedUseCase: SetKeyVerifiedUseCase,
     private val tapSignerKeyResolver: TapSignerKeyResolver,
+    private val satochipKeyResolver: SatochipKeyResolver,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AddKeyListState())
     val state = _state.asStateFlow()
@@ -353,6 +358,43 @@ class AddByzantineKeyListViewModel @Inject constructor(
         }
     }
 
+    /**
+     * A Satochip picked for the slot: one already on the phone, or the one the Satochip add flow
+     * just added. It is a master signer, so the wallet's key is derived from it, and an account that
+     * is not cached is read off the card (PIN and one scan).
+     */
+    fun addExistingSatochipKey(signerModel: SignerModel) {
+        viewModelScope.launch {
+            handleSatochipOutcome(satochipKeyResolver.resolve(signerModel.fingerPrint))
+        }
+    }
+
+    /** The card was scanned for the account the resolver asked for. */
+    fun onSatochipCardScanned(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            handleSatochipOutcome(satochipKeyResolver.resolveAfterScan(isoDep, controller))
+        }
+    }
+
+    fun onSatochipXpubRequestHandled() {
+        _state.update { it.copy(requestSatochipXpub = false) }
+    }
+
+    /** "New XPUB needed" → Cancel: the slot stays empty. */
+    fun cancelSatochipXpub() = satochipKeyResolver.cancel()
+
+    private suspend fun handleSatochipOutcome(outcome: SatochipKeyResolver.Outcome) {
+        when (outcome) {
+            is SatochipKeyResolver.Outcome.Resolved -> handleSignerNewIndex(outcome.signer)
+            SatochipKeyResolver.Outcome.NeedsCardScan -> _state.update { it.copy(requestSatochipXpub = true) }
+            SatochipKeyResolver.Outcome.Handled -> Unit
+            is SatochipKeyResolver.Outcome.Failed -> _event.emit(
+                outcome.messageRes?.let { AddKeyListEvent.ShowErrorRes(it) }
+                    ?: AddKeyListEvent.ShowError(outcome.message.orUnknownError())
+            )
+        }
+    }
+
     fun onContinueClicked() {
         viewModelScope.launch {
             _event.emit(AddKeyListEvent.OnAddAllKey)
@@ -390,6 +432,10 @@ class AddByzantineKeyListViewModel @Inject constructor(
 
     fun getHardwareSigners(tag: SignerTag) =
         _state.value.signers.filter { it.type == SignerType.HARDWARE && it.tags.contains(tag) }
+
+    /** Satochip keys on the phone that are not on this wallet yet. */
+    fun getSatochips(): List<SignerModel> =
+        _state.value.signers.filter { it.type == SignerType.SATOCHIP_NFC && isSignerExist(it.fingerPrint).not() }
 
     fun getSoftwareSigners() =
         _state.value.signers.filter { (it.type == SignerType.SOFTWARE || it.type == SignerType.FOREIGN_SOFTWARE) && isSignerExist(it.fingerPrint).not() }
@@ -517,12 +563,15 @@ sealed class AddKeyListEvent {
 
     data object SelectAirgapType : AddKeyListEvent()
     data class ShowError(val message: String) : AddKeyListEvent()
+    data class ShowErrorRes(@param:StringRes val messageRes: Int) : AddKeyListEvent()
     data class UpdateSignerTag(val signer: SignerModel) : AddKeyListEvent()
 }
 
 data class AddKeyListState(
     /** The resolver needs the TAPSIGNER tapped to read the xpub it could not find cached. */
     val requestTapSignerCardTap: Boolean = false,
+    /** The Satochip account is not cached: show "New XPUB needed", then the PIN and the scan. */
+    val requestSatochipXpub: Boolean = false,
     val isRefreshing: Boolean = false,
     val signers: List<SignerModel> = emptyList(),
     val similarGroups: Map<String, String> = emptyMap(),

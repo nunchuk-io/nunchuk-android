@@ -366,4 +366,22 @@ class SignerIntroCoordinatorTest {
             assertFalse("$key", router.guideCompleted(key) is SignerIntroAction.ShowDeviceSafety)
         }
     }
+
+    @Test fun `off-chain inheritance Satochip shows the guide, offers existing keys, then opens the assisted add flow`() {
+        val router = router(SignerIntroFlow.OffChainInheritanceKey())
+        assertEquals(SignerIntroAction.ShowInheritanceGuide(KeyType.SATOCHIP), router.select(KeyType.SATOCHIP))
+        assertEquals(SignerIntroAction.OfferExisting(KeyType.SATOCHIP), router.guideCompleted(KeyType.SATOCHIP))
+        // Hands the key back so the key list derives and uploads the wallet's account.
+        assertEquals(SignerIntroAction.Satochip(returnResult = true), router.createNew(KeyType.SATOCHIP))
+    }
+
+    @Test fun `verifying a Satochip inheritance key re-adds it from the restored card and hands it back`() {
+        val satochip = SignerModel(
+            id = "73c5da0a", name = "Satochip", derivationPath = "", fingerPrint = "73c5da0a",
+            type = SignerType.SATOCHIP_NFC, isMasterSigner = true,
+        )
+        val router = router(SignerIntroFlow.VerifyBackup(currentSigner = satochip))
+        assertEquals(KeyType.SATOCHIP, router.directKeyType)
+        assertEquals(SignerIntroAction.Satochip(returnResult = true), router.select(KeyType.SATOCHIP))
+    }
 }

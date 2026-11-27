@@ -22,6 +22,8 @@ private fun multiSigSigner(type: SignerType, tag: SignerTag? = null) = Supported
 internal val offChainInheritanceSetupKeyTypes = listOf(
     multiSigSigner(SignerType.NFC),
     multiSigSigner(SignerType.HARDWARE, SignerTag.TREZOR),
+    // Holds a seed phrase, so it can be an inheritance key; placed as in the standard key order.
+    multiSigSigner(SignerType.SATOCHIP_NFC),
     multiSigSigner(SignerType.AIRGAP, SignerTag.JADE),
     multiSigSigner(SignerType.AIRGAP, SignerTag.SEEDSIGNER),
     multiSigSigner(SignerType.AIRGAP, SignerTag.KEYSTONE),
@@ -161,10 +163,9 @@ internal val onChainTimelockCardOrder: List<KeyType> =
 
 /**
  * Key types offered for a regular key of an assisted off-chain wallet: every type its old option
- * sheet listed, so the picker drops none of them. Satochip is not among them: the assisted key
- * lists have no Satochip setup path yet. Unlike the inheritance slot this list is not
- * server-driven; the flow itself narrows it (software key, limited keyholder). Declared after
- * [defaultSupportedSigners], which it reads at initialization.
+ * sheet listed, plus Satochip, in the app's standard key order. Unlike the inheritance slot this
+ * list is not server-driven; the flow itself narrows it (software key, limited keyholder).
+ * Declared after [defaultSupportedSigners], which it reads at initialization.
  */
 internal val offChainAssistedKeyTypes =
-    defaultSupportedSigners.filterNot { it.type == SignerType.SATOCHIP_NFC } + multiSigSigner(SignerType.AIRGAP)
+    defaultSupportedSigners + multiSigSigner(SignerType.AIRGAP)

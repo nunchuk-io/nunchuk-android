@@ -97,21 +97,28 @@ fun getKeyOptions(context: Context,
  */
 fun Intent.pickedKeySheetOptionType(): Int? {
     val name = getStringExtra(GlobalResultKey.EXTRA_KEY_TYPE) ?: return null
-    return when (KeyType.entries.firstOrNull { it.name == name } ?: return null) {
-        KeyType.TAPSIGNER -> SignerType.NFC.ordinal
-        KeyType.COLDCARD -> SignerType.COLDCARD_NFC.ordinal
-        KeyType.PORTAL -> SignerType.PORTAL_NFC.ordinal
-        KeyType.JADE -> SheetOptionType.TYPE_ADD_AIRGAP_JADE
-        KeyType.SEEDSIGNER -> SheetOptionType.TYPE_ADD_AIRGAP_SEEDSIGNER
-        KeyType.KEYSTONE -> SheetOptionType.TYPE_ADD_AIRGAP_KEYSTONE
-        KeyType.FOUNDATION -> SheetOptionType.TYPE_ADD_AIRGAP_PASSPORT
-        KeyType.KRUX -> SheetOptionType.TYPE_ADD_AIRGAP_KRUX
-        KeyType.GENERIC_AIRGAP -> SheetOptionType.TYPE_ADD_AIRGAP_OTHER
-        KeyType.LEDGER -> SheetOptionType.TYPE_ADD_LEDGER
-        KeyType.BITBOX -> SheetOptionType.TYPE_ADD_BITBOX
-        KeyType.TREZOR -> SheetOptionType.TYPE_ADD_TREZOR
-        KeyType.SOFTWARE -> SheetOptionType.TYPE_ADD_SOFTWARE_KEY
-        // The assisted key lists have no Satochip setup path yet, and do not offer it.
-        KeyType.SATOCHIP, KeyType.PLATFORM_KEY -> null
-    }
+    return (KeyType.entries.firstOrNull { it.name == name } ?: return null).toAssistedSheetOptionType()
+}
+
+/**
+ * The option-sheet entry of [KeyType] on the assisted key lists; null for a type they have no
+ * setup path for (the Platform key).
+ */
+fun KeyType.toAssistedSheetOptionType(): Int? = when (this) {
+    KeyType.TAPSIGNER -> SignerType.NFC.ordinal
+    KeyType.COLDCARD -> SignerType.COLDCARD_NFC.ordinal
+    KeyType.PORTAL -> SignerType.PORTAL_NFC.ordinal
+    KeyType.JADE -> SheetOptionType.TYPE_ADD_AIRGAP_JADE
+    KeyType.SEEDSIGNER -> SheetOptionType.TYPE_ADD_AIRGAP_SEEDSIGNER
+    KeyType.KEYSTONE -> SheetOptionType.TYPE_ADD_AIRGAP_KEYSTONE
+    KeyType.FOUNDATION -> SheetOptionType.TYPE_ADD_AIRGAP_PASSPORT
+    KeyType.KRUX -> SheetOptionType.TYPE_ADD_AIRGAP_KRUX
+    KeyType.GENERIC_AIRGAP -> SheetOptionType.TYPE_ADD_AIRGAP_OTHER
+    KeyType.LEDGER -> SheetOptionType.TYPE_ADD_LEDGER
+    KeyType.BITBOX -> SheetOptionType.TYPE_ADD_BITBOX
+    KeyType.TREZOR -> SheetOptionType.TYPE_ADD_TREZOR
+    KeyType.SOFTWARE -> SheetOptionType.TYPE_ADD_SOFTWARE_KEY
+    // Never SignerType.SATOCHIP_NFC.ordinal: that is TYPE_DELETE_WALLET.
+    KeyType.SATOCHIP -> SheetOptionType.TYPE_ADD_SATOCHIP
+    KeyType.PLATFORM_KEY -> null
 }

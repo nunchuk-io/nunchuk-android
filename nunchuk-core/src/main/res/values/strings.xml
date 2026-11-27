@@ -1401,6 +1401,7 @@
     <string name="nc_cd_lock">Lock</string>
     <string name="nc_cd_arrow">Arrow</string>
     <string name="nc_signer_label_tapsigners">TAPSIGNER(s)</string>
+    <string name="nc_signer_label_satochips">Satochip(s)</string>
     <string name="nc_signer_label_coldcards">COLDCARD(s)</string>
     <string name="nc_signer_label_airgapped_keys">Air-gapped key(s)</string>
     <string name="nc_signer_label_wired_keys">Wired key(s)</string>

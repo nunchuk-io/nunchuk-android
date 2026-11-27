@@ -116,6 +116,7 @@ private fun TapSignerListContent(
 ) {
     val signerLabel = when (type) {
         SignerType.NFC -> stringResource(R.string.nc_signer_label_tapsigners)
+        SignerType.SATOCHIP_NFC -> stringResource(R.string.nc_signer_label_satochips)
         SignerType.COLDCARD_NFC -> stringResource(R.string.nc_signer_label_coldcards)
         SignerType.AIRGAP -> stringResource(R.string.nc_signer_label_airgapped_keys)
         SignerType.HARDWARE -> stringResource(R.string.nc_signer_label_wired_keys)

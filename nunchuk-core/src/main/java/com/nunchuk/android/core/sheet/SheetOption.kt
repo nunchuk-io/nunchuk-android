@@ -183,4 +183,10 @@ object SheetOptionType {
 
     /** On-chain setup More menu: restore the default 2-of-4 primary inheritance. */
     const val TYPE_CANCEL_INHERITANCE_CUSTOMIZATION = 110
+
+    /**
+     * Add a Satochip on the assisted key lists. A constant of its own: `SignerType.SATOCHIP_NFC.ordinal`
+     * equals [TYPE_DELETE_WALLET], so the signer ordinal must never stand in for it.
+     */
+    const val TYPE_ADD_SATOCHIP = 111
 }

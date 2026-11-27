@@ -27,6 +27,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.navigation.fragment.NavHostFragment
 import com.nunchuk.android.core.data.model.QuickWalletParam
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.addSatochipNfcDialogs
 import com.nunchuk.android.core.util.flowObserver
 import com.nunchuk.android.main.R
 import com.nunchuk.android.model.MembershipStage
@@ -37,6 +41,8 @@ import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.utils.parcelable
 import com.nunchuk.android.utils.serializable
 import com.nunchuk.android.wallet.components.base.BaseWalletConfigActivity
+import com.nunchuk.android.wallet.observeSatochipXpubScan
+import com.nunchuk.android.wallet.showSatochipXpubPrompt
 import com.nunchuk.android.widget.databinding.ActivityNavigationBinding
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.filter
@@ -52,6 +58,7 @@ class MembershipActivity : BaseWalletConfigActivity<ActivityNavigationBinding>()
     
     // Callback for TapSigner caching
     private var tapSignerCachingCallback: ((IsoDep?, String) -> Unit)? = null
+    private var satochipScanCallback: ((IsoDep, SatochipNfcController) -> Unit)? = null
 
     val quickWalletParam by lazy { intent.parcelable<QuickWalletParam>(MembershipArgs.QUICK_WALLET_PARAM) }
     val stage  by lazy { intent.serializable<MembershipStage>(MembershipArgs.GROUP_STEP) }
@@ -92,6 +99,10 @@ class MembershipActivity : BaseWalletConfigActivity<ActivityNavigationBinding>()
         navHostFragment.navController.setGraph(graph, intent.extras)
         observer()
         setupNfcObservers()
+        // PIN, blocked-card and factory-reset dialogs of the Satochip scans the key lists start.
+        addSatochipNfcDialogs(nfcViewModel) {
+            navigator.openSatochipScreen(this, SatochipArgs.afterFactoryReset())
+        }
     }
 
     private fun observer() {
@@ -111,6 +122,28 @@ class MembershipActivity : BaseWalletConfigActivity<ActivityNavigationBinding>()
             )
             nfcViewModel.clearScanInfo()
         }
+        // A Satochip account the key list could not find cached ("New XPUB needed" → PIN → scan).
+        observeSatochipXpubScan(nfcViewModel) { isoDep ->
+            val callback = satochipScanCallback
+            if (callback == null) {
+                nfcViewModel.satochip.onFailure(SatochipException.CardLost())
+            } else {
+                callback(isoDep, nfcViewModel.satochip)
+            }
+        }
+    }
+
+    /** "New XPUB needed" for a Satochip key; OK asks for the PIN and scans the card. */
+    fun requestSatochipXpub(onCancel: () -> Unit) {
+        showSatochipXpubPrompt(nfcViewModel, onCancel)
+    }
+
+    fun setSatochipScanCallback(callback: (IsoDep, SatochipNfcController) -> Unit) {
+        satochipScanCallback = callback
+    }
+
+    fun clearSatochipScanCallback() {
+        satochipScanCallback = null
     }
 
     fun requestTapSignerCaching() {
