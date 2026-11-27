@@ -83,7 +83,8 @@ class SignerIntroCoordinator(val request: SignerIntroRequest) {
         // The key list checks software keys itself (two on one device), so the offer skips them.
         is SignerIntroFlow.OffChainAssistedKey -> keyType != KeyType.SOFTWARE && keyType != KeyType.PLATFORM_KEY
         is SignerIntroFlow.OffChainInheritanceKey -> true
-        is SignerIntroFlow.OnChainTimelockKey -> keyType == KeyType.TAPSIGNER
+        // A TAPSIGNER or Satochip already on this phone can fill the slot: the key list reads its accounts.
+        is SignerIntroFlow.OnChainTimelockKey -> keyType == KeyType.TAPSIGNER || keyType == KeyType.SATOCHIP
         // Another account of a device already added has to come off that device, not a saved key.
         is SignerIntroFlow.ClaimInheritance -> if (flow.accountDevice != null) false else when (keyType) {
             KeyType.TAPSIGNER, KeyType.SOFTWARE -> true

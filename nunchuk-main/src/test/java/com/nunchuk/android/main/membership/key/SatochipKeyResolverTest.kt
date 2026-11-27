@@ -14,7 +14,7 @@ import com.nunchuk.android.type.SignerType
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.GetMasterSignerUseCase
 import com.nunchuk.android.usecase.signer.GetCurrentSignerIndexUseCase
-import com.nunchuk.android.usecase.signer.GetSignerFromMasterSignerUseCase
+import com.nunchuk.android.usecase.signer.GetSignerFromMasterSignerByIndexUseCase
 import com.nunchuk.android.usecase.signer.GetUnusedSignerFromMasterSignerV2UseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -32,7 +32,7 @@ import org.junit.Test
 class SatochipKeyResolverTest {
     private val getMasterSigner = mockk<GetMasterSignerUseCase>()
     private val getUnusedSigner = mockk<GetUnusedSignerFromMasterSignerV2UseCase>()
-    private val getSignerByIndex = mockk<GetSignerFromMasterSignerUseCase>()
+    private val getSignerByIndex = mockk<GetSignerFromMasterSignerByIndexUseCase>()
     private val getCurrentSignerIndex = mockk<GetCurrentSignerIndexUseCase>()
     private val getSatochipSigner = mockk<GetSatochipSignerUseCase>()
     private val isoDep = mockk<IsoDep>(relaxed = true)
@@ -41,7 +41,7 @@ class SatochipKeyResolverTest {
     private val resolver = SatochipKeyResolver(
         getMasterSignerUseCase = getMasterSigner,
         getUnusedSignerFromMasterSignerV2UseCase = getUnusedSigner,
-        getSignerFromMasterSignerUseCase = getSignerByIndex,
+        getSignerFromMasterSignerByIndexUseCase = getSignerByIndex,
         getCurrentSignerIndexUseCase = getCurrentSignerIndex,
         getSatochipSignerUseCase = getSatochipSigner,
     )
@@ -76,13 +76,13 @@ class SatochipKeyResolverTest {
 
     @Test
     fun `a cached account at a given index resolves without a card scan`() = runTest {
-        val params = slot<GetSignerFromMasterSignerUseCase.Param>()
+        val params = slot<GetSignerFromMasterSignerByIndexUseCase.Param>()
         coEvery { getSignerByIndex(capture(params)) } returns Result.success(account)
 
         val outcome = resolver.resolve(XFP, index = 2)
 
         assertEquals(SatochipKeyResolver.Outcome.Resolved(account), outcome)
-        assertEquals(GetSignerFromMasterSignerUseCase.Param(XFP, WalletType.MULTI_SIG, AddressType.NATIVE_SEGWIT, 2), params.captured)
+        assertEquals(GetSignerFromMasterSignerByIndexUseCase.Param(XFP, WalletType.MULTI_SIG, AddressType.NATIVE_SEGWIT, 2), params.captured)
         coVerify(exactly = 0) { getSatochipSigner(any()) }
     }
 

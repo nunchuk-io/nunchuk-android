@@ -87,6 +87,7 @@ import com.nunchuk.android.compose.showNunchukSnackbar
 import com.nunchuk.android.core.signer.OnChainAddSignerParam
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toSingleSigner
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.signer.SignerIntroFlow
 import com.nunchuk.android.core.signer.SignerIntroRequest
 import com.nunchuk.android.core.util.BackUpSeedPhraseType
@@ -128,6 +129,8 @@ import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.utils.parcelable
 import com.nunchuk.android.widget.NCInfoDialog
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -172,6 +175,23 @@ class OnChainReplaceKeysFragment : Fragment() {
                 }
             }
         }
+
+    /** A new Satochip set up for this replacement: its accounts are read off the card. */
+    private val addSatochipLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val data = result.data
+            if (result.resultCode == Activity.RESULT_OK && data != null) {
+                data.parcelable<SignerModel>(GlobalResultKey.EXTRA_SIGNER)?.let(::addSatochipKey)
+            }
+        }
+
+    private fun addSatochipKey(signerModel: SignerModel) {
+        viewModel.addExistingSatochipKey(
+            signerModel,
+            currentKeyData,
+            (activity as MembershipActivity).walletId
+        )
+    }
 
     /**
      * Ledger paired in-app for this slot: the device hands back the key it read, or reports that
@@ -276,6 +296,8 @@ class OnChainReplaceKeysFragment : Fragment() {
                         (activity as MembershipActivity).walletId
                     )
 
+                    SignerType.SATOCHIP_NFC -> addSatochipKey(signer)
+
                     else -> {
                         val selectedSignerTag = selectedSignerTag
                         if (signer.type == SignerType.AIRGAP && signer.tags.isEmpty() && selectedSignerTag != null) {
@@ -318,6 +340,17 @@ class OnChainReplaceKeysFragment : Fragment() {
                 }
             }
         }
+
+        // A Satochip account that is not cached ("New XPUB needed" → PIN → scan of that card).
+        membershipActivity?.setSatochipScanCallback { isoDep, controller ->
+            viewModel.onSatochipCardScanned(isoDep, controller)
+        }
+        flowObserver(viewModel.uiState.map { it.requestSatochipXpub }.distinctUntilChanged()) { isRequested ->
+            if (isRequested) {
+                viewModel.onSatochipXpubRequestHandled()
+                membershipActivity?.requestSatochipXpub(onCancel = viewModel::cancelSatochipXpub)
+            }
+        }
     }
 
     override fun onResume() {
@@ -330,6 +363,7 @@ class OnChainReplaceKeysFragment : Fragment() {
         // Clear TapSigner caching callback when fragment is destroyed
         val membershipActivity = activity as? MembershipActivity
         membershipActivity?.clearTapSignerCachingCallback()
+        membershipActivity?.clearSatochipScanCallback()
     }
 
     private fun openReplaceTimelock(walletTimelock: WalletTimelock?) {
@@ -400,6 +434,8 @@ class OnChainReplaceKeysFragment : Fragment() {
                         currentKeyData,
                         (activity as MembershipActivity).walletId
                     )
+
+                    SignerType.SATOCHIP_NFC -> addSatochipKey(signer)
 
                     else -> {
                         val selectedSignerTag = selectedSignerTag
@@ -718,6 +754,8 @@ class OnChainReplaceKeysFragment : Fragment() {
         when (type) {
             SignerType.NFC -> openSetupTapSigner()
 
+            SignerType.SATOCHIP_NFC -> openSetupSatochip()
+
             SignerType.COLDCARD_NFC -> {
                 selectedSignerTag = SignerTag.COLDCARD
                 openSetupColdCard()
@@ -822,6 +860,15 @@ class OnChainReplaceKeysFragment : Fragment() {
                 walletId = (activity as MembershipActivity).walletId,
                 fallbackNumber = fallbackNumber,
             )
+        )
+    }
+
+    /** The Satochip add flow (assisted passphrase copy); it hands the master key back. */
+    private fun openSetupSatochip() {
+        navigator.openSatochipScreen(
+            activity = requireActivity(),
+            args = SatochipArgs(isAssisted = true, returnResult = true),
+            launcher = addSatochipLauncher,
         )
     }
 

@@ -63,6 +63,9 @@ import com.nunchuk.android.model.inheritance.FallbackInheritanceCondition
 import com.nunchuk.android.model.inheritance.InheritanceSection
 import com.nunchuk.android.model.inheritance.InheritanceValidationError
 import com.nunchuk.android.model.inheritance.OnChainInheritancePolicy
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.main.membership.key.SatochipAccountReader
+import com.nunchuk.android.main.membership.key.SatochipKeyResolver
 import com.nunchuk.android.share.membership.MembershipStepManager
 import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.Chain
@@ -132,6 +135,7 @@ class OnChainTimelockAddKeyListViewModel @Inject constructor(
     private val updateDraftFallbackInheritanceUseCase: UpdateDraftFallbackInheritanceUseCase,
     private val removeDraftFallbackInheritanceUseCase: RemoveDraftFallbackInheritanceUseCase,
     private val draftKeySlotHolder: DraftKeySlotHolder,
+    private val satochipAccountReader: SatochipAccountReader,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AddKeyListState())
     val state = _state.asStateFlow()
@@ -773,6 +777,10 @@ class OnChainTimelockAddKeyListViewModel @Inject constructor(
                 importTapSignerAccount(device, account)
                 return@launch
             }
+            if (device.type == SignerType.SATOCHIP_NFC) {
+                readSatochipAccount(device, account) { processTapSignerWithCompleteData(it, it.toModel()) }
+                return@launch
+            }
             getRemoteSignerByIndex(device.fingerPrint, account).let { result ->
                 if (result is Result.Success && result.data != null) {
                     onSelectedExistingHardwareSigner(result.data!!)
@@ -1224,7 +1232,11 @@ class OnChainTimelockAddKeyListViewModel @Inject constructor(
         if (nextStep != null && walletId != null) {
             savedStateHandle[KEY_CURRENT_STEP] = nextStep
             membershipStepManager.setCurrentStep(nextStep)
-            handleTapSignerAcct1Addition(data, signerModel, walletId)
+            if (signerModel.type == SignerType.SATOCHIP_NFC) {
+                handleSatochipAcct1Addition(data, signerModel)
+            } else {
+                handleTapSignerAcct1Addition(data, signerModel, walletId)
+            }
         }
     }
 
@@ -1273,6 +1285,78 @@ class OnChainTimelockAddKeyListViewModel @Inject constructor(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * A Satochip from the key picker (new card or reused key): account 0 of a slot, or a draft
+     * slot's own account. Once account 0 is in, account 1 is read off the same card.
+     */
+    fun addExistingSatochipKey(
+        signerModel: SignerModel,
+        data: AddKeyOnChainData? = null,
+        walletId: String? = null,
+    ) {
+        if (signerModel.type != SignerType.SATOCHIP_NFC) return
+        viewModelScope.launch {
+            // A configurable-draft slot needs one specific account, not account 0.
+            val draftAccount = activeDraftAccount
+            if (draftAccount != null) {
+                readSatochipAccount(signerModel, draftAccount) { processTapSignerWithCompleteData(it, it.toModel()) }
+                return@launch
+            }
+            readSatochipAccount(signerModel, account = 0) { signer ->
+                processTapSignerWithCompleteData(signer, signerModel, data, walletId)
+            }
+        }
+    }
+
+    /** Account 1 of the slot comes off the card that gave account 0 ([firstSigner]). */
+    fun handleSatochipAcct1Addition(data: AddKeyOnChainData, firstSigner: SignerModel) {
+        viewModelScope.launch {
+            readSatochipAccount(firstSigner, account = 1) { signer ->
+                processTapSignerWithCompleteData(signer, signer.toModel(), data)
+            }
+        }
+    }
+
+    /** The card was scanned for the Satochip account waiting in [satochipAccountReader]. */
+    fun onSatochipCardScanned(isoDep: android.nfc.tech.IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            handleSatochipOutcome(satochipAccountReader.readAfterScan(isoDep, controller))
+        }
+    }
+
+    fun onSatochipXpubRequestHandled() {
+        _state.update { it.copy(requestSatochipXpub = false) }
+    }
+
+    /** "New XPUB needed" → Cancel: the slot keeps what it had. */
+    fun cancelSatochipXpub() {
+        satochipAccountReader.cancel()
+        clearDraftSlot()
+    }
+
+    private suspend fun readSatochipAccount(
+        device: SignerModel,
+        account: Int,
+        onRead: suspend (SingleSigner) -> Unit,
+    ) {
+        handleSatochipOutcome(satochipAccountReader.read(device.fingerPrint, account, onRead))
+    }
+
+    private suspend fun handleSatochipOutcome(outcome: SatochipKeyResolver.Outcome) {
+        when (outcome) {
+            is SatochipKeyResolver.Outcome.Resolved, SatochipKeyResolver.Outcome.Handled -> Unit
+            SatochipKeyResolver.Outcome.NeedsCardScan -> _state.update { it.copy(requestSatochipXpub = true) }
+            is SatochipKeyResolver.Outcome.Failed -> {
+                // Wrong card, no seed, …: the slot keeps the accounts it already had.
+                clearDraftSlot()
+                _event.emit(
+                    outcome.messageRes?.let { AddKeyListEvent.ShowErrorRes(it) }
+                        ?: AddKeyListEvent.ShowError(outcome.message.orUnknownError())
+                )
             }
         }
     }
@@ -1376,6 +1460,10 @@ class OnChainTimelockAddKeyListViewModel @Inject constructor(
         firstSigner: SignerModel,
         walletId: String
     ) {
+        if (firstSigner.type == SignerType.SATOCHIP_NFC) {
+            handleSatochipAcct1Addition(data, firstSigner)
+            return
+        }
         viewModelScope.launch {
             // Call GetRemoteSignerUseCase
             val signerResult =
@@ -1546,6 +1634,8 @@ data class AddKeyListState(
     val isCustomized: Boolean = false,
     val groupWalletType: GroupWalletType? = null,
     val requestCacheTapSignerXpubEvent: Boolean = false,
+    /** A Satochip account is not cached: show "New XPUB needed" → PIN → scan. */
+    val requestSatochipXpub: Boolean = false,
     val missingBackupKeys: List<AddKeyOnChainData> = emptyList(),
     val shouldShowKeyAdded: Boolean = false,
     /** `onchain_inheritance_policy` of the draft; null for a draft the server built without one. */

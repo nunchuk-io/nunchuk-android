@@ -100,6 +100,7 @@ import com.nunchuk.android.core.signer.OnChainAddSignerParam
 import com.nunchuk.android.core.signer.OnChainInheritanceRoute
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toSingleSigner
+import com.nunchuk.android.core.satochip.SatochipArgs
 import com.nunchuk.android.core.signer.SignerIntroFlow
 import com.nunchuk.android.core.signer.SignerIntroRequest
 import com.nunchuk.android.core.util.BackUpSeedPhraseType
@@ -147,6 +148,8 @@ import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.utils.parcelable
 import com.nunchuk.android.widget.NCInfoDialog
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -218,6 +221,25 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
                 }
             }
         }
+
+    /** A new Satochip set up for this slot: its account 0 (then account 1) is read off the card. */
+    private val addSatochipLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val data = result.data
+            if (result.resultCode == Activity.RESULT_OK && data != null) {
+                data.parcelable<SignerModel>(GlobalResultKey.EXTRA_SIGNER)?.let { signerModel ->
+                    addSatochipKey(signerModel)
+                }
+            }
+        }
+
+    private fun addSatochipKey(signerModel: SignerModel) {
+        viewModel.addExistingSatochipKey(
+            signerModel,
+            currentKeyData,
+            (activity as MembershipActivity).walletId
+        )
+    }
 
     /**
      * Tail end of "verify your inheritance key seed phrase": the user restored the seed onto the
@@ -403,6 +425,8 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
                         (activity as MembershipActivity).walletId
                     )
 
+                    SignerType.SATOCHIP_NFC -> addSatochipKey(data.signers.first())
+
                     else -> {
                         val signer = data.signers.first()
                         val selectedSignerTag = selectedSignerTag
@@ -457,6 +481,17 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
             }
         }
 
+        // A Satochip account that is not cached ("New XPUB needed" → PIN → scan of that card).
+        membershipActivity?.setSatochipScanCallback { isoDep, controller ->
+            viewModel.onSatochipCardScanned(isoDep, controller)
+        }
+        flowObserver(viewModel.state.map { it.requestSatochipXpub }.distinctUntilChanged()) { isRequested ->
+            if (isRequested) {
+                viewModel.onSatochipXpubRequestHandled()
+                membershipActivity?.requestSatochipXpub(onCancel = viewModel::cancelSatochipXpub)
+            }
+        }
+
         if (isFacilitatorAdmin) {
             showFacilitatorInfoDialog()
         }
@@ -472,6 +507,7 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
         // Clear TapSigner caching callback when fragment is destroyed
         val membershipActivity = activity as? MembershipActivity
         membershipActivity?.clearTapSignerCachingCallback()
+        membershipActivity?.clearSatochipScanCallback()
     }
 
     private fun handleSignerIntroResult(signerModel: SignerModel?, requestDesktopSignerTag: SignerTag?) {
@@ -494,6 +530,8 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
                         currentKeyData,
                         (activity as MembershipActivity).walletId
                     )
+
+                    SignerType.SATOCHIP_NFC -> addSatochipKey(signer)
 
                     else -> {
                         val currentSelectedSignerTag = selectedSignerTag
@@ -823,6 +861,8 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
         when (type) {
             SignerType.NFC -> openSetupTapSigner()
 
+            SignerType.SATOCHIP_NFC -> openSetupSatochip()
+
             SignerType.COLDCARD_NFC -> {
                 selectedSignerTag = SignerTag.COLDCARD
                 openSetupColdCard()
@@ -892,6 +932,15 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
                     inheritanceRoute = targetInheritanceRoute(),
                 )
             )
+        )
+    }
+
+    /** The Satochip add flow (assisted passphrase copy); it hands the master key back. */
+    private fun openSetupSatochip() {
+        navigator.openSatochipScreen(
+            activity = requireActivity(),
+            args = SatochipArgs(isAssisted = true, returnResult = true),
+            launcher = addSatochipLauncher,
         )
     }
 

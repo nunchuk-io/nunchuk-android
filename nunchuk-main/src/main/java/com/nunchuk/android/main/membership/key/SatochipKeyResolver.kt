@@ -35,7 +35,7 @@ import com.nunchuk.android.type.SignerType
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.GetMasterSignerUseCase
 import com.nunchuk.android.usecase.signer.GetCurrentSignerIndexUseCase
-import com.nunchuk.android.usecase.signer.GetSignerFromMasterSignerUseCase
+import com.nunchuk.android.usecase.signer.GetSignerFromMasterSignerByIndexUseCase
 import com.nunchuk.android.usecase.signer.GetUnusedSignerFromMasterSignerV2UseCase
 import javax.inject.Inject
 
@@ -53,7 +53,7 @@ import javax.inject.Inject
 class SatochipKeyResolver @Inject constructor(
     private val getMasterSignerUseCase: GetMasterSignerUseCase,
     private val getUnusedSignerFromMasterSignerV2UseCase: GetUnusedSignerFromMasterSignerV2UseCase,
-    private val getSignerFromMasterSignerUseCase: GetSignerFromMasterSignerUseCase,
+    private val getSignerFromMasterSignerByIndexUseCase: GetSignerFromMasterSignerByIndexUseCase,
     private val getCurrentSignerIndexUseCase: GetCurrentSignerIndexUseCase,
     private val getSatochipSignerUseCase: GetSatochipSignerUseCase,
 ) {
@@ -93,8 +93,10 @@ class SatochipKeyResolver @Inject constructor(
             return Outcome.Failed("Not a Satochip key: $masterSignerId")
         }
         val cached = if (index != null) {
-            getSignerFromMasterSignerUseCase(
-                GetSignerFromMasterSignerUseCase.Param(masterSignerId, walletType, addressType, index)
+            // Derived from the master key, so an account no wallet uses yet reports "not cached"
+            // (-1009, fixed by a scan) instead of "signer not found".
+            getSignerFromMasterSignerByIndexUseCase(
+                GetSignerFromMasterSignerByIndexUseCase.Param(masterSignerId, walletType, addressType, index)
             )
         } else {
             getUnusedSignerFromMasterSignerV2UseCase(

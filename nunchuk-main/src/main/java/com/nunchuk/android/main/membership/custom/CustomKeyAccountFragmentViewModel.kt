@@ -78,6 +78,12 @@ class CustomKeyAccountFragmentViewModel @Inject constructor(
                 _event.emit(CustomKeyAccountFragmentEvent.OpenScanTapSigner(index))
                 return@launch
             }
+            // The on-chain key list reads a Satochip's account itself (cached, or off the card),
+            // so it only needs the index, as for a TAPSIGNER.
+            if (args.signer.type == SignerType.SATOCHIP_NFC && args.onChainAddSignerParam != null) {
+                _event.emit(CustomKeyAccountFragmentEvent.OpenScanTapSigner(index))
+                return@launch
+            }
             _state.update { state -> state.copy(newIndex = index) }
             getSignerFromMasterSignerUseCase(
                 GetSignerFromMasterSignerUseCase.Param(

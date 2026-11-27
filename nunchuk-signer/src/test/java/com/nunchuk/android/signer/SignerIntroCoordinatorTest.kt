@@ -375,6 +375,22 @@ class SignerIntroCoordinatorTest {
         assertEquals(SignerIntroAction.Satochip(returnResult = true), router.createNew(KeyType.SATOCHIP))
     }
 
+    @Test fun `on-chain timelock Satochip offers existing keys, then opens the add flow that hands the key back`() {
+        val replace = OnChainAddSignerParam.ReplaceInfo("abcd1234", null)
+        for (flow in listOf(
+            SignerIntroFlow.OnChainTimelockKey(),
+            SignerIntroFlow.OnChainTimelockKey(replaceInfo = replace),
+        )) {
+            val router = router(flow)
+            assertEquals("$flow", SignerIntroAction.OfferExisting(KeyType.SATOCHIP), router.select(KeyType.SATOCHIP))
+            assertEquals("$flow", SignerIntroAction.Satochip(returnResult = true), router.createNew(KeyType.SATOCHIP))
+        }
+        // An inheritance slot runs the seed-phrase guides first, then the same offer.
+        val inheritance = router(SignerIntroFlow.OnChainTimelockKey(isInheritanceKey = true))
+        assertEquals(SignerIntroAction.ShowInheritanceGuide(KeyType.SATOCHIP), inheritance.select(KeyType.SATOCHIP))
+        assertEquals(SignerIntroAction.OfferExisting(KeyType.SATOCHIP), inheritance.guideCompleted(KeyType.SATOCHIP))
+    }
+
     @Test fun `verifying a Satochip inheritance key re-adds it from the restored card and hands it back`() {
         val satochip = SignerModel(
             id = "73c5da0a", name = "Satochip", derivationPath = "", fingerPrint = "73c5da0a",

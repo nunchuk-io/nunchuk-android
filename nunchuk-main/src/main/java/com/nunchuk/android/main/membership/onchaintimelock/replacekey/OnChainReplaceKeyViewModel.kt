@@ -22,6 +22,9 @@ import com.nunchuk.android.core.util.orUnknownError
 import com.nunchuk.android.exception.NCNativeException
 import com.nunchuk.android.main.R
 import com.nunchuk.android.main.membership.onchaintimelock.addkey.fallbackNumber
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.main.membership.key.SatochipAccountReader
+import com.nunchuk.android.main.membership.key.SatochipKeyResolver
 import com.nunchuk.android.main.membership.model.AddReplaceKeyOnChainData
 import com.nunchuk.android.main.membership.model.ReplaceStepData
 import com.nunchuk.android.main.membership.model.toAddReplaceKeyOnChainDataList
@@ -116,6 +119,7 @@ class OnChainReplaceKeysViewModel @Inject constructor(
     private val getSignerFromTapsignerMasterSignerByPathUseCase: GetSignerFromTapsignerMasterSignerByPathUseCase,
     private val getChainSettingFlowUseCase: GetChainSettingFlowUseCase,
     private val setReplaceKeyVerifiedUseCase: SetReplaceKeyVerifiedUseCase,
+    private val satochipAccountReader: SatochipAccountReader,
 ) : ViewModel() {
     private val args = ReplaceKeysFragmentArgs.fromSavedStateHandle(savedStateHandle)
     private val _uiState =
@@ -787,7 +791,74 @@ class OnChainReplaceKeysViewModel @Inject constructor(
         val nextStep = data?.getNextStepToAdd(currentStep)
         if (nextStep != null && walletId != null) {
             setCurrentStep(nextStep)
-            handleTapSignerAcct1Addition(data, signerModel, walletId)
+            if (signerModel.type == SignerType.SATOCHIP_NFC) {
+                handleSatochipAcct1Addition(data, signerModel)
+            } else {
+                handleTapSignerAcct1Addition(data, signerModel, walletId)
+            }
+        }
+    }
+
+    /**
+     * A Satochip from the key picker (new card or reused key) replacing a key: account 0 of the
+     * card, then account 1 off the same card. A configurable wallet reads the slot's own account.
+     */
+    fun addExistingSatochipKey(
+        signerModel: SignerModel,
+        data: AddReplaceKeyOnChainData? = null,
+        walletId: String? = null,
+    ) {
+        if (signerModel.type != SignerType.SATOCHIP_NFC) return
+        if (configurableRequest != null) {
+            onConfigurableDevicePicked(signerModel)
+            return
+        }
+        viewModelScope.launch {
+            readSatochipAccount(signerModel, account = 0) { signer ->
+                processTapSignerWithCompleteData(signer, signerModel, data, walletId)
+            }
+        }
+    }
+
+    /** Account 1 of the replacement comes off the card that gave account 0 ([firstSigner]). */
+    fun handleSatochipAcct1Addition(data: AddReplaceKeyOnChainData, firstSigner: SignerModel) {
+        viewModelScope.launch {
+            readSatochipAccount(firstSigner, account = 1) { signer ->
+                processTapSignerWithCompleteData(signer, signer.toModel(), data)
+            }
+        }
+    }
+
+    /** The card was scanned for the Satochip account waiting in [satochipAccountReader]. */
+    fun onSatochipCardScanned(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            handleSatochipOutcome(satochipAccountReader.readAfterScan(isoDep, controller))
+        }
+    }
+
+    fun onSatochipXpubRequestHandled() {
+        _uiState.update { it.copy(requestSatochipXpub = false) }
+    }
+
+    /** "New XPUB needed" → Cancel: the replacement keeps what it had. */
+    fun cancelSatochipXpub() = satochipAccountReader.cancel()
+
+    private suspend fun readSatochipAccount(
+        device: SignerModel,
+        account: Int,
+        onRead: suspend (SingleSigner) -> Unit,
+    ) {
+        handleSatochipOutcome(satochipAccountReader.read(device.fingerPrint, account, onRead))
+    }
+
+    private suspend fun handleSatochipOutcome(outcome: SatochipKeyResolver.Outcome) {
+        when (outcome) {
+            is SatochipKeyResolver.Outcome.Resolved, SatochipKeyResolver.Outcome.Handled -> Unit
+            SatochipKeyResolver.Outcome.NeedsCardScan -> _uiState.update { it.copy(requestSatochipXpub = true) }
+            is SatochipKeyResolver.Outcome.Failed -> _event.emit(
+                outcome.messageRes?.let { OnChainReplaceKeyEvent.ShowErrorRes(it) }
+                    ?: OnChainReplaceKeyEvent.ShowError(outcome.message.orUnknownError())
+            )
         }
     }
 
@@ -945,6 +1016,10 @@ class OnChainReplaceKeysViewModel @Inject constructor(
         firstSigner: SignerModel,
         walletId: String
     ) {
+        if (firstSigner.type == SignerType.SATOCHIP_NFC) {
+            handleSatochipAcct1Addition(data, firstSigner)
+            return
+        }
         viewModelScope.launch {
             // Call GetRemoteSignerUseCase
             val signerResult =
@@ -1118,6 +1193,11 @@ class OnChainReplaceKeysViewModel @Inject constructor(
                 }
                 return@launch
             }
+            if (device.type == SignerType.SATOCHIP_NFC) {
+                // Read off the card itself when the account is not cached (wrong card refused).
+                readSatochipAccount(device, request.accountIndex) { onReplaceKey(it) }
+                return@launch
+            }
             val known = getRemoteSignerByIndex(device.fingerPrint, request.accountIndex)
             if (known is Result.Success && known.data != null) {
                 onReplaceKey(known.data!!)
@@ -1259,6 +1339,8 @@ data class OnChainReplaceKeysUiState(
     val isMultiSig: Boolean = false,
     val addressType: AddressType = AddressType.NATIVE_SEGWIT,
     val requestCacheTapSignerXpubEvent: Boolean = false,
+    /** A Satochip account is not cached: show "New XPUB needed" → PIN → scan. */
+    val requestSatochipXpub: Boolean = false,
     val isRefreshing: Boolean = false,
     val missingBackupKeys: List<AddReplaceKeyOnChainData> = emptyList()
 )
