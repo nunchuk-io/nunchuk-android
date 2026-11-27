@@ -23,15 +23,11 @@ import android.content.Context
 import android.content.Intent
 import android.nfc.tech.IsoDep
 import android.os.Bundle
-import android.view.ViewGroup
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
-import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.core.nfc.BaseNfcActivity
 import com.nunchuk.android.core.satochip.SatochipArgs
-import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
+import com.nunchuk.android.core.satochip.ui.addSatochipNfcDialogs
 import com.nunchuk.android.core.sheet.BottomSheetOption
 import com.nunchuk.android.core.sheet.BottomSheetOptionListener
 import com.nunchuk.android.core.sheet.SheetOption
@@ -120,22 +116,9 @@ class ConfigureWalletActivity : BaseNfcActivity<ActivityConfigureWalletBinding>(
 
     /** The Satochip PIN / reset dialogs of the "New XPUB needed" scan, over the XML layout. */
     private fun addSatochipDialogs() {
-        addContentView(
-            ComposeView(this).apply {
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setContent {
-                    NunchukTheme {
-                        SatochipNfcDialogs(
-                            nfcViewModel = nfcViewModel,
-                            onSetUpCard = {
-                                navigator.openSatochipScreen(this@ConfigureWalletActivity, SatochipArgs.afterFactoryReset())
-                            },
-                        )
-                    }
-                }
-            },
-            ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
+        addSatochipNfcDialogs(nfcViewModel) {
+            navigator.openSatochipScreen(this, SatochipArgs.afterFactoryReset())
+        }
     }
 
     private fun handleEvent(event: ConfigureWalletEvent) {

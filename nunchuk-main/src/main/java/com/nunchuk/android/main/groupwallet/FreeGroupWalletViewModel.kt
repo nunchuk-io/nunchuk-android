@@ -13,6 +13,7 @@ import com.nunchuk.android.core.domain.EnableGroupPlatformKeyUseCase
 import com.nunchuk.android.core.domain.GetGroupDeviceUIDUseCase
 import com.nunchuk.android.core.domain.HasSignerUseCase
 import com.nunchuk.android.core.domain.settings.GetChainSettingFlowUseCase
+import com.nunchuk.android.core.domain.satochip.GetSatochipSignerUseCase
 import com.nunchuk.android.core.domain.signer.GetSignerFromTapsignerMasterSignerByPathUseCase
 import com.nunchuk.android.core.manager.NcToastManager
 import com.nunchuk.android.core.mapper.MasterSignerMapper
@@ -20,6 +21,14 @@ import com.nunchuk.android.core.mapper.SingleSignerMapper
 import com.nunchuk.android.core.miniscript.ScriptNodeType
 import com.nunchuk.android.core.push.PushEvent
 import com.nunchuk.android.core.push.PushEventManager
+import com.nunchuk.android.core.satochip.NfcXpubScan
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.nfcXpubScanFor
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.PendingSatochipXpub
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.SatochipXpubRequest
+import com.nunchuk.android.core.satochip.ui.readXpub
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
 import com.nunchuk.android.core.signer.toSingleSigner
@@ -58,6 +67,7 @@ import com.nunchuk.android.usecase.free.groupwallet.GetGroupSandboxUseCase
 import com.nunchuk.android.usecase.free.groupwallet.RemoveSignerFromGroupUseCase
 import com.nunchuk.android.usecase.signer.GetAllSignersUseCase
 import com.nunchuk.android.usecase.signer.GetCurrentIndexFromMasterSignerUseCase
+import com.nunchuk.android.usecase.signer.GetCurrentSignerIndexUseCase
 import com.nunchuk.android.usecase.signer.GetSignerFromMasterSignerByIndexUseCase
 import com.nunchuk.android.usecase.signer.GetSignerUseCase
 import com.nunchuk.android.usecase.signer.GetSupportedSignersUseCase
@@ -117,6 +127,8 @@ class FreeGroupWalletViewModel @Inject constructor(
     private val application: Application,
     private val getChainSettingFlowUseCase: GetChainSettingFlowUseCase,
     private val getNonStandardPathSignersUseCase: GetNonStandardPathSignersUseCase,
+    private val getSatochipSignerUseCase: GetSatochipSignerUseCase,
+    private val getCurrentSignerIndexUseCase: GetCurrentSignerIndexUseCase,
 ) : ViewModel() {
     val groupId: String
         get() = savedStateHandle.get<String>(FreeGroupWalletActivity.EXTRA_GROUP_ID).orEmpty()
@@ -155,6 +167,9 @@ class FreeGroupWalletViewModel @Inject constructor(
 
     // State variables for handling TapSigner caching during addSignerToGroupWithKeyName
     private var pendingAddSignerState: PendingAddSignerState? = null
+
+    // The Satochip read waiting for its "New XPUB needed" scan, and what to do with the key.
+    private var pendingSatochipXpub: PendingSatochipXpub? = null
 
     init {
         loadSigners()
@@ -876,7 +891,11 @@ class FreeGroupWalletViewModel @Inject constructor(
                     addSignerToGroup(singleSigner)
                 }.onFailure { error ->
                     Timber.e("Failed to add signer to group $error")
-                    _uiState.update { it.copy(errorMessage = UiText.Dynamic(error.message.orUnknownError())) }
+                    if (nfcXpubScanFor(masterSigner.type, error) == NfcXpubScan.SATOCHIP) {
+                        requestSatochipNextAccount(masterSigner.id, addressType) { addSignerToGroup(it) }
+                    } else {
+                        _uiState.update { it.copy(errorMessage = UiText.Dynamic(error.message.orUnknownError())) }
+                    }
                 }
             } else {
                 val singleSigner = singleSigners.find {
@@ -975,7 +994,8 @@ class FreeGroupWalletViewModel @Inject constructor(
                     addSignerToGroup(singleSigner, index)
                 }
             }.onFailure { error ->
-                if (error is NCNativeException && error.message.contains("-1009")) {
+                val scan = nfcXpubScanFor(masterSignerType(masterSignerId), error)
+                if (scan != NfcXpubScan.NONE) {
                     savedStateHandle[NEW_PATH] = newPath
 
                     if (isMiniscriptWallet()) {
@@ -994,17 +1014,19 @@ class FreeGroupWalletViewModel @Inject constructor(
                                     processedKeyIndex = 0
                                 )
                                 pendingAddSignerState = pendingState
-                                _uiState.update {
-                                    it.copy(
-                                        requestCacheTapSignerXpubEvent = true,
-                                        pendingAddSignerState = pendingState
-                                    )
-                                }
+                                _uiState.update { it.copy(pendingAddSignerState = pendingState) }
+                                requestXpubScan(scan, SatochipXpubRequest(masterSignerId, groupAddressType(), path = newPath))
                             } else {
                                 _uiState.update { it.copy(errorMessage = UiText.resource(R.string.nc_main_signer_not_found_for_path_change)) }
                             }
                         } else {
                             _uiState.update { it.copy(errorMessage = UiText.resource(R.string.nc_main_no_key_selected_for_path_change)) }
+                        }
+                    } else if (scan == NfcXpubScan.SATOCHIP) {
+                        // Like the cached case above: the key at the new path replaces the slot's key.
+                        val request = SatochipXpubRequest(masterSignerId, groupAddressType(), path = newPath)
+                        requestSatochipXpub(request) { signer ->
+                            savedStateHandle.get<Int>(CURRENT_SIGNER_INDEX)?.let { addSignerToGroup(signer, it) }
                         }
                     } else {
                         _uiState.update { it.copy(requestCacheTapSignerXpubEvent = true) }
@@ -1019,6 +1041,106 @@ class FreeGroupWalletViewModel @Inject constructor(
 
     fun resetRequestCacheTapSignerXpub() {
         _uiState.update { it.copy(requestCacheTapSignerXpubEvent = false) }
+    }
+
+    fun resetRequestSatochipXpub() {
+        _uiState.update { it.copy(requestSatochipXpubEvent = false) }
+    }
+
+    private fun masterSignerType(masterSignerId: String): SignerType? =
+        masterSigners.find { it.id == masterSignerId }?.type
+
+    private fun groupAddressType(): AddressType = _uiState.value.group?.addressType ?: AddressType.TAPROOT
+
+    /**
+     * Asks for the scan [scan] names. A TAPSIGNER reads [NEW_PATH] with its CVC; a Satochip reads
+     * [request] with its PIN. Both then continue through [resumeAfterXpubRead].
+     */
+    private fun requestXpubScan(scan: NfcXpubScan, request: SatochipXpubRequest) {
+        when (scan) {
+            NfcXpubScan.TAPSIGNER -> _uiState.update { it.copy(requestCacheTapSignerXpubEvent = true) }
+            NfcXpubScan.SATOCHIP -> requestSatochipXpub(request) { resumeAfterXpubRead(it) }
+            NfcXpubScan.NONE -> Unit
+        }
+    }
+
+    /** A Satochip key with no unused account cached: the scan reads the account after the last used one. */
+    private suspend fun requestSatochipNextAccount(
+        masterSignerId: String,
+        addressType: AddressType,
+        onRead: suspend (SingleSigner) -> Unit,
+    ) {
+        getCurrentSignerIndexUseCase(
+            GetCurrentSignerIndexUseCase.Param(masterSignerId, WalletType.MULTI_SIG, addressType)
+        ).onSuccess { lastUsed ->
+            val request = SatochipXpubRequest(masterSignerId, addressType, index = lastUsed.coerceAtLeast(-1) + 1)
+            requestSatochipXpub(request, onRead)
+        }.onFailure { error ->
+            _uiState.update { it.copy(errorMessage = UiText.Dynamic(error.message.orUnknownError())) }
+        }
+    }
+
+    private fun requestSatochipXpub(request: SatochipXpubRequest, onRead: suspend (SingleSigner) -> Unit) {
+        Timber.tag(TAG).d("Satochip xpub needed: index=${request.index}, path=${request.path}")
+        pendingSatochipXpub = PendingSatochipXpub(request, onRead)
+        _uiState.update { it.copy(requestSatochipXpubEvent = true, isLoading = false) }
+    }
+
+    /** Cancel on the "New XPUB needed" prompt: nothing is added. */
+    fun cancelSatochipXpub() {
+        clearPendingXpubRead()
+    }
+
+    private fun clearPendingXpubRead() {
+        pendingSatochipXpub = null
+        pendingAddSignerState = null
+        _uiState.update { it.copy(pendingAddSignerState = null) }
+    }
+
+    /**
+     * The scan of the "New XPUB needed" prompt for a Satochip key: reads the pending account or
+     * path from the card (refusing another card), then continues adding the key. A wrong PIN asks
+     * again and scans again with the same request.
+     */
+    fun getSatochipXpub(isoDep: IsoDep, controller: SatochipNfcController) {
+        val pending = pendingSatochipXpub ?: run {
+            controller.onFailure(SatochipException.CardLost())
+            return
+        }
+        viewModelScope.launch {
+            when (val result = getSatochipSignerUseCase.readXpub(isoDep, controller, pending.request)) {
+                is SatochipActionResult.Success -> {
+                    pendingSatochipXpub = null
+                    pending.onRead(result.value)
+                }
+
+                SatochipActionResult.Handled -> Unit
+                is SatochipActionResult.Failed -> {
+                    clearPendingXpubRead()
+                    val message = result.messageRes?.let { UiText.resource(it) }
+                        ?: UiText.Dynamic(result.error.message.orUnknownError())
+                    _uiState.update { it.copy(errorMessage = message, isLoading = false) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Continues after the xpub of a pending account or path was read off the card: a miniscript
+     * path change swaps the key, a miniscript add resumes where it stopped, anything else adds
+     * the key to the current slot.
+     */
+    private fun resumeAfterXpubRead(newSigner: SingleSigner) {
+        val pendingState = pendingAddSignerState
+        if (pendingState == null) {
+            addSignerToGroup(newSigner)
+            return
+        }
+        if (_uiState.value.namedSigners[pendingState.keyName] != null) {
+            resumePathChangeProcess(newSigner)
+        } else {
+            resumeAddSignerProcess()
+        }
     }
 
     fun cacheTapSignerXpub(isoDep: IsoDep?, cvc: String) {
@@ -1073,16 +1195,7 @@ class FreeGroupWalletViewModel @Inject constructor(
                     cvc = cvc
                 )
             ).onSuccess { newSigner ->
-                // Check if this is for adding a new signer or changing a path
-                val isPathChange = _uiState.value.namedSigners[pendingState.keyName] != null
-
-                if (isPathChange) {
-                    // This is a path change - replace the existing signer with the new one
-                    resumePathChangeProcess(newSigner)
-                } else {
-                    // This is adding a new signer - resume the add signer process
-                    resumeAddSignerProcess()
-                }
+                resumeAfterXpubRead(newSigner)
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
@@ -1326,35 +1439,17 @@ class FreeGroupWalletViewModel @Inject constructor(
                         addressType
                     )
                 ).onSuccess { singleSigner ->
-                    // For Miniscript wallets, check if signer already exists in group
-                    if (isMiniscriptWallet()) {
-                        val existingSignerInGroup = _uiState.value.group?.signers?.find {
-                            it.masterFingerprint == singleSigner.masterFingerprint
-                        }
-
-                        if (existingSignerInGroup != null) {
-                            // Signer already exists in group, just assign to key position
-                            if (isKeyPatternXY(keyName) && singleSigner.toModel().isMasterSigner) {
-                                addMasterSignerToRelatedKeysInGroup(singleSigner.toModel(), keyName)
-                            } else {
-                                addSignerToGroupWithKeyName(singleSigner, keyName)
-                            }
-                        } else {
-                            // Signer doesn't exist in group, need to add it
-                            if (isKeyPatternXY(keyName) && singleSigner.toModel().isMasterSigner) {
-                                addMasterSignerToRelatedKeysInGroup(singleSigner.toModel(), keyName)
-                            } else {
-                                addSignerToGroupWithKeyName(singleSigner, keyName)
-                            }
-                        }
-                    } else {
-                        // For non-Miniscript wallets, always add signer to group
-                        addSignerToGroupWithKeyName(singleSigner, keyName)
-                    }
+                    addUnusedMasterSignerForKey(singleSigner, keyName)
                 }.onFailure { error ->
                     Timber.tag(TAG)
                         .e("proceedWithAddingSignerForKey: Failed to get unused signer: $error")
-                    _uiState.update { it.copy(errorMessage = UiText.Dynamic(error.message.orUnknownError())) }
+                    if (nfcXpubScanFor(masterSigner.type, error) == NfcXpubScan.SATOCHIP) {
+                        requestSatochipNextAccount(masterSigner.id, addressType) {
+                            addUnusedMasterSignerForKey(it, keyName)
+                        }
+                    } else {
+                        _uiState.update { it.copy(errorMessage = UiText.Dynamic(error.message.orUnknownError())) }
+                    }
                 }
             } else {
                 val singleSigner = singleSigners.find {
@@ -1388,6 +1483,15 @@ class FreeGroupWalletViewModel @Inject constructor(
             }
         }
         _uiState.update { it.copy(isLoading = false) }
+    }
+
+    /** Puts the unused account of a master key in [keyName] (and, for `key_x_y`, its related keys). */
+    private suspend fun addUnusedMasterSignerForKey(singleSigner: SingleSigner, keyName: String) {
+        if (isMiniscriptWallet() && isKeyPatternXY(keyName) && singleSigner.toModel().isMasterSigner) {
+            addMasterSignerToRelatedKeysInGroup(singleSigner.toModel(), keyName)
+        } else {
+            addSignerToGroupWithKeyName(singleSigner, keyName)
+        }
     }
 
     private fun checkIfSignerAlreadyUsed(
@@ -1593,8 +1697,9 @@ class FreeGroupWalletViewModel @Inject constructor(
                             signerFound = true // Break the while loop to move to next key
                         }
                     } catch (error: Exception) {
-                        // Handle TapSigner caching case
-                        if (error is NCNativeException && error.message.contains("-1009")) {
+                        // Handle NFC key xpub caching case
+                        val scan = nfcXpubScanFor(signerModel.type, error)
+                        if (scan != NfcXpubScan.NONE) {
                             val isMultisig = isMultisigDerivationPath(signerModel.derivationPath)
                             val newPath =
                                 getPath(nonConflictingIndex, _uiState.value.isTestNet, isMultisig)
@@ -1616,13 +1721,11 @@ class FreeGroupWalletViewModel @Inject constructor(
                             savedStateHandle[NEW_PATH] = newPath
 
                             // Update UI state to request caching
-                            _uiState.update {
-                                it.copy(
-                                    requestCacheTapSignerXpubEvent = true,
-                                    isLoading = false,
-                                    pendingAddSignerState = pendingState
-                                )
-                            }
+                            _uiState.update { it.copy(isLoading = false, pendingAddSignerState = pendingState) }
+                            requestXpubScan(
+                                scan,
+                                SatochipXpubRequest(signerModel.fingerPrint, groupAddressType(), index = nonConflictingIndex),
+                            )
 
                             shouldReturn = true
                             break
@@ -1742,8 +1845,9 @@ class FreeGroupWalletViewModel @Inject constructor(
                                     nonConflictingIndex++
                                 }
                             } catch (error: Exception) {
-                                // Handle TapSigner caching case
-                                if (error is NCNativeException && error.message.contains("-1009")) {
+                                // Handle NFC key xpub caching case
+                                val scan = nfcXpubScanFor(signerModel.type, error)
+                                if (scan != NfcXpubScan.NONE) {
                                     val isMultisig =
                                         isMultisigDerivationPath(signerModel.derivationPath)
                                     val newPath = getPath(
@@ -1769,13 +1873,11 @@ class FreeGroupWalletViewModel @Inject constructor(
                                         .d("addSignerToGroupWithKeyName: TapSigner caching needed at index $nonConflictingIndex, requesting cache for path=$newPath")
 
                                     // Update UI state to request caching
-                                    _uiState.update {
-                                        it.copy(
-                                            requestCacheTapSignerXpubEvent = true,
-                                            isLoading = false,
-                                            pendingAddSignerState = pendingState
-                                        )
-                                    }
+                                    _uiState.update { it.copy(isLoading = false, pendingAddSignerState = pendingState) }
+                                    requestXpubScan(
+                                        scan,
+                                        SatochipXpubRequest(signerModel.fingerPrint, groupAddressType(), index = nonConflictingIndex),
+                                    )
                                     foundNonConflictingSigner = null
                                     // Return early since we're going into caching mode
                                     break

@@ -9,19 +9,27 @@ import com.nunchuk.android.R
 import com.nunchuk.android.app.miniscript.configurewallet.MiniscriptConfigureWallet
 import com.nunchuk.android.core.account.AccountManager
 import com.nunchuk.android.core.domain.settings.GetChainSettingFlowUseCase
+import com.nunchuk.android.core.domain.satochip.GetSatochipSignerUseCase
 import com.nunchuk.android.core.domain.signer.GetSignerFromTapsignerMasterSignerByPathUseCase
 import com.nunchuk.android.core.mapper.MasterSignerMapper
 import com.nunchuk.android.core.mapper.SingleSignerMapper
 import com.nunchuk.android.core.miniscript.ScriptNodeType
 import com.nunchuk.android.core.push.PushEvent
 import com.nunchuk.android.core.push.PushEventManager
+import com.nunchuk.android.core.satochip.NfcXpubScan
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.nfcXpubScanFor
+import com.nunchuk.android.core.satochip.ui.PendingSatochipXpub
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.SatochipXpubRequest
+import com.nunchuk.android.core.satochip.ui.readXpub
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
 import com.nunchuk.android.core.signer.toSingleSigner
 import com.nunchuk.android.core.util.filterTaprootSigners
 import com.nunchuk.android.core.util.isTaproot
 import com.nunchuk.android.core.util.orUnknownError
-import com.nunchuk.android.exception.NCNativeException
 import com.nunchuk.android.model.MasterSigner
 import com.nunchuk.android.model.ScriptNode
 import com.nunchuk.android.model.SingleSigner
@@ -39,6 +47,7 @@ import com.nunchuk.android.usecase.GetSignerFromMasterSignerUseCase
 import com.nunchuk.android.usecase.SendSignerPassphraseUseCase
 import com.nunchuk.android.usecase.signer.GetAllSignersUseCase
 import com.nunchuk.android.usecase.signer.GetCurrentIndexFromMasterSignerUseCase
+import com.nunchuk.android.usecase.signer.GetCurrentSignerIndexUseCase
 import com.nunchuk.android.usecase.signer.GetSignerFromMasterSignerByIndexUseCase
 import com.nunchuk.android.usecase.signer.GetSupportedSignersUseCase
 import com.nunchuk.android.usecase.signer.GetUnusedSignerFromMasterSignerV2UseCase
@@ -76,6 +85,8 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
     private val getMasterSignerUseCase: GetMasterSignerUseCase,
     private val sendSignerPassphraseUseCase: SendSignerPassphraseUseCase,
     private val getNonStandardPathSignersUseCase: GetNonStandardPathSignersUseCase,
+    private val getSatochipSignerUseCase: GetSatochipSignerUseCase,
+    private val getCurrentSignerIndexUseCase: GetCurrentSignerIndexUseCase,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -90,6 +101,9 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
     
     // New state variables for handling TapSigner caching during addSignerToState
     private var pendingAddSignerState: PendingAddSignerState? = null
+
+    // The Satochip read waiting for its "New XPUB needed" scan, and what to do with the key.
+    private var pendingSatochipXpub: PendingSatochipXpub? = null
 
     init {
         loadInfo()
@@ -295,7 +309,11 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                         addSignerToState(singleSigner.toModel(), keyName)
                     }.onFailure { error ->
                         Timber.e("Failed to add signer to group $error")
-                        _uiState.update { it.copy(event = MiniscriptSharedWalletEvent.Error(error.message.orUnknownError())) }
+                        if (nfcXpubScanFor(masterSigner.type, error) == NfcXpubScan.SATOCHIP) {
+                            requestSatochipNextAccount(masterSigner.id) { addSignerToState(it.toModel(), keyName) }
+                        } else {
+                            _uiState.update { it.copy(event = MiniscriptSharedWalletEvent.Error(error.message.orUnknownError())) }
+                        }
                     }
                 }
             } else {
@@ -393,8 +411,9 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                             Timber.tag(TAG).e("No signer found at index $currentIndex")
                         }
                     }.onFailure { error ->
-                        if (error is NCNativeException && error.message.contains("-1009")) {
-                            // Handle TapSigner caching case
+                        val scan = nfcXpubScanFor(masterSignerType(masterSignerId), error)
+                        if (scan != NfcXpubScan.NONE) {
+                            // Handle NFC key xpub caching case
                             val isMultisig = isMultisigDerivationPath(_uiState.value.signers.values.filterNotNull().firstOrNull()?.derivationPath ?: "")
                             val newPath = getPath(currentIndex, _uiState.value.isTestNet, isMultisig)
                             
@@ -415,9 +434,10 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                                     it.copy(
                                         currentKey = currentKey,
                                         currentSignerFingerPrint = masterSignerId,
-                                        requestCacheTapSignerXpubEvent = true
+                                        requestCacheTapSignerXpubEvent = scan == NfcXpubScan.TAPSIGNER
                                     )
                                 }
+                                if (scan == NfcXpubScan.SATOCHIP) requestSatochipXpub(accountRequest(masterSignerId, currentIndex))
                                 return
                             } else {
                                 Timber.tag(TAG).d("Generated path $newPath would be duplicate, trying next index")
@@ -632,8 +652,9 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                             }.onFailure { error ->
                                 Timber.tag(TAG).e("Failed to get signer for key: $key at index: $currentIndex, error: $error")
 
-                                // Handle TapSigner caching case
-                                if (error is NCNativeException && error.message.contains("-1009")) {
+                                // Handle NFC key xpub caching case
+                                val scan = nfcXpubScanFor(signerModel.type, error)
+                                if (scan != NfcXpubScan.NONE) {
                                     Timber.tag(TAG).d("Handling TapSigner caching for key: $key at index: $currentIndex")
 
                                     val isMultisig = isMultisigDerivationPath(signerModel.derivationPath)
@@ -655,8 +676,11 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                                         it.copy(
                                             currentKey = key,
                                             currentSignerFingerPrint = signerModel.fingerPrint,
-                                            requestCacheTapSignerXpubEvent = true
+                                            requestCacheTapSignerXpubEvent = scan == NfcXpubScan.TAPSIGNER
                                         )
+                                    }
+                                    if (scan == NfcXpubScan.SATOCHIP) {
+                                        requestSatochipXpub(accountRequest(signerModel.fingerPrint, currentIndex))
                                     }
                                     return@launch
                                 }
@@ -872,13 +896,17 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                     }
                 }
             }.onFailure { error ->
-                if (error is NCNativeException && error.message.contains("-1009")) {
+                val scan = nfcXpubScanFor(masterSignerType(masterSignerId), error)
+                if (scan != NfcXpubScan.NONE) {
                     savedStateHandle[NEW_PATH] = newPath
                     _uiState.update { 
                         it.copy(
-                            requestCacheTapSignerXpubEvent = true,
+                            requestCacheTapSignerXpubEvent = scan == NfcXpubScan.TAPSIGNER,
                             pendingBip32Update = PendingBip32Update(masterSignerId, newPath, currentKey)
                         ) 
+                    }
+                    if (scan == NfcXpubScan.SATOCHIP) {
+                        requestSatochipXpub(SatochipXpubRequest(masterSignerId, _uiState.value.addressType, path = newPath))
                     }
                 } else {
                     Timber.tag(TAG).e("Failed to change bip32 path $error")
@@ -1176,60 +1204,134 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                     cvc = cvc
                 )
             ).onSuccess { newSigner ->
-                Timber.tag(TAG).d("new signer $newSigner")
-                val currentKey = _uiState.value.currentKey
-                if (currentKey.isNotEmpty()) {
-                    val newSignerModel = singleSignerMapper(newSigner)
-                    
-                    // Check if this update would create a duplicate (only if it's a BIP32 path change)
-                    val pendingUpdate = _uiState.value.pendingBip32Update
-                    if (pendingUpdate != null) {
-                        Timber.tag(TAG).d("TapSigner Cache - Pending BIP32 update found, checking for duplicates")
-                        val wouldCreateDuplicate = checkIfSignerWithSamePathAlreadyUsed(
-                            newSignerModel.fingerPrint, 
-                            newSignerModel.derivationPath, 
-                            currentKey
-                        )
-                        
-                        if (wouldCreateDuplicate) {
-                            Timber.tag(TAG).d("TapSigner Cache - Duplicate found, showing warning dialog")
-                            // Store the pending update and show warning dialog
-                            _uiState.update {
-                                it.copy(
-                                    event = MiniscriptSharedWalletEvent.ShowDuplicateSignerUpdateWarning(
-                                        newSignerModel, 
-                                        currentKey
-                                    ),
-                                    requestCacheTapSignerXpubEvent = false
-                                )
-                            }
-                            return@launch
-                        }
-                        Timber.tag(TAG).d("TapSigner Cache - No duplicate found")
-                    } else {
-                        Timber.tag(TAG).d("TapSigner Cache - No pending BIP32 update found")
-                    }
-                    
-                    proceedWithBip32Update(newSignerModel, currentKey)
-                }
-
-                // If we have a pending addSignerToState process, resume it
-                if (pendingAddSignerState != null) {
-                    resumeAddSignerProcess()
-                }
+                onXpubRead(newSigner)
             }.onFailure { error ->
                 Timber.tag(TAG).e("Failed to cache tap signer xpub: $error")
-                                    _uiState.update {
-                        it.copy(
-                            event = MiniscriptSharedWalletEvent.Error(error.message.orUnknownError()),
-                            requestCacheTapSignerXpubEvent = false,
-                            pendingBip32Update = null
-                        )
-                    }
-                    // Clear pending state on failure
-                    pendingAddSignerState = null
+                onXpubReadFailed(MiniscriptSharedWalletEvent.Error(error.message.orUnknownError()))
             }
         }
+    }
+
+    fun resetRequestSatochipXpub() {
+        _uiState.update { it.copy(requestSatochipXpubEvent = false) }
+    }
+
+    private fun masterSignerType(masterSignerId: String) = masterSigners.find { it.id == masterSignerId }?.type
+
+    private fun accountRequest(masterSignerId: String, index: Int) =
+        SatochipXpubRequest(masterSignerId, _uiState.value.addressType, index = index)
+
+    /** Asks for the "New XPUB needed" prompt and a Satochip scan reading [request]. */
+    private fun requestSatochipXpub(request: SatochipXpubRequest, onRead: suspend (SingleSigner) -> Unit = ::onXpubRead) {
+        Timber.tag(TAG).d("Satochip xpub needed: index=${request.index}, path=${request.path}")
+        pendingSatochipXpub = PendingSatochipXpub(request, onRead)
+        _uiState.update { it.copy(requestSatochipXpubEvent = true) }
+    }
+
+    /** A Satochip key with no unused account cached: the scan reads the account after the last used one. */
+    private suspend fun requestSatochipNextAccount(masterSignerId: String, onRead: suspend (SingleSigner) -> Unit) {
+        val addressType = _uiState.value.addressType
+        getCurrentSignerIndexUseCase(
+            GetCurrentSignerIndexUseCase.Param(masterSignerId, WalletType.MULTI_SIG, addressType)
+        ).onSuccess { lastUsed ->
+            requestSatochipXpub(SatochipXpubRequest(masterSignerId, addressType, index = lastUsed.coerceAtLeast(-1) + 1), onRead)
+        }.onFailure { error ->
+            _uiState.update { it.copy(event = MiniscriptSharedWalletEvent.Error(error.message.orUnknownError())) }
+        }
+    }
+
+    /** Cancel on the "New XPUB needed" prompt: nothing is assigned. */
+    fun cancelSatochipXpub() {
+        pendingSatochipXpub = null
+        pendingAddSignerState = null
+        _uiState.update { it.copy(pendingBip32Update = null) }
+    }
+
+    /**
+     * The scan of the "New XPUB needed" prompt for a Satochip key: reads the pending account or
+     * path from the card (refusing another card), then continues like a TAPSIGNER read. A wrong
+     * PIN asks again and scans again with the same request.
+     */
+    fun getSatochipXpub(isoDep: IsoDep, controller: SatochipNfcController) {
+        val pending = pendingSatochipXpub ?: run {
+            controller.onFailure(SatochipException.CardLost())
+            return
+        }
+        viewModelScope.launch {
+            when (val result = getSatochipSignerUseCase.readXpub(isoDep, controller, pending.request)) {
+                is SatochipActionResult.Success -> {
+                    pendingSatochipXpub = null
+                    pending.onRead(result.value)
+                }
+
+                SatochipActionResult.Handled -> Unit
+                is SatochipActionResult.Failed -> {
+                    pendingSatochipXpub = null
+                    val messageRes = result.messageRes
+                    onXpubReadFailed(
+                        if (messageRes != null) MiniscriptSharedWalletEvent.ErrorRes(messageRes)
+                        else MiniscriptSharedWalletEvent.Error(result.error.message.orUnknownError())
+                    )
+                }
+            }
+        }
+    }
+
+    /** The xpub of the pending path or account was read off the card (TAPSIGNER or Satochip). */
+    private suspend fun onXpubRead(newSigner: SingleSigner) {
+        Timber.tag(TAG).d("new signer $newSigner")
+        val currentKey = _uiState.value.currentKey
+        if (currentKey.isNotEmpty()) {
+            val newSignerModel = singleSignerMapper(newSigner)
+
+            // Check if this update would create a duplicate (only if it's a BIP32 path change)
+            val pendingUpdate = _uiState.value.pendingBip32Update
+            if (pendingUpdate != null) {
+                Timber.tag(TAG).d("Xpub read - Pending BIP32 update found, checking for duplicates")
+                val wouldCreateDuplicate = checkIfSignerWithSamePathAlreadyUsed(
+                    newSignerModel.fingerPrint,
+                    newSignerModel.derivationPath,
+                    currentKey
+                )
+
+                if (wouldCreateDuplicate) {
+                    Timber.tag(TAG).d("Xpub read - Duplicate found, showing warning dialog")
+                    // Store the pending update and show warning dialog
+                    _uiState.update {
+                        it.copy(
+                            event = MiniscriptSharedWalletEvent.ShowDuplicateSignerUpdateWarning(
+                                newSignerModel,
+                                currentKey
+                            ),
+                            requestCacheTapSignerXpubEvent = false
+                        )
+                    }
+                    return
+                }
+                Timber.tag(TAG).d("Xpub read - No duplicate found")
+            } else {
+                Timber.tag(TAG).d("Xpub read - No pending BIP32 update found")
+            }
+
+            proceedWithBip32Update(newSignerModel, currentKey)
+        }
+
+        // If we have a pending addSignerToState process, resume it
+        if (pendingAddSignerState != null) {
+            resumeAddSignerProcess()
+        }
+    }
+
+    private fun onXpubReadFailed(event: MiniscriptSharedWalletEvent) {
+        _uiState.update {
+            it.copy(
+                event = event,
+                requestCacheTapSignerXpubEvent = false,
+                pendingBip32Update = null
+            )
+        }
+        // Clear pending state on failure
+        pendingAddSignerState = null
     }
 
     private fun isMultisigDerivationPath(derivationPath: String): Boolean {
@@ -1294,8 +1396,9 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                     }.onFailure { error ->
                         Timber.tag(TAG).e("Resumed - Failed to get signer for key: $key at index: $currentIndex, error: $error")
 
-                        // Handle nested TapSigner caching case if needed
-                        if (error is NCNativeException && error.message.contains("-1009")) {
+                        // Handle nested NFC key xpub caching case if needed
+                        val scan = nfcXpubScanFor(masterSignerType(masterSignerFingerPrint), error)
+                        if (scan != NfcXpubScan.NONE) {
                             val isMultisig = isMultisigDerivationPath(derivationPath)
                             val newPath = getPath(currentIndex, _uiState.value.isTestNet, isMultisig)
 
@@ -1313,8 +1416,11 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                                 it.copy(
                                     currentKey = key,
                                     currentSignerFingerPrint = masterSignerFingerPrint,
-                                    requestCacheTapSignerXpubEvent = true
+                                    requestCacheTapSignerXpubEvent = scan == NfcXpubScan.TAPSIGNER
                                 )
+                            }
+                            if (scan == NfcXpubScan.SATOCHIP) {
+                                requestSatochipXpub(accountRequest(masterSignerFingerPrint, currentIndex))
                             }
                             return@launch
                         }
@@ -1322,6 +1428,9 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
                     currentIndex++
                 } else {
                     Timber.tag(TAG).d("Resumed - Skipping already assigned key: $key")
+                    // The key the scan stopped at now holds the account just read off the card,
+                    // so the next key starts from the account after it.
+                    if (i == startFromIndex) currentIndex++
                 }
             }
 
@@ -1342,6 +1451,7 @@ class MiniscriptSharedWalletViewModel @Inject constructor(
         currentKeyToAssign = ""
         oldSigners = emptySet()
         pendingAddSignerState = null
+        pendingSatochipXpub = null
         
         // Preserve important values that should not be reset
         val currentState = _uiState.value
@@ -1375,6 +1485,8 @@ data class MiniscriptSharedWalletState(
     val miniscriptTemplate: String = "",
     val walletName: String = "",
     val requestCacheTapSignerXpubEvent: Boolean = false,
+    /** A Satochip key needs the "New XPUB needed" prompt and a scan; see `getSatochipXpub`. */
+    val requestSatochipXpubEvent: Boolean = false,
     val isTestNet: Boolean = false,
     val currentKeyToAssign: String = "",
     val showBip32PathForDuplicates: Boolean = false,

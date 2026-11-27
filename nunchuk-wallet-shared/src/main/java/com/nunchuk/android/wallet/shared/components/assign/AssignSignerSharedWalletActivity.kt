@@ -27,6 +27,8 @@ import androidx.activity.viewModels
 import androidx.core.view.isVisible
 import com.nunchuk.android.core.manager.ActivityManager
 import com.nunchuk.android.core.nfc.BaseNfcActivity
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.addSatochipNfcDialogs
 import com.nunchuk.android.core.sheet.BottomSheetOption
 import com.nunchuk.android.core.sheet.BottomSheetOptionListener
 import com.nunchuk.android.core.sheet.SheetOption
@@ -40,6 +42,8 @@ import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.utils.viewModelProviderFactoryOf
 import com.nunchuk.android.wallet.InputBipPathBottomSheet
 import com.nunchuk.android.wallet.InputBipPathBottomSheetListener
+import com.nunchuk.android.wallet.observeSatochipXpubScan
+import com.nunchuk.android.wallet.showSatochipXpubPrompt
 import com.nunchuk.android.wallet.shared.R
 import com.nunchuk.android.wallet.shared.components.assign.AssignSignerEvent.AssignSignerCompletedEvent
 import com.nunchuk.android.wallet.shared.components.assign.AssignSignerEvent.ShowError
@@ -77,6 +81,9 @@ class AssignSignerSharedWalletActivity : BaseNfcActivity<ActivityAssignSignerBin
         setLightStatusBar()
 
         setupViews()
+        addSatochipNfcDialogs(nfcViewModel) {
+            navigator.openSatochipScreen(this, SatochipArgs.afterFactoryReset())
+        }
         observeEvent()
 
         if (args.signers.isNotEmpty()) {
@@ -109,6 +116,7 @@ class AssignSignerSharedWalletActivity : BaseNfcActivity<ActivityAssignSignerBin
             )
             nfcViewModel.clearScanInfo()
         }
+        observeSatochipXpubScan(nfcViewModel) { viewModel.getSatochipXpub(it, nfcViewModel.satochip) }
     }
 
     private fun handleEvent(event: AssignSignerEvent) {
@@ -120,6 +128,12 @@ class AssignSignerSharedWalletActivity : BaseNfcActivity<ActivityAssignSignerBin
             is AssignSignerEvent.Loading -> showOrHideLoading(event.isLoading)
             is AssignSignerEvent.CacheTapSignerXpubError -> handleCacheXpubError(event)
             AssignSignerEvent.RequestCacheTapSignerXpub -> handleCacheXpub()
+            AssignSignerEvent.RequestSatochipXpub -> {
+                // The tapped checkbox ticked itself, but the key is only selected after the scan;
+                // re-bind from the state so it stays unticked on Cancel or a failed scan.
+                viewModel.state.value?.let(::handleState)
+                showSatochipXpubPrompt(nfcViewModel)
+            }
             is AssignSignerEvent.NfcLoading -> showOrHideNfcLoading(event.isLoading)
         }
     }

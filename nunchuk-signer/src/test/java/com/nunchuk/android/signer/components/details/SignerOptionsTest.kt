@@ -33,9 +33,19 @@ class SignerOptionsTest {
 
         assertFalse(SingerOption.SIGN_MESSAGE in options)
         assertFalse(SingerOption.QR_UNLOCK in options)
-        assertFalse(SingerOption.EXPORT_XPUB in options)
         assertFalse(SingerOption.BACKUP_KEY in options)
-        assertEquals(SingerOption.TOP_UP, options.first())
+    }
+
+    @Test
+    fun `Satochip menu offers Export XPUB after Sign message`() {
+        assertEquals(
+            listOf(SingerOption.SIGN_MESSAGE, SingerOption.EXPORT_XPUB, SingerOption.TOP_UP),
+            options(SignerType.SATOCHIP_NFC, canExportXpub = true).take(3),
+        )
+        assertEquals(
+            SingerOption.EXPORT_XPUB,
+            options(SignerType.SATOCHIP_NFC, canSignMessage = false, canExportXpub = true).first(),
+        )
     }
 
     @Test

@@ -17,11 +17,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Inject
 
 /**
- * The wallet key at account [Data.index] for [Data.walletType] / [Data.addressType], read from the
- * key's cache or derived on the card and cached. The card status is checked first: a Taproot
- * wallet the card cannot do fails with [SatochipException.TaprootNotSupported] before anything is
- * read, and another card with [SatochipException.WrongCard]. [Data.onProgress] (0–100) is called
- * on the IO thread.
+ * The wallet key at account [Data.index] for [Data.walletType] / [Data.addressType] (or at
+ * [Data.path] when set), read from the key's cache or derived on the card and cached. For an
+ * account, the card status is checked first: a Taproot wallet the card cannot do fails with
+ * [SatochipException.TaprootNotSupported] before anything is read. A path the card cannot derive
+ * fails the same way after the read. Another card fails with [SatochipException.WrongCard].
+ * [Data.onProgress] (0–100) is called on the IO thread.
  */
 class GetSatochipSignerUseCase @Inject constructor(
     @IoDispatcher dispatcher: CoroutineDispatcher,
@@ -29,18 +30,24 @@ class GetSatochipSignerUseCase @Inject constructor(
 ) : BaseSatochipUseCase<GetSatochipSignerUseCase.Data, SingleSigner>(dispatcher) {
 
     override fun executeSatochip(parameters: Data, status: SatochipCardStatus, session: SatochipCardSession): SingleSigner {
-        status.requireWalletSupport(parameters.walletType, parameters.addressType)
+        val path = parameters.path
+        // A path carries its own script type, so only the card can tell whether it can derive it.
+        if (path == null) status.requireWalletSupport(parameters.walletType, parameters.addressType)
         repository.requireCardFor(session, parameters.masterId)
         parameters.onProgress(PROGRESS_CARD_CHECKED)
         return try {
-            repository.getSigner(
-                session,
-                parameters.masterId,
-                parameters.walletType,
-                parameters.addressType,
-                parameters.index,
-                status.capabilities,
-            )
+            if (path != null) {
+                repository.getSigner(session, parameters.masterId, path, status.capabilities)
+            } else {
+                repository.getSigner(
+                    session,
+                    parameters.masterId,
+                    parameters.walletType,
+                    parameters.addressType,
+                    parameters.index,
+                    status.capabilities,
+                )
+            }
         } catch (e: Exception) {
             throw e.toTaprootNotSupportedOrNull(parameters.walletType) ?: e
         }.also { parameters.onProgress(PROGRESS_DONE) }
@@ -54,6 +61,8 @@ class GetSatochipSignerUseCase @Inject constructor(
         val addressType: AddressType,
         val index: Int,
         val onProgress: (Int) -> Unit = {},
+        /** When set, the key at this path; [index] is then ignored. */
+        val path: String? = null,
     ) : BaseSatochipUseCase.Data(isoDep, pin)
 
     private companion object {

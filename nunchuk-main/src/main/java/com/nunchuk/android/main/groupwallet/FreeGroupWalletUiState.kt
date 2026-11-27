@@ -21,6 +21,8 @@ data class FreeGroupWalletUiState(
     val supportedTypes: List<SupportedSigner> = emptyList(),
     val occupiedSlotsIndex : Set<Int> = emptySet(),
     val requestCacheTapSignerXpubEvent: Boolean = false,
+    /** A Satochip key needs the "New XPUB needed" prompt and a scan; see `getSatochipXpub`. */
+    val requestSatochipXpubEvent: Boolean = false,
     val isCreatedReplaceGroup: Boolean = false,
     val finalizeGroup: GroupSandbox? = null,
     val finalizedWalletId: String? = null,

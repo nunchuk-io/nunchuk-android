@@ -132,6 +132,45 @@ class SatochipKeyUseCasesTest {
         assertSame(other, assertThrows<NCNativeException> { useCase.runOnCard(data, status(), session()) })
     }
 
+    @Test
+    fun `GetSatochipSigner reads a path without the account capability check`() {
+        val useCase = GetSatochipSignerUseCase(io, repository)
+        val progress = mutableListOf<Int>()
+        val data = GetSatochipSignerUseCase.Data(
+            isoDep, "1234", "a1b2c3d4", WalletType.MULTI_SIG, AddressType.TAPROOT, 0, progress::add,
+            path = "m/48h/1h/3h/2h",
+        )
+
+        // A card without Taproot still derives a non-Taproot path.
+        val signer = useCase.runOnCard(data, status(taproot = false, taprootMultisig = false), session())
+
+        assertEquals("m/48h/1h/3h/2h", signer.derivationPath)
+        assertEquals(listOf("getSigner(m/48h/1h/3h/2h)"), repository.calls)
+        assertEquals(listOf(50, 100), progress)
+    }
+
+    @Test
+    fun `GetSatochipSigner maps a path the card can't derive to TaprootNotSupported`() {
+        repository.signerError = taprootError
+        val useCase = GetSatochipSignerUseCase(io, repository)
+        val data = GetSatochipSignerUseCase.Data(
+            isoDep, "1234", "a1b2c3d4", WalletType.MULTI_SIG, AddressType.ANY, 0, path = "m/87h/1h/0h",
+        )
+
+        assertTrue(assertThrows<SatochipException.TaprootNotSupported> { useCase.runOnCard(data, status(), session()) }.multisig)
+    }
+
+    @Test
+    fun `GetSatochipSigner refuses another card for a path read`() {
+        val useCase = GetSatochipSignerUseCase(io, repository)
+        val data = GetSatochipSignerUseCase.Data(
+            isoDep, "1234", "ffffffff", WalletType.MULTI_SIG, AddressType.ANY, 0, path = "m/48h/1h/0h/2h",
+        )
+
+        assertThrows<SatochipException.WrongCard> { useCase.runOnCard(data, status(), session()) }
+        assertTrue(repository.calls.isEmpty())
+    }
+
     // endregion
 
     // region Card must hold the key

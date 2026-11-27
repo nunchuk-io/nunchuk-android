@@ -170,7 +170,17 @@ internal class ExportXpubViewModel @Inject constructor(
         }
         val id = ++lastExportId
         val isNfc = input is XpubInput.Nfc
-        _state.update { it.copy(loading = if (isNfc) ExportXpubLoading.NFC else ExportXpubLoading.DEFAULT) }
+        val isSatochip = input is XpubInput.Satochip
+        _state.update {
+            it.copy(
+                loading = when {
+                    isNfc -> ExportXpubLoading.NFC
+                    // The Satochip scan dialog shows the read's progress itself.
+                    isSatochip -> ExportXpubLoading.NONE
+                    else -> ExportXpubLoading.DEFAULT
+                }
+            )
+        }
         // Lazy so [activeExport] names this export before any of it runs.
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             val result = try {
@@ -205,7 +215,9 @@ internal class ExportXpubViewModel @Inject constructor(
                 }
                 is XpubStep.NeedInput -> _event.send(ExportXpubEvent.NeedInput(result.action))
                 // The path stays pending: a failed card read is retried with the same path.
-                is XpubStep.Failed -> _event.send(ExportXpubEvent.Error(result.error, close = closeOnError, isNfc = isNfc))
+                is XpubStep.Failed -> _event.send(
+                    ExportXpubEvent.Error(result.error, close = closeOnError, isNfc = isNfc, isSatochip = isSatochip)
+                )
             }
         }
         activeExport = ActiveExport(id = id, key = key, input = input, job = job)
@@ -243,7 +255,13 @@ internal sealed class ExportXpubEvent {
 
     /**
      * [close] when there's nothing left to show, e.g. a stored key whose spec couldn't load;
-     * [isNfc] when it came off a card read, so the NFC error handling sees it first.
+     * [isNfc] when it came off a card read, so the NFC error handling sees it first;
+     * [isSatochip] when it came off a Satochip scan, which ends that scan's action.
      */
-    data class Error(val e: Throwable, val close: Boolean = false, val isNfc: Boolean = false) : ExportXpubEvent()
+    data class Error(
+        val e: Throwable,
+        val close: Boolean = false,
+        val isNfc: Boolean = false,
+        val isSatochip: Boolean = false,
+    ) : ExportXpubEvent()
 }

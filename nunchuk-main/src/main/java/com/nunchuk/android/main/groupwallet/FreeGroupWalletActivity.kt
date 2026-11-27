@@ -26,6 +26,8 @@ import com.nunchuk.android.core.manager.NcToastManager
 import com.nunchuk.android.core.nfc.BaseComposeNfcActivity
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_TOPUP_XPUBS
 import com.nunchuk.android.core.push.PushEvent
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.util.RollOverWalletFlow
 import com.nunchuk.android.core.util.RollOverWalletSource
 import com.nunchuk.android.core.util.copyToClipboard
@@ -62,6 +64,8 @@ import com.nunchuk.android.utils.parcelable
 import com.nunchuk.android.utils.serializable
 import com.nunchuk.android.wallet.InputBipPathBottomSheet
 import com.nunchuk.android.wallet.InputBipPathBottomSheetListener
+import com.nunchuk.android.wallet.observeSatochipXpubScan
+import com.nunchuk.android.wallet.showSatochipXpubPrompt
 import com.nunchuk.android.widget.NCInfoDialog
 import com.nunchuk.android.widget.NCToastMessage
 import dagger.hilt.android.AndroidEntryPoint
@@ -119,6 +123,13 @@ class FreeGroupWalletActivity : BaseComposeNfcActivity(), InputBipPathBottomShee
                         if (state.requestCacheTapSignerXpubEvent) {
                             startNfcFlow(REQUEST_NFC_TOPUP_XPUBS, getString(R.string.nc_main_rescan_tapsigner_new_xpub))
                             viewModel.resetRequestCacheTapSignerXpub()
+                        }
+                    }
+
+                    LaunchedEffect(state.requestSatochipXpubEvent) {
+                        if (state.requestSatochipXpubEvent) {
+                            showSatochipXpubPrompt(nfcViewModel, onCancel = viewModel::cancelSatochipXpub)
+                            viewModel.resetRequestSatochipXpub()
                         }
                     }
 
@@ -180,6 +191,12 @@ class FreeGroupWalletActivity : BaseComposeNfcActivity(), InputBipPathBottomShee
                     }
 
                     NunchukTheme {
+                        SatochipNfcDialogs(
+                            nfcViewModel = nfcViewModel,
+                            onSetUpCard = {
+                                navigator.openSatochipScreen(this@FreeGroupWalletActivity, SatochipArgs.afterFactoryReset())
+                            },
+                        )
                         NavHost(
                             navController = navController,
                             startDestination = startDestination,
@@ -435,6 +452,7 @@ class FreeGroupWalletActivity : BaseComposeNfcActivity(), InputBipPathBottomShee
             )
             nfcViewModel.clearScanInfo()
         }
+        observeSatochipXpubScan(nfcViewModel) { viewModel.getSatochipXpub(it, nfcViewModel.satochip) }
     }
 
     private fun checkWalletBalance(group: GroupSandbox?, wallet: Wallet?) {

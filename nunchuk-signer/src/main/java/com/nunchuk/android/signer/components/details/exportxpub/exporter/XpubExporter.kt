@@ -54,11 +54,17 @@ sealed interface XpubAction {
 
     /** The xpub for this path isn't cached on the phone: the card has to be tapped to read it. */
     data object NfcTap : XpubAction
+
+    /** Same as [NfcTap] for a Satochip: the card PIN, then one Satochip scan. */
+    data object SatochipTap : XpubAction
 }
 
 sealed interface XpubInput {
     data class Passphrase(val value: String) : XpubInput
     class Nfc(val isoDep: IsoDep, val cvc: String) : XpubInput
+
+    /** A Satochip scan with the PIN confirmed for it; [onProgress] gets 0–100 on the IO thread. */
+    class Satochip(val isoDep: IsoDep, val pin: String, val onProgress: (Int) -> Unit) : XpubInput
 }
 
 fun Result<String>.toXpubStep(): XpubStep = fold(

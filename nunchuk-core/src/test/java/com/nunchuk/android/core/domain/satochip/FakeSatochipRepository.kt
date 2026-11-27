@@ -75,9 +75,11 @@ internal class FakeSatochipRepository(
         calls += "topUp($masterId)"
     }
 
-    override fun getSigner(card: SatochipCard, masterId: String, path: String, capabilities: SatochipCapabilities) =
-        SingleSigner(masterFingerprint = masterId, derivationPath = path, type = SignerType.SATOCHIP_NFC)
-            .also { calls += "getSigner($path)" }
+    override fun getSigner(card: SatochipCard, masterId: String, path: String, capabilities: SatochipCapabilities): SingleSigner {
+        calls += "getSigner($path)"
+        signerError?.let { throw it }
+        return SingleSigner(masterFingerprint = masterId, derivationPath = path, type = SignerType.SATOCHIP_NFC)
+    }
 
     override fun getSigner(
         card: SatochipCard,

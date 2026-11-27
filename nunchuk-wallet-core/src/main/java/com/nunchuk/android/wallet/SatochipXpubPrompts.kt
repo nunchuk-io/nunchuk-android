@@ -16,13 +16,14 @@ import com.nunchuk.android.core.R as CoreR
  * The existing "New XPUB needed" prompt for a Satochip key; OK asks for the card PIN and scans
  * ([REQUEST_SATOCHIP_TOP_UP]), Cancel leaves the selection as it was.
  */
-fun Activity.showSatochipXpubPrompt(nfcViewModel: NfcViewModel) {
+fun Activity.showSatochipXpubPrompt(nfcViewModel: NfcViewModel, onCancel: () -> Unit = {}) {
     NCWarningDialog(this).showDialog(
         title = getString(CoreR.string.nc_text_info),
         message = getString(CoreR.string.nc_new_xpub_need),
         btnYes = getString(CoreR.string.nc_ok),
         btnNo = getString(CoreR.string.nc_cancel),
         onYesClick = { nfcViewModel.satochip.start(REQUEST_SATOCHIP_TOP_UP) },
+        onNoClick = onCancel,
     )
 }
 
@@ -42,14 +43,18 @@ fun Activity.showSatochipWalletNotSupported(multisig: Boolean) {
 }
 
 /** Runs the Satochip scans of the "New XPUB needed" prompt through [viewModel]. */
-fun AppCompatActivity.observeSatochipXpubScan(nfcViewModel: NfcViewModel, viewModel: ConfigureWalletViewModel) {
+fun AppCompatActivity.observeSatochipXpubScan(nfcViewModel: NfcViewModel, viewModel: ConfigureWalletViewModel) =
+    observeSatochipXpubScan(nfcViewModel) { viewModel.getSatochipXpub(it, nfcViewModel.satochip) }
+
+/** Hands each Satochip scan of the "New XPUB needed" prompt to [onScan]. */
+fun AppCompatActivity.observeSatochipXpubScan(nfcViewModel: NfcViewModel, onScan: (IsoDep) -> Unit) {
     flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_SATOCHIP_TOP_UP }) {
         nfcViewModel.clearScanInfo()
         val isoDep = IsoDep.get(it.tag)
         if (isoDep == null) {
             nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
         } else {
-            viewModel.getSatochipXpub(isoDep, nfcViewModel.satochip)
+            onScan(isoDep)
         }
     }
 }

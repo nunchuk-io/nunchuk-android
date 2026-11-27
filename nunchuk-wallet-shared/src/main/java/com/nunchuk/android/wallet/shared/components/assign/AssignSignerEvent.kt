@@ -34,6 +34,9 @@ sealed class AssignSignerEvent {
     ) : AssignSignerEvent()
 
     object RequestCacheTapSignerXpub : AssignSignerEvent()
+
+    /** A Satochip key with no unused account cached: "New XPUB needed" prompt, then a scan. */
+    data object RequestSatochipXpub : AssignSignerEvent()
     data class CacheTapSignerXpubError(val error: Throwable?) : AssignSignerEvent()
     data class NfcLoading(val isLoading: Boolean) : AssignSignerEvent()
 }

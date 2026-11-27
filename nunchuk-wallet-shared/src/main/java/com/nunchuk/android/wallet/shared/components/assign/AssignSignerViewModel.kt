@@ -27,8 +27,14 @@ import com.nunchuk.android.arch.vm.NunchukViewModel
 import com.nunchuk.android.core.domain.CacheDefaultTapsignerMasterSignerXPubUseCase
 import com.nunchuk.android.core.domain.HasSignerUseCase
 import com.nunchuk.android.core.domain.SendErrorEventUseCase
+import com.nunchuk.android.core.domain.satochip.GetSatochipSignerUseCase
 import com.nunchuk.android.core.mapper.MasterSignerMapper
 import com.nunchuk.android.core.matrix.SessionHolder
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.SatochipXpubRequest
+import com.nunchuk.android.core.satochip.ui.readXpub
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
 import com.nunchuk.android.core.util.orUnknownError
@@ -42,6 +48,7 @@ import com.nunchuk.android.usecase.GetCompoundSignersUseCase
 import com.nunchuk.android.usecase.GetSignerFromMasterSignerUseCase
 import com.nunchuk.android.usecase.GetUnusedSignerFromMasterSignerUseCase
 import com.nunchuk.android.usecase.JoinWalletUseCase
+import com.nunchuk.android.usecase.signer.GetCurrentSignerIndexUseCase
 import com.nunchuk.android.utils.onException
 import com.nunchuk.android.wallet.shared.R
 import com.nunchuk.android.wallet.shared.components.assign.AssignSignerEvent.ShowError
@@ -70,7 +77,9 @@ internal class AssignSignerViewModel @AssistedInject constructor(
     private val masterSignerMapper: MasterSignerMapper,
     private val getSignerFromMasterSignerUseCase: GetSignerFromMasterSignerUseCase,
     private val cacheDefaultTapsignerMasterSignerXPubUseCase: CacheDefaultTapsignerMasterSignerXPubUseCase,
-    private val getDefaultSignersFromMasterSignersUseCase: GetDefaultSignersFromMasterSignersUseCase
+    private val getDefaultSignersFromMasterSignersUseCase: GetDefaultSignersFromMasterSignersUseCase,
+    private val getSatochipSignerUseCase: GetSatochipSignerUseCase,
+    private val getCurrentSignerIndexUseCase: GetCurrentSignerIndexUseCase,
 ) : NunchukViewModel<AssignSignerState, AssignSignerEvent>() {
 
     override val initialState = AssignSignerState()
@@ -164,8 +173,60 @@ internal class AssignSignerViewModel @AssistedInject constructor(
         if (model.type == SignerType.NFC && model.derivationPath.isEmpty()) {
             savedStateHandle[EXTRA_CURRENT_MASTER_SIGNER] = model
             setEvent(AssignSignerEvent.RequestCacheTapSignerXpub)
+        } else if (checked && model.type == SignerType.SATOCHIP_NFC && model.derivationPath.isEmpty()) {
+            // No unused account of this wallet type cached: the key is selected after the scan.
+            savedStateHandle[EXTRA_CURRENT_MASTER_SIGNER] = model
+            setEvent(AssignSignerEvent.RequestSatochipXpub)
         } else {
             handleSelected(model, checked)
+        }
+    }
+
+    /**
+     * The scan of the "New XPUB needed" prompt for a Satochip key: reads the account after the
+     * last one used (refusing another card), then selects the key with it.
+     */
+    fun getSatochipXpub(isoDep: IsoDep, controller: SatochipNfcController) {
+        val signer: SignerModel = savedStateHandle[EXTRA_CURRENT_MASTER_SIGNER] ?: run {
+            controller.onFailure(SatochipException.CardLost())
+            return
+        }
+        viewModelScope.launch {
+            val lastUsed = getCurrentSignerIndexUseCase(
+                GetCurrentSignerIndexUseCase.Param(signer.id, args.walletType, args.addressType)
+            ).getOrElse {
+                controller.onFailure(it)
+                setEvent(ShowError(it.message.orUnknownError()))
+                return@launch
+            }
+            val request = SatochipXpubRequest(
+                masterId = signer.id,
+                addressType = args.addressType,
+                index = lastUsed.coerceAtLeast(-1) + 1,
+                walletType = args.walletType,
+            )
+            when (val result = getSatochipSignerUseCase.readXpub(isoDep, controller, request)) {
+                is SatochipActionResult.Success -> {
+                    val newSigner = result.value
+                    updateState {
+                        copy(masterSignerMap = masterSignerMap.toMutableMap().apply { set(signer.id, newSigner) })
+                    }
+                    val masterSigner = getState().masterSigners.find { it.id == signer.id }
+                    val model = masterSigner?.let { masterSignerMapper(it, newSigner.derivationPath) }
+                        ?: newSigner.toModel()
+                    handleSelected(model, true)
+                }
+
+                SatochipActionResult.Handled -> Unit
+                is SatochipActionResult.Failed -> {
+                    val messageRes = result.messageRes
+                    if (messageRes != null) {
+                        setEvent(AssignSignerEvent.ShowErrorRes(messageRes))
+                    } else {
+                        setEvent(ShowError(result.error.message.orUnknownError()))
+                    }
+                }
+            }
         }
     }
 

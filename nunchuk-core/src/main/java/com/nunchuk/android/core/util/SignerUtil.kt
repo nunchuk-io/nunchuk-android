@@ -48,11 +48,15 @@ fun List<SupportedSigner>.filterTaprootSigners(
 ): List<SupportedSigner> {
     // An empty list leaves non-Taproot pickers unrestricted.
     if (addressType?.isTaproot() != true) return emptyList()
-    return filter {
+    val supported = filter {
         // Keep software keys available with older Taproot API responses.
         it.walletType == null || it.walletType == walletType ||
                 (walletType == WalletType.MINISCRIPT && it.type == SOFTWARE)
     }
+    // Taproot support of a Satochip depends on the card, which the server can't know; the card
+    // is checked when its xpub is read (as in Configure wallet).
+    if (supported.isEmpty() || supported.any { it.type == SATOCHIP_NFC }) return supported
+    return supported + SupportedSigner(type = SATOCHIP_NFC, tag = null, walletType = walletType, addressType = addressType)
 }
 
 val SingleSigner.isColdCard: Boolean

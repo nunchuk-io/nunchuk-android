@@ -21,6 +21,11 @@ import com.nunchuk.android.compose.dialog.NcConfirmationDialog
 import com.nunchuk.android.compose.dialog.NcLoadingDialog
 import com.nunchuk.android.core.nfc.BaseComposeNfcActivity
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_NFC_TOPUP_XPUBS
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_TOP_UP
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.satochipKeyErrorMessageRes
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.util.copyToClipboard
 import com.nunchuk.android.core.util.flowObserver
 import com.nunchuk.android.core.util.orUnknownError
@@ -55,6 +60,7 @@ class ExportXpubActivity : BaseComposeNfcActivity() {
         setContent {
             val navController = rememberNavController()
             var showNewXpubNeeded by rememberSaveable { mutableStateOf(false) }
+            var showSatochipXpubNeeded by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
                 viewModel.event.collect { event ->
@@ -65,11 +71,24 @@ class ExportXpubActivity : BaseComposeNfcActivity() {
                                 onConfirmed = { viewModel.onInput(XpubInput.Passphrase(it)) },
                             )
                             XpubAction.NfcTap -> showNewXpubNeeded = true
+                            XpubAction.SatochipTap -> showSatochipXpubNeeded = true
                         }
                         ExportXpubEvent.OpenCustomPath -> navController.navigateToExportXpubCustomPath()
-                        ExportXpubEvent.OpenExport -> navController.navigateToExportXpub()
+                        ExportXpubEvent.OpenExport -> {
+                            val satochip = nfcViewModel.satochip
+                            if (satochip.requestCode == REQUEST_SATOCHIP_TOP_UP) satochip.onSuccess()
+                            navController.navigateToExportXpub()
+                        }
                         ExportXpubEvent.Close -> finish()
-                        is ExportXpubEvent.Error -> {
+                        is ExportXpubEvent.Error -> if (event.isSatochip) {
+                            // A wrong PIN asks again and rescans the same path; the rest is a toast.
+                            if (!nfcViewModel.satochip.onFailure(event.e)) {
+                                val message = event.e.satochipKeyErrorMessageRes()?.let(::getString)
+                                    ?: event.e.message.orUnknownError()
+                                NCToastMessage(this@ExportXpubActivity).showError(message)
+                            }
+                            if (event.close) finish()
+                        } else {
                             if (!event.isNfc || !nfcViewModel.handleNfcError(event.e)) {
                                 NCToastMessage(this@ExportXpubActivity).showError(event.e.message.orUnknownError())
                             }
@@ -81,6 +100,12 @@ class ExportXpubActivity : BaseComposeNfcActivity() {
 
             NunchukTheme {
                 dialogs.Content()
+                SatochipNfcDialogs(
+                    nfcViewModel = nfcViewModel,
+                    onSetUpCard = {
+                        navigator.openSatochipScreen(this@ExportXpubActivity, SatochipArgs.afterFactoryReset())
+                    },
+                )
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 // Dismissing the progress dialog cancels the export it stands for.
                 if (state.loading == ExportXpubLoading.DEFAULT) {
@@ -132,6 +157,23 @@ class ExportXpubActivity : BaseComposeNfcActivity() {
                         },
                     )
                 }
+
+                if (showSatochipXpubNeeded) {
+                    NcConfirmationDialog(
+                        title = stringResource(R.string.nc_text_info),
+                        message = stringResource(com.nunchuk.android.core.R.string.nc_new_xpub_need),
+                        positiveButtonText = stringResource(com.nunchuk.android.core.R.string.nc_ok),
+                        negativeButtonText = stringResource(com.nunchuk.android.core.R.string.nc_cancel),
+                        onPositiveClick = {
+                            showSatochipXpubNeeded = false
+                            nfcViewModel.satochip.start(REQUEST_SATOCHIP_TOP_UP)
+                        },
+                        onDismiss = {
+                            showSatochipXpubNeeded = false
+                            viewModel.onInputCanceled()
+                        },
+                    )
+                }
             }
         }
     }
@@ -141,6 +183,17 @@ class ExportXpubActivity : BaseComposeNfcActivity() {
             val isoDep = IsoDep.get(it.tag) ?: return@flowObserver
             viewModel.onInput(XpubInput.Nfc(isoDep, nfcViewModel.inputCvc.orEmpty()))
             nfcViewModel.clearScanInfo()
+        }
+        flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_SATOCHIP_TOP_UP }) {
+            nfcViewModel.clearScanInfo()
+            val satochip = nfcViewModel.satochip
+            val isoDep = IsoDep.get(it.tag)
+            val pin = satochip.pin
+            when {
+                isoDep == null -> satochip.onFailure(SatochipException.NotSatochip())
+                pin == null -> satochip.onFailure(SatochipException.CardLost())
+                else -> viewModel.onInput(XpubInput.Satochip(isoDep, pin, satochip::onProgress))
+            }
         }
     }
 

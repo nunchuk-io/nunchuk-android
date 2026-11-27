@@ -32,7 +32,10 @@ import com.nunchuk.android.app.miniscript.reviewwallet.miniscriptReviewWalletDes
 import com.nunchuk.android.core.manager.ActivityManager
 import com.nunchuk.android.core.miniscript.MultisignType
 import com.nunchuk.android.core.nfc.BaseComposeNfcActivity
+import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.core.push.PushEvent
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.util.RollOverWalletFlow
 import com.nunchuk.android.core.util.RollOverWalletSource
 import com.nunchuk.android.core.util.flowObserver
@@ -46,6 +49,8 @@ import com.nunchuk.android.nav.args.MiniscriptArgs
 import com.nunchuk.android.usecase.GetWalletUseCase
 import com.nunchuk.android.wallet.InputBipPathBottomSheet
 import com.nunchuk.android.wallet.InputBipPathBottomSheetListener
+import com.nunchuk.android.wallet.observeSatochipXpubScan
+import com.nunchuk.android.wallet.showSatochipXpubPrompt
 import com.nunchuk.android.widget.NCInfoDialog
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.filter
@@ -80,6 +85,7 @@ class MiniscriptActivity : BaseComposeNfcActivity(), InputBipPathBottomSheetList
             )
             nfcViewModel.clearScanInfo()
         }
+        observeSatochipXpubScan(nfcViewModel) { sharedWalletViewModel.getSatochipXpub(it, nfcViewModel.satochip) }
 
         setContentView(
             ComposeView(this).apply {
@@ -92,6 +98,22 @@ class MiniscriptActivity : BaseComposeNfcActivity(), InputBipPathBottomSheetList
                             startNfcFlow(REQUEST_NFC_TOPUP_XPUBS, getString(R.string.nc_miniscript_rescan_tapsigner_new_xpub))
                             sharedWalletViewModel.resetRequestCacheTapSignerXpub()
                         }
+                    }
+
+                    LaunchedEffect(uiState.requestSatochipXpubEvent) {
+                        if (uiState.requestSatochipXpubEvent) {
+                            showSatochipXpubPrompt(nfcViewModel, onCancel = sharedWalletViewModel::cancelSatochipXpub)
+                            sharedWalletViewModel.resetRequestSatochipXpub()
+                        }
+                    }
+
+                    NunchukTheme {
+                        SatochipNfcDialogs(
+                            nfcViewModel = nfcViewModel,
+                            onSetUpCard = {
+                                navigator.openSatochipScreen(this@MiniscriptActivity, SatochipArgs.afterFactoryReset())
+                            },
+                        )
                     }
 
                     val startDestination = when {

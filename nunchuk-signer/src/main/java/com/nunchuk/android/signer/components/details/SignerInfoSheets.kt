@@ -88,6 +88,8 @@ internal fun signerOptions(
     if (signerType == SignerType.SATOCHIP_NFC) {
         // The Satochip menu has its own fixed order.
         if (canSignMessage) add(SingerOption.SIGN_MESSAGE to R.string.nc_signer_sign_message)
+        // Not in the Satochip menu design; placed after Sign message, as for the other keys.
+        if (canExportXpub) add(SingerOption.EXPORT_XPUB to R.string.nc_export_xpub)
         add(SingerOption.TOP_UP to CoreR.string.nc_satochip_top_up_xpubs)
         add(SingerOption.CHANGE_CVC to CoreR.string.nc_satochip_change_pin)
         add(SingerOption.CHANGE_LABEL to CoreR.string.nc_satochip_change_label)

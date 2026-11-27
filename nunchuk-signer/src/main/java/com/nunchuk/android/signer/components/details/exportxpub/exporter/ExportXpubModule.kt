@@ -27,4 +27,8 @@ internal interface ExportXpubModule {
     @Binds
     @IntoSet
     fun bindTapsignerXpubExporter(exporter: TapsignerXpubExporter): XpubExporter
+
+    @Binds
+    @IntoSet
+    fun bindSatochipXpubExporter(exporter: SatochipXpubExporter): XpubExporter
 }
