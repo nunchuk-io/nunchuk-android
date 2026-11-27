@@ -19,12 +19,14 @@
 
 package com.nunchuk.android.core.domain.membership
 
+import com.nunchuk.android.core.gateway.SignerGateway
 import com.nunchuk.android.core.signer.toSignerTag
 import com.nunchuk.android.domain.di.IoDispatcher
 import com.nunchuk.android.model.SingleSigner
 import com.nunchuk.android.model.signer.SignerServer
 import com.nunchuk.android.nativelib.NunchukNativeSdk
 import com.nunchuk.android.repository.PremiumWalletRepository
+import com.nunchuk.android.type.SignerType
 import com.nunchuk.android.usecase.UseCase
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Inject
@@ -32,10 +34,24 @@ import javax.inject.Inject
 class UpdateExistingKeyUseCase @Inject constructor(
     @IoDispatcher dispatcher: CoroutineDispatcher,
     private val userWalletsRepository: PremiumWalletRepository,
-    private val nunchukNativeSdk: NunchukNativeSdk
+    private val nunchukNativeSdk: NunchukNativeSdk,
+    private val signerGateway: SignerGateway,
 ) : UseCase<UpdateExistingKeyUseCase.Params, Unit>(dispatcher) {
     override suspend fun execute(parameters: Params) {
         if (parameters.replace) {
+            if (parameters.serverSigner.type == SignerType.SATOCHIP_NFC) {
+                signerGateway.saveSatochipSigner(
+                    xfp = parameters.serverSigner.xfp,
+                    name = parameters.serverSigner.name,
+                    tags = parameters.serverSigner.tags,
+                    isVisible = parameters.serverSigner.isVisible,
+                    replace = true,
+                    derivationPath = parameters.serverSigner.derivationPath,
+                    xpub = parameters.serverSigner.xpub,
+                    publicKey = parameters.serverSigner.pubkey,
+                )
+                return
+            }
             val tapsigner = parameters.serverSigner.tapsigner
             if (tapsigner != null) {
                 nunchukNativeSdk.addTapSigner(

@@ -20,6 +20,7 @@
 package com.nunchuk.android.core.domain.membership
 
 import android.os.Parcelable
+import com.nunchuk.android.core.gateway.SignerGateway
 import com.nunchuk.android.core.signer.toSignerTag
 import com.nunchuk.android.domain.di.IoDispatcher
 import com.nunchuk.android.model.SingleSigner
@@ -35,7 +36,8 @@ import javax.inject.Inject
 class CheckWalletsExistingKeyUseCase @Inject constructor(
     @IoDispatcher dispatcher: CoroutineDispatcher,
     private val userWalletsRepository: PremiumWalletRepository,
-    private val nunchukNativeSdk: NunchukNativeSdk
+    private val nunchukNativeSdk: NunchukNativeSdk,
+    private val signerGateway: SignerGateway,
 ) : UseCase<Boolean, List<WalletsExistingKey>>(dispatcher) {
     override suspend fun execute(parameters: Boolean): List<WalletsExistingKey> {
         val wallets =
@@ -63,6 +65,19 @@ class CheckWalletsExistingKeyUseCase @Inject constructor(
                     if (localSigner.type == SignerType.SOFTWARE) {
                         resultServerSigners.add(WalletsExistingKey(serverSigner, localSigner))
                     } else {
+                        if (serverSigner.type == SignerType.SATOCHIP_NFC) {
+                            signerGateway.saveSatochipSigner(
+                                xfp = serverSigner.xfp,
+                                name = serverSigner.name,
+                                tags = serverSigner.tags,
+                                isVisible = serverSigner.isVisible,
+                                replace = true,
+                                derivationPath = serverSigner.derivationPath,
+                                xpub = serverSigner.xpub,
+                                publicKey = serverSigner.pubkey,
+                            )
+                            continue
+                        }
                         val tapsigner = serverSigner.tapsigner
                         if (tapsigner != null) {
                             nunchukNativeSdk.addTapSigner(
