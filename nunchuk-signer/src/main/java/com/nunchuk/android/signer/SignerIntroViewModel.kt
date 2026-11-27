@@ -264,9 +264,8 @@ class SignerIntroViewModel @Inject constructor(
     }
 
     private fun filterExistingSigners(signers: List<SignerModel>): List<SignerModel> {
-        (coordinator?.request?.flow as? SignerIntroFlow.OffChainAssistedKey)?.let { flow ->
+        pickerPolicy?.walletXfpsToExclude?.let { walletXfps ->
             // A device already on this multisig wallet cannot fill another slot, whatever its account.
-            val walletXfps = flow.existingSigners.mapTo(HashSet()) { it.fingerPrint }
             return signers.filter { it.fingerPrint !in walletXfps }
         }
         val existingSigners = onChainAddSignerParam?.existingSigners ?: return signers

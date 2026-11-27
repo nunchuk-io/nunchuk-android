@@ -3,6 +3,7 @@ package com.nunchuk.android.signer
 import com.nunchuk.android.core.signer.KeyFlow
 import com.nunchuk.android.core.signer.SignerIntroFlow
 import com.nunchuk.android.core.signer.SignerIntroRequest
+import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.model.SupportedSignerConfig
 import com.nunchuk.android.model.signer.SupportedSigner
 import com.nunchuk.android.type.AddressType
@@ -265,6 +266,26 @@ class SignerIntroPickerPolicyTest {
             assertEquals("$flow shows a device twice", cards.distinct(), cards)
         }
     }
+
+    @Test fun `off-chain slots drop every device already on the wallet, whatever its account`() {
+        // A Satochip master key keeps account 0 while the wallet uses account 2 of it.
+        val onWallet = listOf(model("73c5da0a", "m/48h/1h/2h/2h"), model("652611de", "m/48h/1h/0h/2h"))
+        for (flow in listOf(
+            SignerIntroFlow.OffChainInheritanceKey(existingSigners = onWallet),
+            SignerIntroFlow.OffChainAssistedKey(existingSigners = onWallet),
+        )) {
+            assertEquals("$flow", setOf("73c5da0a", "652611de"), SignerIntroPickerPolicy(SignerIntroRequest(flow)).walletXfpsToExclude)
+        }
+        // The on-chain timelock takes a second account of the same device: it filters by path instead.
+        assertNull(SignerIntroPickerPolicy(SignerIntroRequest(
+            SignerIntroFlow.OnChainTimelockKey(existingSigners = onWallet),
+        )).walletXfpsToExclude)
+    }
+
+    private fun model(xfp: String, path: String) = SignerModel(
+        id = xfp, name = "Satochip", derivationPath = path, fingerPrint = xfp,
+        type = SignerType.SATOCHIP_NFC, isMasterSigner = true,
+    )
 
     private fun signer(type: SignerType, tag: SignerTag? = null) = SupportedSigner(
         type, tag, WalletType.MULTI_SIG, AddressType.NATIVE_SEGWIT,

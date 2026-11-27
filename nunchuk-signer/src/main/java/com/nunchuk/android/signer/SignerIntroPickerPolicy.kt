@@ -25,6 +25,17 @@ internal class SignerIntroPickerPolicy(private val request: SignerIntroRequest) 
         is SignerIntroFlow.VerifyBackup -> null
     }
     private val onChainAddSignerParam = request.deviceParams
+
+    /**
+     * Devices already on an off-chain (multisig) wallet: none of them may fill another of its
+     * slots, whatever the account, so the "reuse an existing key" offer drops them by fingerprint.
+     * Null for the other flows (the on-chain timelock takes a second account of the same device).
+     */
+    val walletXfpsToExclude: Set<String>? = when (val flow = request.flow) {
+        is SignerIntroFlow.OffChainAssistedKey -> flow.existingSigners.mapTo(HashSet()) { it.fingerPrint }
+        is SignerIntroFlow.OffChainInheritanceKey -> flow.existingSigners.mapTo(HashSet()) { it.fingerPrint }
+        else -> null
+    }
     private val offChainAssistedKey = request.flow as? SignerIntroFlow.OffChainAssistedKey
     private val isAddInheritanceOffChainSetup = request.flow is SignerIntroFlow.OffChainInheritanceKey
     private val isReplacingOffChainInheritanceKey =
