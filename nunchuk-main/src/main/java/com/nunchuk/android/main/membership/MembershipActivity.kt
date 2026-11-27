@@ -146,6 +146,11 @@ class MembershipActivity : BaseWalletConfigActivity<ActivityNavigationBinding>()
         satochipScanCallback = null
     }
 
+    /** Clears [callback] only while it is still the one set (a screen below may have set its own). */
+    fun clearSatochipScanCallback(callback: (IsoDep, SatochipNfcController) -> Unit) {
+        if (satochipScanCallback === callback) satochipScanCallback = null
+    }
+
     fun requestTapSignerCaching() {
         startNfcFlow(REQUEST_NFC_TOPUP_XPUBS, getString(R.string.nc_membership_rescan_tapsigner_new_xpub))
     }

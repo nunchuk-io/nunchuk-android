@@ -48,6 +48,9 @@ import timber.log.Timber
 import javax.inject.Inject
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.verifymessage.ImportSignatureVia
 import com.nunchuk.android.main.R
+import com.nunchuk.android.main.membership.key.SatochipKeyResolver
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import android.nfc.tech.IsoDep
 
 @HiltViewModel
 class ClaimInheritanceViewModel @Inject constructor(
@@ -64,6 +67,7 @@ class ClaimInheritanceViewModel @Inject constructor(
     private val deletePendingRequestsByMagicUseCase: DeletePendingRequestsByMagicUseCase,
     private val getClaimSigningChallengeUseCase: GetClaimSigningChallengeUseCase,
     private val getSignerFromMasterSignerUseCase: GetSignerFromMasterSignerUseCase,
+    private val satochipKeyResolver: SatochipKeyResolver,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val handledRequestIds = mutableSetOf<String>()
@@ -198,6 +202,16 @@ class ClaimInheritanceViewModel @Inject constructor(
     }
 
     fun addSigner(signer: SignerModel) {
+        // A Satochip comes back as its master key: the plan's account is read from it first.
+        if (signer.type == SignerType.SATOCHIP_NFC && signer.isMasterSigner) {
+            val data = _claimData.value
+            addSatochipAccount(signer.fingerPrint, data.satochipClaimAccount(signer.fingerPrint))
+            return
+        }
+        addKey(signer)
+    }
+
+    private fun addKey(signer: SignerModel) {
         val data = _claimData.value
         if (!data.isOnChainClaim) {
             addOffChainSigner(data, signer)
@@ -420,6 +434,58 @@ class ClaimInheritanceViewModel @Inject constructor(
         _uiState.update { it.copy(addAccountPrompt = null) }
     }
 
+    /**
+     * Account [account] of the Satochip [xfp] as a claim key: the cached account, or "New XPUB
+     * needed" → PIN → one scan of that card (another card is refused). Also CLM-16 for a Satochip:
+     * the app reads the account itself, so the heir never goes through the add flow again.
+     */
+    fun addSatochipAccount(xfp: String, account: Int) {
+        _uiState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            handleSatochipOutcome(
+                satochipKeyResolver.resolve(
+                    masterSignerId = xfp,
+                    walletType = WalletType.MULTI_SIG,
+                    addressType = AddressType.NATIVE_SEGWIT,
+                    index = account,
+                )
+            )
+        }
+    }
+
+    /** The "New XPUB needed" scan found a card; the PIN is in [controller]. */
+    fun onSatochipCardScanned(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            handleSatochipOutcome(satochipKeyResolver.resolveAfterScan(isoDep, controller))
+        }
+    }
+
+    fun onSatochipXpubRequestHandled() {
+        _uiState.update { it.copy(requestSatochipXpub = false) }
+    }
+
+    /** The heir cancelled "New XPUB needed": back to adding keys, nothing added. */
+    fun cancelSatochipXpub() {
+        satochipKeyResolver.cancel()
+        _uiState.update { it.copy(event = ClaimInheritanceEvent.AddMoreSigners, isLoading = false) }
+    }
+
+    private suspend fun handleSatochipOutcome(outcome: SatochipKeyResolver.Outcome) {
+        when (outcome) {
+            is SatochipKeyResolver.Outcome.Resolved -> addKey(singleSignerMapper(outcome.signer))
+            SatochipKeyResolver.Outcome.NeedsCardScan -> _uiState.update {
+                it.copy(requestSatochipXpub = true, isLoading = false)
+            }
+            // The PIN dialog asks again, or the controller showed the card error.
+            SatochipKeyResolver.Outcome.Handled -> _uiState.update { it.copy(isLoading = false) }
+            is SatochipKeyResolver.Outcome.Failed -> _uiState.update {
+                val message = outcome.messageRes?.let { res -> UiText.resource(res) }
+                    ?: UiText.Dynamic(outcome.message.orUnknownError())
+                it.copy(event = ClaimInheritanceEvent.KeyNotAdded(message), isLoading = false)
+            }
+        }
+    }
+
     fun getInheritanceStatus(magic: String = "", bsms: String?) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
@@ -564,6 +630,8 @@ data class ClaimUiState(
     val walletId: String = "",
     val isRequiredRegister: Boolean = false,
     val addAccountPrompt: AddAccountPrompt? = null,
+    // A Satochip account to read off the card: "New XPUB needed" → PIN → scan.
+    val requestSatochipXpub: Boolean = false,
     // download-wallet failed outside the API (network); shown with Retry.
     val retryDownloadMessage: String? = null,
     val retryAction: RetryAction = RetryAction.DOWNLOAD,
@@ -590,6 +658,9 @@ sealed class ClaimInheritanceEvent {
     data class AddAnotherKey(val rejectedKey: Boolean) : ClaimInheritanceEvent()
     data class NavigateToBufferPeriod(val countdown: BufferPeriodCountdown) : ClaimInheritanceEvent()
     data object KeyAlreadyAdded : ClaimInheritanceEvent()
+
+    /** A key could not be added (e.g. a Satochip account could not be read); back to adding keys. */
+    data class KeyNotAdded(val message: UiText) : ClaimInheritanceEvent()
     data object SignerAdded : ClaimInheritanceEvent()
     data class SignMessage(val signer: SignerModel) : ClaimInheritanceEvent()
     data class GenerateChallengeSuccess(val option: InheritanceOption) : ClaimInheritanceEvent()
@@ -713,6 +784,16 @@ data class ClaimData(
     val nextKeyAccountIndex: Int
         get() = keyOrigins.firstOrNull { origin -> !origin.isAdded() }
             ?.derivationPath?.multiSigAccountIndex ?: -1
+
+    /**
+     * The account a Satochip [xfp] is added at: the one download-wallet asked of that card (CLM-16),
+     * else the plan's account of its key ([keyOrigins]), else [nextKeyAccountIndex] (0 when unknown).
+     */
+    fun satochipClaimAccount(xfp: String): Int =
+        (pendingKeyOrigins + keyOrigins.filterNot { it.isAdded() })
+            .firstOrNull { it.xfp.equals(xfp, ignoreCase = true) }
+            ?.derivationPath?.multiSigAccountIndex
+            ?: nextKeyAccountIndex.coerceAtLeast(0)
 }
 
 internal fun String.normalizedPath(): String = trim().lowercase().replace('h', '\'')

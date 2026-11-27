@@ -145,4 +145,22 @@ class ClaimDataTest {
         val data = ClaimData(signers = linkedSetOf(signer("aaaa", 0), signer("aaaa", 1)))
         assertEquals(2, data.requiredSigners.size)
     }
+
+    @Test
+    fun `a Satochip is added at the account download-wallet asked of that card`() {
+        val data = ClaimData(
+            signers = setOf(signer("aaaa", 0)),
+            keyOrigins = listOf(KeyOrigin("aaaa", path(0)), KeyOrigin("bbbb", path(3))),
+            pendingKeyOrigins = listOf(KeyOrigin("aaaa", path(1))),
+        )
+        assertEquals(1, data.satochipClaimAccount("AAAA"))
+    }
+
+    @Test
+    fun `otherwise at the plan account of its key, then the next plan account, then 0`() {
+        val data = ClaimData(keyOrigins = listOf(KeyOrigin("aaaa", path(4)), KeyOrigin("bbbb", path(3))))
+        assertEquals(3, data.satochipClaimAccount("bbbb"))
+        assertEquals(4, data.satochipClaimAccount("cccc"))
+        assertEquals(0, ClaimData().satochipClaimAccount("cccc"))
+    }
 }

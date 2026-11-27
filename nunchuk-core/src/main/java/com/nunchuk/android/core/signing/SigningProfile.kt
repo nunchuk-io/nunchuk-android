@@ -46,6 +46,9 @@ sealed interface ExportRoute {
 sealed interface SigningMethod {
     data object Software : SigningMethod
     data object TapSigner : SigningMethod
+
+    /** A Satochip card: PIN, then one NFC scan that signs with the card's own session. */
+    data object Satochip : SigningMethod
     data class InApp(val device: InAppSigningDevice) : SigningMethod
     data object TrezorSuite : SigningMethod
     data object Unsupported : SigningMethod
@@ -112,6 +115,7 @@ private const val PSBT_FILE_NAME = "transaction.psbt"
 fun SigningDevice.profile(): SignerProfile = when (this) {
     SigningDevice.SOFTWARE -> SignerProfile(SigningMethod.Software, SigningMethod.Software)
     SigningDevice.TAPSIGNER -> SignerProfile(SigningMethod.TapSigner, SigningMethod.TapSigner)
+    SigningDevice.SATOCHIP -> SignerProfile(SigningMethod.Satochip, SigningMethod.Satochip)
     SigningDevice.COLDCARD -> SignerProfile(
         message = routes(
             ExportRoute.File(
@@ -176,9 +180,7 @@ fun SigningDevice.profile(): SignerProfile = when (this) {
         ),
         psbt = SigningMethod.Unsupported,
     )
-    // Satochip is a PIN-based NFC card like TAPSIGNER, but it signs through its own card session,
-    // which the claim does not have yet; it stays unsupported until that signing path exists.
-    SigningDevice.FOREIGN_SOFTWARE, SigningDevice.PORTAL, SigningDevice.SATOCHIP,
+    SigningDevice.FOREIGN_SOFTWARE, SigningDevice.PORTAL,
     SigningDevice.OTHER_HARDWARE, SigningDevice.SERVER, SigningDevice.PLATFORM, SigningDevice.UNKNOWN ->
         SignerProfile(SigningMethod.Unsupported, SigningMethod.Unsupported)
 }

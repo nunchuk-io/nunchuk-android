@@ -271,6 +271,14 @@ class SignerIntroCoordinatorTest {
         assertEquals(SignerIntroAction.Tapsigner(true), tapsigner.select(KeyType.TAPSIGNER))
     }
 
+    @Test fun `a claim offers saved Satochips (on- and off-chain), then the add flow that hands the key back`() {
+        for (onChain in listOf(true, false)) {
+            val router = router(SignerIntroFlow.ClaimInheritance("claim", onChain))
+            assertEquals("$onChain", SignerIntroAction.OfferExisting(KeyType.SATOCHIP), router.select(KeyType.SATOCHIP))
+            assertEquals("$onChain", SignerIntroAction.Satochip(returnResult = true), router.createNew(KeyType.SATOCHIP))
+        }
+    }
+
     @Test fun `a new claim key still uses the picker, firmware gate and saved-key offer`() {
         val router = router(SignerIntroFlow.ClaimInheritance("claim", true))
         assertNull(router.directKeyType)

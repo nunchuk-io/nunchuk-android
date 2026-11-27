@@ -1,9 +1,13 @@
 package com.nunchuk.android.main.membership.custom
 
+import android.nfc.tech.IsoDep
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.core.domain.settings.GetChainSettingFlowUseCase
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.main.membership.key.SatochipKeyResolver
 import com.nunchuk.android.model.SingleSigner
 import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.Chain
@@ -28,6 +32,7 @@ class CustomKeyAccountFragmentViewModel @Inject constructor(
     private val getCurrentSignerIndexUseCase: GetCurrentSignerIndexUseCase,
     private val getSignerFromMasterSignerUseCase: GetSignerFromMasterSignerUseCase,
     private val getChainSettingFlowUseCase: GetChainSettingFlowUseCase,
+    private val satochipKeyResolver: SatochipKeyResolver,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val args: CustomKeyAccountFragmentArgs =
@@ -85,6 +90,18 @@ class CustomKeyAccountFragmentViewModel @Inject constructor(
                 return@launch
             }
             _state.update { state -> state.copy(newIndex = index) }
+            // A Satochip is a master key: the account is derived (cached) or read off the card.
+            if (args.signer.type == SignerType.SATOCHIP_NFC) {
+                handleSatochipOutcome(
+                    satochipKeyResolver.resolve(
+                        masterSignerId = args.signer.fingerPrint,
+                        walletType = walletType,
+                        addressType = AddressType.NATIVE_SEGWIT,
+                        index = index,
+                    )
+                )
+                return@launch
+            }
             getSignerFromMasterSignerUseCase(
                 GetSignerFromMasterSignerUseCase.Param(
                     xfp = args.signer.fingerPrint,
@@ -101,11 +118,42 @@ class CustomKeyAccountFragmentViewModel @Inject constructor(
     }
 
     fun getNewIndex(): Int = state.value.newIndex
+
+    /** The "New XPUB needed" scan of the Satochip found a card; the PIN is in [controller]. */
+    fun onSatochipCardScanned(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            handleSatochipOutcome(satochipKeyResolver.resolveAfterScan(isoDep, controller))
+        }
+    }
+
+    /** The owner cancelled the "New XPUB needed" prompt; the screen stays as it was. */
+    fun cancelSatochipXpub() = satochipKeyResolver.cancel()
+
+    private suspend fun handleSatochipOutcome(outcome: SatochipKeyResolver.Outcome) {
+        when (outcome) {
+            is SatochipKeyResolver.Outcome.Resolved ->
+                _event.emit(CustomKeyAccountFragmentEvent.CheckSigner(outcome.signer))
+
+            SatochipKeyResolver.Outcome.NeedsCardScan ->
+                _event.emit(CustomKeyAccountFragmentEvent.RequestSatochipXpub)
+
+            SatochipKeyResolver.Outcome.Handled -> Unit
+            is SatochipKeyResolver.Outcome.Failed ->
+                _event.emit(CustomKeyAccountFragmentEvent.ShowError(outcome.message, outcome.messageRes))
+        }
+    }
 }
 
 sealed class CustomKeyAccountFragmentEvent {
     data class CheckSigner(val signer: SingleSigner?) : CustomKeyAccountFragmentEvent()
     data class OpenScanTapSigner(val index: Int) : CustomKeyAccountFragmentEvent()
+
+    /** A Satochip account that is not cached: "New XPUB needed" → PIN → scan. */
+    data object RequestSatochipXpub : CustomKeyAccountFragmentEvent()
+
+    /** Show [messageRes] when set, else [message]. */
+    data class ShowError(val message: String?, @param:StringRes val messageRes: Int? = null) :
+        CustomKeyAccountFragmentEvent()
 }
 
 data class CustomKeyAccountUiState(

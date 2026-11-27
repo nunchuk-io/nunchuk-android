@@ -11,6 +11,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.core.domain.ParseWalletDescriptorUseCase
 import com.nunchuk.android.core.domain.SignTapSignerPsbtUseCase
+import com.nunchuk.android.core.domain.satochip.SignSatochipPsbtUseCase
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.runSatochipAction
+import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.core.domain.utils.GetTrezorSignTransactionDeeplinkUseCase
 import com.nunchuk.android.core.domain.utils.ParseTrezorSignTransactionResponseUseCase
 import com.nunchuk.android.core.domain.coldcard.ExportRawPsbtToMk4UseCase
@@ -68,6 +73,7 @@ class ClaimTransactionViewModel @AssistedInject constructor(
     private val singleSignerMapper: SingleSignerMapper,
     private val signSoftwarePsbtUseCase: SignSoftwarePsbtUseCase,
     private val signTapSignerPsbtUseCase: SignTapSignerPsbtUseCase,
+    private val signSatochipPsbtUseCase: SignSatochipPsbtUseCase,
     private val getMasterSignerUseCase: GetMasterSignerUseCase,
     private val sendSignerPassphraseUseCase: SendSignerPassphraseUseCase,
     private val inheritanceClaimingClaimUseCase: InheritanceClaimingClaimUseCase,
@@ -277,6 +283,66 @@ class ClaimTransactionViewModel @AssistedInject constructor(
             }
         }
     }
+
+    /** The claim key a Satochip scan signs for; set when its Sign is tapped. */
+    fun requestSignBySatochip(signer: SignerModel) {
+        savedStateHandle[KEY_SATOCHIP_XFP] = signer.fingerPrint
+    }
+
+    /**
+     * The Satochip sign scan found a card; the PIN is in [controller]. The card signs the claiming
+     * PSBT against the claimed wallet when the server sent its descriptor, otherwise against the
+     * claim's own keys: for these (non-Taproot) inputs the card only needs its key among the
+     * wallet's signers. Another card is refused before anything is signed.
+     */
+    fun signSatochipPsbt(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            val xfp = savedStateHandle.get<String>(KEY_SATOCHIP_XFP)
+            val wallet = satochipSigningWallet()
+            val result = controller.runSatochipAction { pin ->
+                signSatochipPsbtUseCase(
+                    SignSatochipPsbtUseCase.Data(
+                        isoDep = isoDep,
+                        pin = pin,
+                        wallet = wallet,
+                        psbt = _state.value.transaction.psbt,
+                        expectedXfp = xfp,
+                        onProgress = controller::onProgress,
+                    )
+                )
+            }
+            when (result) {
+                is SatochipActionResult.Success -> {
+                    _loadingType.update { LoadingType.Normal }
+                    runCatching { decodeSignedPsbt(result.value) }.onFailure {
+                        Timber.e(it, "Failed to decode the Satochip-signed PSBT")
+                        _event.emit(ClaimTransactionEvent.ShowError(UiText.resource(R.string.nc_main_invalid_signature_try_again)))
+                    }
+                    _loadingType.update { null }
+                }
+
+                is SatochipActionResult.Failed -> _event.emit(
+                    ClaimTransactionEvent.ShowError(
+                        result.messageRes?.let { UiText.resource(it) }
+                            ?: UiText.Dynamic(result.error.message.orUnknownError())
+                    )
+                )
+
+                SatochipActionResult.Handled -> Unit
+            }
+        }
+    }
+
+    private suspend fun satochipSigningWallet(): Wallet =
+        registrationWallet
+            ?: args.registrationBsms.takeIf { it.isNotBlank() }
+                ?.let { bsms -> parseWalletDescriptorUseCase(bsms).getOrNull() }
+                ?.also { registrationWallet = it }
+            ?: Wallet(
+                totalRequireSigns = _singleSigners.size.coerceAtLeast(1),
+                signers = _singleSigners.toList(),
+                addressType = AddressType.NATIVE_SEGWIT,
+            )
 
     fun checkAndClaimIfAllSigned(transaction: Transaction) {
         val signedCount = transaction.signers.values.count { it }
@@ -565,6 +631,7 @@ class ClaimTransactionViewModel @AssistedInject constructor(
     companion object {
         private const val KEY_SAVED_TRANSACTION = "saved_transaction"
         private const val KEY_TREZOR_XFP = "claim_trezor_xfp"
+private const val KEY_SATOCHIP_XFP = "claim_satochip_xfp"
     }
 
     @AssistedFactory

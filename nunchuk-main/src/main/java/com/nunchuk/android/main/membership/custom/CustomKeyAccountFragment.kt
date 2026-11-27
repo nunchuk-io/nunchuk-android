@@ -1,6 +1,7 @@
 package com.nunchuk.android.main.membership.custom
 
 import android.app.Activity
+import android.nfc.tech.IsoDep
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -55,7 +56,9 @@ import com.nunchuk.android.core.sheet.SheetOption
 import com.nunchuk.android.core.sheet.SheetOptionType
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toSingleSigner
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
 import com.nunchuk.android.core.util.isAirgapTag
+import com.nunchuk.android.core.util.orUnknownError
 import com.nunchuk.android.core.util.showError
 import com.nunchuk.android.main.R
 import com.nunchuk.android.main.membership.MembershipActivity
@@ -125,6 +128,10 @@ class CustomKeyAccountFragment : MembershipFragment(), BottomSheetOptionListener
                 .collect { event ->
                     when (event) {
                         is CustomKeyAccountFragmentEvent.CheckSigner -> handleCheckSigner(event.signer)
+                        CustomKeyAccountFragmentEvent.RequestSatochipXpub -> requestSatochipXpub()
+                        is CustomKeyAccountFragmentEvent.ShowError -> showError(
+                            event.messageRes?.let(::getString) ?: event.message.orUnknownError()
+                        )
                         is CustomKeyAccountFragmentEvent.OpenScanTapSigner -> {
                             if (args.onChainAddSignerParam != null) {
                                 // Return the index to the previous screen for OnChainAddSignerParam case
@@ -137,6 +144,30 @@ class CustomKeyAccountFragment : MembershipFragment(), BottomSheetOptionListener
                     }
                 }
         }
+    }
+
+    /** Reads the Satochip account off the card; the scan runs in the host activity. */
+    private val satochipScanCallback: (IsoDep, SatochipNfcController) -> Unit = { isoDep, controller ->
+        viewModel.onSatochipCardScanned(isoDep, controller)
+    }
+
+    /** "New XPUB needed" → PIN → scan, for an account of the Satochip that is not cached. */
+    private fun requestSatochipXpub() {
+        val host = activity as? MembershipActivity
+        if (host == null) {
+            // Only the membership host runs the scan; elsewhere the account cannot be read.
+            handleCheckSigner(null)
+            return
+        }
+        // Set on request, not on view creation: the key list under this screen owns the callback
+        // the rest of the time, and sets it again when it comes back.
+        host.setSatochipScanCallback(satochipScanCallback)
+        host.requestSatochipXpub(onCancel = viewModel::cancelSatochipXpub)
+    }
+
+    override fun onDestroyView() {
+        (activity as? MembershipActivity)?.clearSatochipScanCallback(satochipScanCallback)
+        super.onDestroyView()
     }
 
     override fun onOptionClicked(option: SheetOption) {

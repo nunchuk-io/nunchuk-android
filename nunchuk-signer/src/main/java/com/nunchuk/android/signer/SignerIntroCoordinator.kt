@@ -87,9 +87,8 @@ class SignerIntroCoordinator(val request: SignerIntroRequest) {
         is SignerIntroFlow.OnChainTimelockKey -> keyType == KeyType.TAPSIGNER || keyType == KeyType.SATOCHIP
         // Another account of a device already added has to come off that device, not a saved key.
         is SignerIntroFlow.ClaimInheritance -> if (flow.accountDevice != null) false else when (keyType) {
-            KeyType.TAPSIGNER, KeyType.SOFTWARE -> true
-            // A claim cannot take a challenge signature from a Satochip yet.
-            KeyType.SATOCHIP -> false
+            // The claim reads the plan's account of a saved TAPSIGNER or Satochip itself.
+            KeyType.TAPSIGNER, KeyType.SATOCHIP, KeyType.SOFTWARE -> true
             KeyType.COLDCARD, KeyType.JADE, KeyType.SEEDSIGNER, KeyType.KEYSTONE,
             KeyType.FOUNDATION, KeyType.KRUX -> !flow.isOnChain
             KeyType.LEDGER, KeyType.BITBOX, KeyType.TREZOR, KeyType.PORTAL,

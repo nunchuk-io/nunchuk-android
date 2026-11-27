@@ -16,6 +16,10 @@ import com.nunchuk.android.core.domain.utils.GetBitBoxSignMessagePathUseCase
 import com.nunchuk.android.core.domain.utils.GetTrezorSignMessageDeeplinkUseCase
 import com.nunchuk.android.core.domain.utils.ParseTrezorSignMessageResponseUseCase
 import com.nunchuk.android.core.domain.signer.SignMessageByTapSignerUseCase
+import com.nunchuk.android.core.domain.satochip.SignSatochipMessageUseCase
+import com.nunchuk.android.core.satochip.ui.SatochipActionResult
+import com.nunchuk.android.core.satochip.ui.SatochipNfcController
+import com.nunchuk.android.core.satochip.ui.runSatochipAction
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signing.ExportRoute
 import com.nunchuk.android.core.signing.SigningMethod
@@ -63,6 +67,7 @@ import com.nunchuk.android.main.R
 class VerifyInheritanceMessageViewModel @AssistedInject constructor(
     private val signMessageByTapSignerUseCase: SignMessageByTapSignerUseCase,
     private val signMessageBySoftwareKeyUseCase: SignMessageBySoftwareKeyUseCase,
+    private val signSatochipMessageUseCase: SignSatochipMessageUseCase,
     private val getMasterSignerUseCase: GetMasterSignerUseCase,
     private val sendSignerPassphraseUseCase: SendSignerPassphraseUseCase,
     private val getInheritanceClaimStateUseCase: GetInheritanceClaimStateUseCase,
@@ -149,6 +154,47 @@ class VerifyInheritanceMessageViewModel @AssistedInject constructor(
                 _event.emit(VerifyInheritanceMessageEvent.NfcError(error))
             }
             _state.update { it.copy(loadingType = null) }
+        }
+    }
+
+    /**
+     * The Satochip sign scan found a card; the PIN is in [controller]. The card signs the challenge
+     * at the key's path, refusing a card that does not hold this key.
+     */
+    fun signMessageBySatochip(isoDep: IsoDep, controller: SatochipNfcController) {
+        viewModelScope.launch {
+            val result = controller.runSatochipAction { pin ->
+                signSatochipMessageUseCase(
+                    SignSatochipMessageUseCase.Data(
+                        isoDep = isoDep,
+                        pin = pin,
+                        masterId = signer.fingerPrint,
+                        path = signer.derivationPath,
+                        message = message,
+                    )
+                )
+            }
+            when (result) {
+                is SatochipActionResult.Success -> {
+                    val signedMessage = result.value
+                    _state.update { it.copy(signedMessage = signedMessage) }
+                    if (signedMessage.signature.isEmpty()) {
+                        _event.emit(VerifyInheritanceMessageEvent.NoSignatureDetected)
+                    }
+                }
+
+                is SatochipActionResult.Failed -> {
+                    Timber.e(result.error, "Failed to sign message by Satochip")
+                    _event.emit(
+                        VerifyInheritanceMessageEvent.ShowError(
+                            result.messageRes?.let { UiText.resource(it) }
+                                ?: UiText.Dynamic(result.error.message.orUnknownError())
+                        )
+                    )
+                }
+
+                SatochipActionResult.Handled -> Unit
+            }
         }
     }
 

@@ -57,6 +57,7 @@ import com.nunchuk.android.core.data.model.membership.SigningChallengeMessage
 import com.nunchuk.android.core.nfc.BaseNfcActivity
 import com.nunchuk.android.core.nfc.NfcActionListener
 import com.nunchuk.android.core.nfc.NfcViewModel
+import com.nunchuk.android.core.satochip.SatochipException
 import com.nunchuk.android.core.share.IntentSharingController
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signing.InAppSigningDevice
@@ -304,6 +305,20 @@ fun VerifyInheritanceMessageScreen(
 
     LaunchedEffect(Unit) {
         nfcViewModel.nfcScanInfo
+            .filter { it.requestCode == BaseNfcActivity.REQUEST_SATOCHIP_SIGN_MESSAGE }
+            .collect { nfcScanInfo ->
+                nfcViewModel.clearScanInfo()
+                val isoDep = IsoDep.get(nfcScanInfo.tag)
+                if (isoDep == null) {
+                    nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
+                } else {
+                    viewModel.signMessageBySatochip(isoDep, nfcViewModel.satochip)
+                }
+            }
+    }
+
+    LaunchedEffect(Unit) {
+        nfcViewModel.nfcScanInfo
             .filter { it.requestCode == BaseNfcActivity.REQUEST_GENERATE_HEAL_CHECK_MSG }
             .collect { scanInfo ->
                 val ndef = Ndef.get(scanInfo.tag) ?: return@collect
@@ -344,6 +359,7 @@ fun VerifyInheritanceMessageScreen(
                 SigningMethod.TapSigner -> {
                     (activity as NfcActionListener).startNfcFlow(BaseNfcActivity.REQUEST_NFC_HEALTH_CHECK)
                 }
+                SigningMethod.Satochip -> nfcViewModel.satochip.start(BaseNfcActivity.REQUEST_SATOCHIP_SIGN_MESSAGE)
                 SigningMethod.Software -> {
                     if (viewModel.needPassphrase()) {
                         NCInputDialog(activity).showDialog(

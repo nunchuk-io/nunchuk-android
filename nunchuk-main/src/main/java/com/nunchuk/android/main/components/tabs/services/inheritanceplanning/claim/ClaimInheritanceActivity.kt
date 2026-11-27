@@ -2,6 +2,13 @@ package com.nunchuk.android.main.components.tabs.services.inheritanceplanning.cl
 
 import com.nunchuk.android.core.util.resolve
 import android.app.Activity
+import com.nunchuk.android.wallet.observeSatochipXpubScan
+import com.nunchuk.android.wallet.showSatochipXpubPrompt
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
+import com.nunchuk.android.core.nfc.NfcViewModel
+import androidx.activity.ComponentActivity
+import android.os.Bundle
 import android.content.Context
 import com.nunchuk.android.core.signing.signingDevice
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -124,6 +131,14 @@ class ClaimInheritanceActivity : BaseNfcActivity<ViewBinding>() {
     }.also {
         enableEdgeToEdge()
     }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // A Satochip account the claim could not find cached ("New XPUB needed" → PIN → scan).
+        observeSatochipXpubScan(nfcViewModel) { isoDep ->
+            viewModel.onSatochipCardScanned(isoDep, nfcViewModel.satochip)
+        }
+    }
 }
 
 @Composable
@@ -136,6 +151,7 @@ private fun ClaimInheritanceGraph(
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val nfcViewModel = hiltViewModel<NfcViewModel>(viewModelStoreOwner = activity as ComponentActivity)
 
     val startScreen = if (args.bsms.isNullOrEmpty()) {
         ClaimMagicPhraseRoute
@@ -230,6 +246,14 @@ private fun ClaimInheritanceGraph(
                     )
                 }
 
+                is ClaimInheritanceEvent.KeyNotAdded -> {
+                    navController.navigateToNextInheritanceKey(activityViewModel.claimData.value)
+                    snackbarHostState.showNunchukSnackbar(
+                        message = event.message.resolve(context),
+                        type = NcToastType.ERROR
+                    )
+                }
+
                 is ClaimInheritanceEvent.ShowError -> {
                     snackbarHostState.showNunchukSnackbar(
                         message = event.message.resolve(context),
@@ -299,7 +323,19 @@ private fun ClaimInheritanceGraph(
         }
     }
 
+    LaunchedEffect(sharedUiState.requestSatochipXpub) {
+        if (sharedUiState.requestSatochipXpub) {
+            activityViewModel.onSatochipXpubRequestHandled()
+            activity.showSatochipXpubPrompt(nfcViewModel, onCancel = activityViewModel::cancelSatochipXpub)
+        }
+    }
+
     NunchukTheme {
+        // PIN, blocked-card and factory-reset dialogs of the Satochip scans (key account, challenge).
+        SatochipNfcDialogs(
+            nfcViewModel = nfcViewModel,
+            onSetUpCard = { navigator.openSatochipScreen(activity, SatochipArgs.afterFactoryReset()) },
+        )
         if (sharedUiState.isLoading) {
             NcLoadingDialog()
         }
@@ -318,8 +354,10 @@ private fun ClaimInheritanceGraph(
         }
         sharedUiState.addAccountPrompt?.let { prompt ->
             val deviceName = prompt.device.claimDeviceName(context)
-            // CLM-16f: wired devices read the account themselves once connected.
-            val isWired = prompt.device.isLedger || prompt.device.isBitBox || prompt.device.isTrezor
+            // CLM-16f: wired devices read the account themselves once connected, and so does the app
+            // for a Satochip already on this phone (cached, or one scan of the card).
+            val isSatochip = prompt.device.type == SignerType.SATOCHIP_NFC
+            val isWired = prompt.device.isLedger || prompt.device.isBitBox || prompt.device.isTrezor || isSatochip
             NcConfirmationDialog(
                 title = stringResource(R.string.nc_claim_add_account_title, prompt.account, deviceName),
                 message = stringResource(
@@ -335,12 +373,16 @@ private fun ClaimInheritanceGraph(
                 negativeButtonText = stringResource(CoreR.string.nc_cancel),
                 onPositiveClick = {
                     activityViewModel.onAddAccountPromptHandled()
-                    // That device's own flow at the account: guided export, or connect for wired devices.
-                    navigator.openSignerIntroScreen(
-                        launcher = signerIntroLauncher,
-                        activityContext = activity,
-                        request = prompt.signerIntroRequest(activityViewModel.claimData.value),
-                    )
+                    if (isSatochip) {
+                        activityViewModel.addSatochipAccount(prompt.device.fingerPrint, prompt.account)
+                    } else {
+                        // That device's own flow at the account: guided export, or connect for wired devices.
+                        navigator.openSignerIntroScreen(
+                            launcher = signerIntroLauncher,
+                            activityContext = activity,
+                            request = prompt.signerIntroRequest(activityViewModel.claimData.value),
+                        )
+                    }
                 },
                 onDismiss = {
                     // Accepted keys stay; the heir can add the account later or another key.

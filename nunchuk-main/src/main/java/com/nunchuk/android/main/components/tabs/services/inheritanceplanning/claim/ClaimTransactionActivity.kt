@@ -37,6 +37,9 @@ import com.nunchuk.android.core.ledger.LedgerSignPsbtSheet
 import com.nunchuk.android.core.nfc.BaseNfcActivity
 import com.nunchuk.android.core.nfc.NfcActionListener
 import com.nunchuk.android.core.nfc.NfcViewModel
+import com.nunchuk.android.core.satochip.SatochipArgs
+import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.satochip.ui.SatochipNfcDialogs
 import com.nunchuk.android.core.signing.ExportRoute
 import com.nunchuk.android.core.signing.InAppSigningDevice
 import com.nunchuk.android.core.signing.SigningDevice
@@ -212,6 +215,21 @@ private fun ClaimTransactionScreen(
             }
     }
 
+    // Satochip: PIN, then the scan signs the claiming PSBT.
+    LaunchedEffect(Unit) {
+        nfcViewModel.nfcScanInfo
+            .filter { it.requestCode == BaseNfcActivity.REQUEST_SATOCHIP_SIGN_TX }
+            .collect { scanInfo ->
+                nfcViewModel.clearScanInfo()
+                val isoDep = IsoDep.get(scanInfo.tag)
+                if (isoDep == null) {
+                    nfcViewModel.satochip.onFailure(SatochipException.NotSatochip())
+                } else {
+                    viewModel.signSatochipPsbt(isoDep, nfcViewModel.satochip)
+                }
+            }
+    }
+
     // Handle NFC export PSBT to ColdCard Mk4
     LaunchedEffect(Unit) {
         nfcViewModel.nfcScanInfo
@@ -245,6 +263,10 @@ private fun ClaimTransactionScreen(
         }
     }
     NunchukTheme {
+        SatochipNfcDialogs(
+            nfcViewModel = nfcViewModel,
+            onSetUpCard = { navigator.openSatochipScreen(activity, SatochipArgs.afterFactoryReset()) },
+        )
         val type = loadingType
         if (type != null) {
             when (type) {
@@ -281,6 +303,10 @@ private fun ClaimTransactionScreen(
                 when (val method = signerModel.signingDevice().profile().psbt) {
                     SigningMethod.TapSigner -> (activity as NfcActionListener)
                         .startNfcFlow(BaseNfcActivity.REQUEST_NFC_SIGN_TRANSACTION)
+                    SigningMethod.Satochip -> {
+                        viewModel.requestSignBySatochip(signerModel)
+                        nfcViewModel.satochip.start(BaseNfcActivity.REQUEST_SATOCHIP_SIGN_TX)
+                    }
                     SigningMethod.Software -> viewModel.checkSoftwarePassphrase(signerModel)
                     is SigningMethod.ExportImport -> {
                         exportImportMethod = method
