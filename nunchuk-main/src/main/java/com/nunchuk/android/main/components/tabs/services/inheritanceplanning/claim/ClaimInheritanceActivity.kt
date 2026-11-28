@@ -323,6 +323,16 @@ private fun ClaimInheritanceGraph(
         }
     }
 
+    // PIN cancelled, scan dismissed or blocked card closed while a Satochip account was awaited.
+    LaunchedEffect(Unit) {
+        var wasActive = false
+        nfcViewModel.satochip.state.collect { state ->
+            val isActive = !state.isIdle()
+            if (wasActive && !isActive) activityViewModel.onSatochipActionEnded()
+            wasActive = isActive
+        }
+    }
+
     LaunchedEffect(sharedUiState.requestSatochipXpub) {
         if (sharedUiState.requestSatochipXpub) {
             activityViewModel.onSatochipXpubRequestHandled()

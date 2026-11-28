@@ -3,6 +3,7 @@ package com.nunchuk.android.main.components.tabs.services.inheritanceplanning.cl
 import android.nfc.tech.IsoDep
 import androidx.lifecycle.SavedStateHandle
 import com.nunchuk.android.core.R as CoreR
+import com.nunchuk.android.main.R as MainR
 import com.nunchuk.android.core.data.model.membership.SigningChallengeMessage
 import com.nunchuk.android.core.domain.satochip.SignSatochipMessageUseCase
 import com.nunchuk.android.core.domain.satochip.SignSatochipPsbtUseCase
@@ -119,6 +120,42 @@ class ClaimSatochipSigningTest {
         assertEquals(listOf(XFP), data.captured.wallet.signers.map { it.masterFingerprint })
         assertEquals(1, data.captured.wallet.totalRequireSigns)
         coVerify { decodeTx(match { it.psbt == "signed-psbt" }) }
+        assertEquals(mapOf(XFP to true), vm.state.value.transaction.signers)
+    }
+
+    @Test
+    fun `a PSBT the card returned without its signature shows an error`() {
+        coEvery { signPsbt(any()) } returns Result.success("unchanged-psbt")
+        coEvery { decodeTx(any()) } returns Result.success(Transaction(psbt = "unchanged-psbt"))
+        val vm = transactionViewModel(decodeSigned = false)
+        val events = mutableListOf<ClaimTransactionEvent>()
+        CoroutineScope(Dispatchers.Unconfined).launch { vm.event.collect { events.add(it) } }
+
+        vm.requestSignBySatochip(satochip)
+        vm.signSatochipPsbt(isoDep, controllerWithPin())
+
+        assertEquals(
+            listOf(ClaimTransactionEvent.ShowError(UiText.resource(MainR.string.nc_main_invalid_signature_try_again))),
+            events,
+        )
+    }
+
+    @Test
+    fun `without the claim keys the card is not signed with`() {
+        val vm = transactionViewModel(loadSigners = false)
+        val events = mutableListOf<ClaimTransactionEvent>()
+        CoroutineScope(Dispatchers.Unconfined).launch { vm.event.collect { events.add(it) } }
+        val controller = controllerWithPin()
+
+        vm.requestSignBySatochip(satochip)
+        vm.signSatochipPsbt(isoDep, controller)
+
+        coVerify(exactly = 0) { signPsbt(any()) }
+        assertNull(controller.pin)
+        assertEquals(
+            listOf(ClaimTransactionEvent.ShowError(UiText.resource(MainR.string.nc_main_invalid_signature_try_again))),
+            events,
+        )
     }
 
     @Test
@@ -165,18 +202,24 @@ class ClaimSatochipSigningTest {
         challenge = SigningChallengeMessage(id = "challenge-id", message = CHALLENGE),
     )
 
-    private fun transactionViewModel(): ClaimTransactionViewModel {
+    private fun transactionViewModel(
+        decodeSigned: Boolean = true,
+        loadSigners: Boolean = true,
+    ): ClaimTransactionViewModel {
         val account = SingleSigner(
             name = "Satochip", masterFingerprint = XFP, masterSignerId = XFP,
             derivationPath = PATH, xpub = "tpub", type = SignerType.SATOCHIP_NFC,
         )
         val getSigner = mockk<GetRemoteOrMasterSignerUseCase>()
-        coEvery { getSigner(any()) } returns Result.success(account)
+        coEvery { getSigner(any()) } returns
+            if (loadSigners) Result.success(account) else Result.failure(IllegalStateException("offline"))
         val mapper = mockk<SingleSignerMapper>()
         coEvery { mapper(account) } returns satochip
         val valueFromAmount = mockk<ValueFromAmountUseCase>()
         coEvery { valueFromAmount(any()) } returns Result.success("0")
-        coEvery { decodeTx(any()) } returns Result.success(Transaction(psbt = "signed-psbt"))
+        if (decodeSigned) {
+            coEvery { decodeTx(any()) } returns Result.success(Transaction(psbt = "signed-psbt", signers = mapOf(XFP to true)))
+        }
         return ClaimTransactionViewModel(
             getRemoteOrMasterSignerUseCase = getSigner,
             singleSignerMapper = mapper,

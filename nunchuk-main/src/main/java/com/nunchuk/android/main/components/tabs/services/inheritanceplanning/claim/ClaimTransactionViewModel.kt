@@ -298,6 +298,12 @@ class ClaimTransactionViewModel @AssistedInject constructor(
     fun signSatochipPsbt(isoDep: IsoDep, controller: SatochipNfcController) {
         viewModelScope.launch {
             val xfp = savedStateHandle.get<String>(KEY_SATOCHIP_XFP)
+            if (_singleSigners.isEmpty()) {
+                // The claim keys did not load: nothing to sign against, so do not touch the card.
+                controller.onSuccess()
+                _event.emit(ClaimTransactionEvent.ShowError(UiText.resource(R.string.nc_main_invalid_signature_try_again)))
+                return@launch
+            }
             val wallet = satochipSigningWallet()
             val result = controller.runSatochipAction { pin ->
                 signSatochipPsbtUseCase(
@@ -317,6 +323,14 @@ class ClaimTransactionViewModel @AssistedInject constructor(
                     runCatching { decodeSignedPsbt(result.value) }.onFailure {
                         Timber.e(it, "Failed to decode the Satochip-signed PSBT")
                         _event.emit(ClaimTransactionEvent.ShowError(UiText.resource(R.string.nc_main_invalid_signature_try_again)))
+                    }.onSuccess {
+                        // The card returned the PSBT without its signature: say so instead of nothing.
+                        val signed = _state.value.transaction.signers.any { (signerXfp, isSigned) ->
+                            isSigned && signerXfp.equals(xfp, ignoreCase = true)
+                        }
+                        if (!signed) {
+                            _event.emit(ClaimTransactionEvent.ShowError(UiText.resource(R.string.nc_main_invalid_signature_try_again)))
+                        }
                     }
                     _loadingType.update { null }
                 }
@@ -631,7 +645,7 @@ class ClaimTransactionViewModel @AssistedInject constructor(
     companion object {
         private const val KEY_SAVED_TRANSACTION = "saved_transaction"
         private const val KEY_TREZOR_XFP = "claim_trezor_xfp"
-private const val KEY_SATOCHIP_XFP = "claim_satochip_xfp"
+        private const val KEY_SATOCHIP_XFP = "claim_satochip_xfp"
     }
 
     @AssistedFactory

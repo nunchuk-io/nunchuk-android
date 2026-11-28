@@ -72,6 +72,10 @@ class ClaimInheritanceViewModel @Inject constructor(
 ) : ViewModel() {
     private val handledRequestIds = mutableSetOf<String>()
 
+    // A Satochip account the claim is waiting to read off the card, and whether that scan runs.
+    private var awaitingSatochipCard = false
+    private var satochipScanRunning = false
+
     // Software-key accounts derived and sent to download-wallet. One asked for again was rejected,
     // so it is not derived twice (no loop); a failed derivation is not recorded and can be retried.
     private val submittedDerivations = mutableSetOf<KeyOrigin>()
@@ -455,8 +459,15 @@ class ClaimInheritanceViewModel @Inject constructor(
 
     /** The "New XPUB needed" scan found a card; the PIN is in [controller]. */
     fun onSatochipCardScanned(isoDep: IsoDep, controller: SatochipNfcController) {
+        satochipScanRunning = true
         viewModelScope.launch {
-            handleSatochipOutcome(satochipKeyResolver.resolveAfterScan(isoDep, controller))
+            val outcome = satochipKeyResolver.resolveAfterScan(isoDep, controller)
+            satochipScanRunning = false
+            handleSatochipOutcome(outcome)
+            // Card lost, not a Satochip…: the controller showed it and ended the action.
+            if (outcome == SatochipKeyResolver.Outcome.Handled && controller.state.value.isIdle()) {
+                onSatochipActionEnded()
+            }
         }
     }
 
@@ -464,13 +475,24 @@ class ClaimInheritanceViewModel @Inject constructor(
         _uiState.update { it.copy(requestSatochipXpub = false) }
     }
 
+    /**
+     * The Satochip PIN / scan / blocked-card dialogs closed. While the claim still waits for the
+     * card, that was a cancel: the screen behind is the Magic Phrase, so go back to adding keys.
+     */
+    fun onSatochipActionEnded() {
+        if (awaitingSatochipCard && !satochipScanRunning) cancelSatochipXpub()
+    }
+
     /** The heir cancelled "New XPUB needed": back to adding keys, nothing added. */
     fun cancelSatochipXpub() {
+        awaitingSatochipCard = false
         satochipKeyResolver.cancel()
         _uiState.update { it.copy(event = ClaimInheritanceEvent.AddMoreSigners, isLoading = false) }
     }
 
     private suspend fun handleSatochipOutcome(outcome: SatochipKeyResolver.Outcome) {
+        awaitingSatochipCard = outcome == SatochipKeyResolver.Outcome.NeedsCardScan ||
+            (outcome == SatochipKeyResolver.Outcome.Handled && awaitingSatochipCard)
         when (outcome) {
             is SatochipKeyResolver.Outcome.Resolved -> addKey(singleSignerMapper(outcome.signer))
             SatochipKeyResolver.Outcome.NeedsCardScan -> _uiState.update {
@@ -795,6 +817,10 @@ data class ClaimData(
             ?.derivationPath?.multiSigAccountIndex
             ?: nextKeyAccountIndex.coerceAtLeast(0)
 }
+
+/** No Satochip PIN, scan or blocked-card dialog is up. */
+internal fun SatochipNfcController.State.isIdle(): Boolean =
+    pinDialog == SatochipNfcController.PinDialog.Hidden && scan == SatochipNfcController.Scan.Idle
 
 internal fun String.normalizedPath(): String = trim().lowercase().replace('h', '\'')
 

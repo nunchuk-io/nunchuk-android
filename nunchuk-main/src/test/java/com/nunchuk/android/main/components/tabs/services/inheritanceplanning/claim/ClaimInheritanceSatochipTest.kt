@@ -113,11 +113,74 @@ class ClaimInheritanceSatochipTest {
 
         vm.addSigner(master)
         vm.onSatochipXpubRequestHandled()
+        // A wrong PIN puts the PIN dialog back up.
+        controller.start(REQUEST_CODE)
         vm.onSatochipCardScanned(isoDep, controller)
 
         assertTrue(vm.claimData.value.signers.isEmpty())
         assertEquals(null, vm.uiState.value.event)
         assertFalse(vm.uiState.value.isLoading)
+        verify(exactly = 0) { resolver.cancel() }
+    }
+
+    @Test
+    fun `a lost card ends the action and returns to adding keys`() {
+        coEvery { resolver.resolve(any(), any(), any(), any()) } returns SatochipKeyResolver.Outcome.NeedsCardScan
+        coEvery { resolver.resolveAfterScan(isoDep, controller) } returns SatochipKeyResolver.Outcome.Handled
+        val vm = viewModel()
+
+        vm.addSigner(master)
+        vm.onSatochipCardScanned(isoDep, controller)
+
+        verify { resolver.cancel() }
+        assertEquals(ClaimInheritanceEvent.AddMoreSigners, vm.uiState.value.event)
+    }
+
+    @Test
+    fun `cancelling the PIN or the scan while the card is awaited returns to adding keys`() {
+        coEvery { resolver.resolve(any(), any(), any(), any()) } returns SatochipKeyResolver.Outcome.NeedsCardScan
+        val vm = viewModel()
+
+        vm.addSigner(master)
+        vm.onSatochipXpubRequestHandled()
+        vm.onSatochipActionEnded()
+
+        verify { resolver.cancel() }
+        assertEquals(ClaimInheritanceEvent.AddMoreSigners, vm.uiState.value.event)
+    }
+
+    @Test
+    fun `the Satochip dialogs closing does nothing when no account is awaited`() {
+        coEvery { resolver.resolve(any(), any(), any(), any()) } returns SatochipKeyResolver.Outcome.Resolved(account)
+        val vm = viewModel()
+
+        vm.onSatochipActionEnded()
+        vm.addSigner(master)
+        vm.onSatochipActionEnded()
+
+        verify(exactly = 0) { resolver.cancel() }
+        assertEquals(ClaimInheritanceEvent.SignMessage(accountModel), vm.uiState.value.event)
+    }
+
+    @Test
+    fun `an on-chain claim adds the Satochip at the account download-wallet asked for`() {
+        val account1 = account.copy(derivationPath = PATH_1)
+        val account1Model = accountModel.copy(derivationPath = PATH_1)
+        coEvery { mapper(account1) } returns account1Model
+        coEvery { resolver.resolve(any(), any(), any(), any()) } returns SatochipKeyResolver.Outcome.Resolved(account1)
+        val vm = viewModel(
+            ClaimData(
+                magic = "magic",
+                walletType = WalletType.MINISCRIPT,
+                keyOrigins = listOf(KeyOrigin(XFP, PATH_0), KeyOrigin(XFP, PATH_1)),
+                pendingKeyOrigins = listOf(KeyOrigin(XFP, PATH_1)),
+            )
+        )
+
+        vm.addSigner(master)
+
+        coVerify { resolver.resolve(XFP, WalletType.MULTI_SIG, AddressType.NATIVE_SEGWIT, 1) }
+        assertTrue(vm.claimData.value.signers.contains(account1Model))
     }
 
     @Test
@@ -153,7 +216,14 @@ class ClaimInheritanceSatochipTest {
         assertEquals(setOf(accountModel), vm.claimData.value.signers)
     }
 
-    private fun viewModel() = ClaimInheritanceViewModel(
+    private fun viewModel(
+        claimData: ClaimData = ClaimData(
+            magic = "magic",
+            walletType = WalletType.MULTI_SIG,
+            // An off-chain plan whose Satochip key sits at account 2.
+            keyOrigins = listOf(KeyOrigin(XFP, PATH_2)),
+        ),
+    ) = ClaimInheritanceViewModel(
         createSoftwareSignerUseCase = mockk(relaxed = true),
         getDefaultSignerFromMasterSignerUseCase = mockk(relaxed = true),
         downloadWalletForClaimUseCase = mockk(relaxed = true),
@@ -168,20 +238,14 @@ class ClaimInheritanceSatochipTest {
         getClaimSigningChallengeUseCase = mockk(relaxed = true),
         getSignerFromMasterSignerUseCase = mockk(relaxed = true),
         satochipKeyResolver = resolver,
-        savedStateHandle = SavedStateHandle(
-            mapOf(
-                "claim_data" to ClaimData(
-                    magic = "magic",
-                    walletType = WalletType.MULTI_SIG,
-                    // An off-chain plan whose Satochip key sits at account 2.
-                    keyOrigins = listOf(KeyOrigin(XFP, PATH_2)),
-                )
-            )
-        ),
+        savedStateHandle = SavedStateHandle(mapOf("claim_data" to claimData)),
     )
 
     private companion object {
         const val XFP = "73c5da0a"
+        const val PATH_0 = "m/48h/1h/0h/2h"
+        const val PATH_1 = "m/48h/1h/1h/2h"
         const val PATH_2 = "m/48h/1h/2h/2h"
+        const val REQUEST_CODE = 1
     }
 }

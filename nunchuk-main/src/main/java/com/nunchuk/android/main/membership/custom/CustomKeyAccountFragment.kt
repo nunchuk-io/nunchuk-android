@@ -156,6 +156,7 @@ class CustomKeyAccountFragment : MembershipFragment(), BottomSheetOptionListener
         val host = activity as? MembershipActivity
         if (host == null) {
             // Only the membership host runs the scan; elsewhere the account cannot be read.
+            viewModel.cancelSatochipXpub()
             handleCheckSigner(null)
             return
         }
