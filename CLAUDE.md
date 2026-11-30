@@ -43,8 +43,19 @@ Multi-module Android app (Nunchuk wallet) using Gradle with mixed Kotlin DSL and
 
 **Firebase App Distribution**: For normal tasks, always build/distribute the **Development Debug** variant. The upload task does NOT trigger assembly, so run both:
 ```bash
-./gradlew :nunchuk-app:assembleDevelopmentDebug :nunchuk-app:appDistributionUploadDevelopmentDebug
+FIREBASE_TOKEN=$(sed -n 's/^firebase.token=//p' local.properties) \
+  ./gradlew :nunchuk-app:assembleDevelopmentDebug :nunchuk-app:appDistributionUploadDevelopmentDebug
 ```
+
+The upload token for this project lives in `local.properties` as `firebase.token=<refresh token>`
+(gitignored). The plugin only reads the `FIREBASE_TOKEN` env var, so always pass it inline as above:
+the `FIREBASE_TOKEN` exported in the shell profile belongs to another project and fails here with
+"The refresh token set as the environment variable FIREBASE_TOKEN is not valid".
+
+**RULE — never print the token.** Do not `cat`/`grep`/`sed -n p`/`tail` `local.properties`, a
+`firebase login:ci` log, or anything else holding it — the rtk hook can rewrite even `grep -c` to
+show the matching line. Send such output to a file and check only exit codes or `${#VAR}`. To get a
+new token, ask the user to run `! firebase login:ci` themselves and paste it into `local.properties`.
 
 **Prerequisites**: Build Nunchuk Android Native SDK from its separate repo, publish to local Maven, ensure `nativeSdkVersion` in `configs/dependencies.gradle` matches.
 

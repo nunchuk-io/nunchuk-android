@@ -126,8 +126,13 @@ If the branch has no upstream, use `git push -u origin <branch>`. Never force-pu
 After pushing, build the development debug APK and upload it to Firebase App Distribution so QA can test the fix:
 
 ```bash
-./gradlew assembleDevelopmentDebug appDistributionUploadDevelopmentDebug
+FIREBASE_TOKEN=$(sed -n 's/^firebase.token=//p' local.properties) \
+  ./gradlew :nunchuk-app:assembleDevelopmentDebug :nunchuk-app:appDistributionUploadDevelopmentDebug
 ```
+
+The token comes from `firebase.token` in `local.properties` (see CLAUDE.md). Never print it. If
+the upload fails with an invalid-token error, stop and ask the user to refresh it — do not run
+`firebase login:ci` yourself.
 
 This takes several minutes. Wait for `BUILD SUCCESSFUL` and capture the Firebase console URL printed near the end (e.g. `https://console.firebase.google.com/project/.../appdistribution/.../releases/<id>`). Include that link in the final report.
 

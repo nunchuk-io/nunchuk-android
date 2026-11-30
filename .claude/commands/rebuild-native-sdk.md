@@ -38,7 +38,7 @@ that has to reach testers), do this instead of the dev flow below:
    (GitLab only — never `github_origin`).
 6. Instead of installing, **build and distribute Development Debug to Firebase**:
    ```bash
-   cd /Users/mega_lh/MyProject/my-android && ./gradlew :nunchuk-app:assembleDevelopmentDebug :nunchuk-app:appDistributionUploadDevelopmentDebug --refresh-dependencies
+   cd /Users/mega_lh/MyProject/my-android && FIREBASE_TOKEN=$(sed -n 's/^firebase.token=//p' local.properties) ./gradlew :nunchuk-app:assembleDevelopmentDebug :nunchuk-app:appDistributionUploadDevelopmentDebug --refresh-dependencies
    ```
    Report the Firebase release link.
 
