@@ -101,9 +101,6 @@ class ConfigureByzantineServerKeySettingFragment : MembershipFragment() {
                 is ConfigureByzantineServerKeySettingEvent.ConfigServerSuccess -> handleConfigServerKeySuccess()
                 ConfigureByzantineServerKeySettingEvent.NoDelayInput -> showError(getString(R.string.nc_error_co_signing_delay_empty))
                 is ConfigureByzantineServerKeySettingEvent.ShowError -> showError(it.message)
-                ConfigureByzantineServerKeySettingEvent.DelaySigningInHourInvalid -> showError(
-                    getString(R.string.nc_delay_signing_invalid)
-                )
 
                 is ConfigureByzantineServerKeySettingEvent.Loading -> showOrHideLoading(it.isLoading)
                 is ConfigureByzantineServerKeySettingEvent.EditGroupServerKey -> {

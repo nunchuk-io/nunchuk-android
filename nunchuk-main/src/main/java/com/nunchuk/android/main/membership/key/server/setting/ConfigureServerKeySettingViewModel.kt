@@ -74,11 +74,6 @@ class ConfigureServerKeySettingViewModel @Inject constructor(
         val signingDelayInMinute =
             if (state.enableCoSigningSwitched) (state.cosigningTextMinutes.toIntOrNull()
                 ?: 0) else 0
-        val signingDelayInMinuteFinal = signingDelayInHour * 60 + signingDelayInMinute
-        if (signingDelayInMinuteFinal > MAX_DELAY_IN_HOUR * 60) {
-            _event.emit(ConfigureServerKeySettingEvent.DelaySigningInHourInvalid)
-            return@launch
-        }
         val signingDelayInSeconds =
             signingDelayInHour * KeyPolicy.ONE_HOUR_TO_SECONDS + signingDelayInMinute * KeyPolicy.ONE_MINUTE_TO_SECONDS
         if (args.xfp.isNullOrEmpty()) {
@@ -147,7 +142,6 @@ class ConfigureServerKeySettingViewModel @Inject constructor(
 
     companion object {
         const val MAX_INPUT_HOUR_LENGTH = 3
-        const val MAX_DELAY_IN_HOUR = 168
         const val MAX_DELAY_IN_MINUTE = 59
     }
 }

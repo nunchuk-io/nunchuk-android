@@ -113,7 +113,6 @@ class ConfigureServerKeySettingFragment : MembershipFragment() {
 
                 ConfigureServerKeySettingEvent.NoDelayInput -> showError(getString(R.string.nc_error_co_signing_delay_empty))
                 is ConfigureServerKeySettingEvent.ShowError -> showError(it.message)
-                ConfigureServerKeySettingEvent.DelaySigningInHourInvalid -> showError(getString(R.string.nc_delay_signing_invalid))
                 is ConfigureServerKeySettingEvent.Loading -> showOrHideLoading(it.isLoading)
             }
         }

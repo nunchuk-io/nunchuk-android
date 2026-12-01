@@ -23,7 +23,6 @@ import com.nunchuk.android.model.GroupKeyPolicy
 
 sealed class ConfigureByzantineServerKeySettingEvent {
     object NoDelayInput : ConfigureByzantineServerKeySettingEvent()
-    object DelaySigningInHourInvalid : ConfigureByzantineServerKeySettingEvent()
     data class ShowError(val message: String) : ConfigureByzantineServerKeySettingEvent()
     data class Loading(val isLoading: Boolean) : ConfigureByzantineServerKeySettingEvent()
     object ConfigServerSuccess : ConfigureByzantineServerKeySettingEvent()
