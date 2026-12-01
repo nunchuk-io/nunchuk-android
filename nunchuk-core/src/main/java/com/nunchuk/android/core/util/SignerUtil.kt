@@ -65,6 +65,25 @@ val SingleSigner.isColdCard: Boolean
 val SignerModel.isColdCard: Boolean
     get() = type == COLDCARD_NFC || tags.contains(SignerTag.COLDCARD)
 
+/**
+ * A wallet signer that a Trezor device can act for (e.g. verify an address in Trezor Suite).
+ * The tag alone is not enough: keys of another device can carry a stray `TREZOR` tag (a COLDCARD
+ * tagged TREZOR was picked for verification, so Suite derived the COLDCARD's path and failed with
+ * "Pubkey not found in multisig script"), so a type that belongs to another device rules it out.
+ */
+val SingleSigner.isTrezorCandidate: Boolean
+    get() = tags.contains(SignerTag.TREZOR) && !isColdCard && type !in NON_TREZOR_SIGNER_TYPES
+
+private val NON_TREZOR_SIGNER_TYPES = setOf(
+    SignerType.NFC,
+    SignerType.COLDCARD_NFC,
+    SignerType.PORTAL_NFC,
+    SignerType.SATOCHIP_NFC,
+    SignerType.SOFTWARE,
+    SignerType.FOREIGN_SOFTWARE,
+    SignerType.SERVER,
+)
+
 val SignerType.isPlatformKey: Boolean
     get() = this == SERVER || this == SignerType.PLATFORM
 

@@ -234,6 +234,32 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
         getCurrentAddress()?.let(::copyAddress)
     }
 
+    /**
+     * Verifies [address] with the wallet's Trezor key. Each key asks Suite for its own path, so
+     * when the wallet holds several, the user picks the one on the device they are using.
+     */
+    private fun verifyAddressByTrezor(address: String) {
+        val signers = viewModel.trezorSigners()
+        when {
+            signers.isEmpty() -> Unit
+            signers.size == 1 -> viewModel.requestVerifyAddressByTrezor(address, signers.first())
+            else -> {
+                val options = signers.map { signer ->
+                    SheetOption(
+                        type = SheetOptionType.TYPE_SELECT_TREZOR_SIGNER,
+                        label = "${signer.name} (${signer.masterFingerprint.uppercase()}) · ${signer.derivationPath}",
+                        id = listOf(signer.masterFingerprint, signer.derivationPath, address)
+                            .joinToString(TREZOR_OPTION_ID_SEPARATOR),
+                    )
+                }
+                BottomSheetOption.newInstance(
+                    options = options,
+                    title = getString(R.string.nc_select_trezor_key_to_verify),
+                ).show(childFragmentManager, "SelectTrezorSigner")
+            }
+        }
+    }
+
     private fun showMoreOptions() {
         val options = mutableListOf(
             SheetOption(
@@ -299,7 +325,7 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
                     val address = getCurrentAddress().orEmpty()
                     if (address.isNotBlank()) {
                         when (option.id) {
-                            SignerTag.TREZOR.name -> viewModel.requestVerifyAddressByTrezor(address)
+                            SignerTag.TREZOR.name -> verifyAddressByTrezor(address)
                             // The sheet resolves the address index itself, on the device session.
                             SignerTag.LEDGER.name -> ledgerVerifyAddress = address
                             SignerTag.BITBOX.name -> bitBoxVerifyAddress = address
@@ -316,6 +342,18 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
                             }
                         }
                     }
+                }
+            }
+
+            SheetOptionType.TYPE_SELECT_TREZOR_SIGNER -> {
+                // The id carries the address and the key, so the choice survives the sheet being
+                // restored after the fragment is recreated.
+                val (xfp, path, address) = option.id?.split(TREZOR_OPTION_ID_SEPARATOR)
+                    ?.takeIf { it.size == 3 } ?: return
+                val signer = viewModel.trezorSigners()
+                    .firstOrNull { it.masterFingerprint == xfp && it.derivationPath == path }
+                if (signer != null) {
+                    viewModel.requestVerifyAddressByTrezor(address, signer)
                 }
             }
 
@@ -344,6 +382,8 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
     }
 
     companion object {
+        private const val TREZOR_OPTION_ID_SEPARATOR = "|"
+
         fun newInstance(walletId: String) = UnusedAddressFragment().apply {
             arguments = AddressFragmentArgs(walletId = walletId).buildBundle()
         }

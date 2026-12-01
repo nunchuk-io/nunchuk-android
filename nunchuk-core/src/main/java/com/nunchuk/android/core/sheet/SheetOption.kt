@@ -189,4 +189,7 @@ object SheetOptionType {
      * equals [TYPE_DELETE_WALLET], so the signer ordinal must never stand in for it.
      */
     const val TYPE_ADD_SATOCHIP = 111
+
+    // Pick which Trezor key of the wallet verifies an address
+    const val TYPE_SELECT_TREZOR_SIGNER = 112
 }

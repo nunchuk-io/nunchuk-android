@@ -102,6 +102,7 @@
     <string name="nc_verify_address_via_bitbox">Verify address via BitBox</string>
     <string name="nc_ledger_address_verification_failed">The address on your Ledger doesn\'t match this address</string>
     <string name="nc_open_trezor_suite">Open Trezor Suite</string>
+    <string name="nc_select_trezor_key_to_verify">Select the Trezor key to verify with</string>
     <string name="nc_open_trezor_suite_continue_signing_message">Open the Trezor Suite app to continue signing.</string>
     <string name="nc_open_trezor_suite_verify_message">Open the Trezor Suite app to verify.</string>
     <string name="nc_address_successfully_verified">Address successfully verified</string>

@@ -27,8 +27,9 @@ import com.nunchuk.android.core.push.PushEvent
 import com.nunchuk.android.core.push.PushEventManager
 import com.nunchuk.android.core.util.TrezorCallbackMethod
 import com.nunchuk.android.core.util.orUnknownError
+import com.nunchuk.android.core.util.isTrezorCandidate
 import com.nunchuk.android.core.util.parseTrezorCallback
-import com.nunchuk.android.model.Wallet
+import com.nunchuk.android.model.SingleSigner
 import com.nunchuk.android.transaction.R
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.type.SignerTag
@@ -105,11 +106,11 @@ internal class UnusedAddressViewModel @Inject constructor(
         return requireSigns == 1 && totalSigns == 1
     }
 
-    fun isTrezorWallet(): Boolean {
-        return _state.value.wallet.signers.any { signer ->
-            signer.tags.contains(SignerTag.TREZOR)
-        }
-    }
+    fun isTrezorWallet(): Boolean = trezorSigners().isNotEmpty()
+
+    /** Wallet signers a Trezor can verify an address for, in wallet order. */
+    fun trezorSigners(): List<SingleSigner> =
+        _state.value.wallet.signers.filter { it.isTrezorCandidate }
 
     fun isLedgerWallet(): Boolean {
         return _state.value.wallet.signers.any { signer ->
@@ -123,13 +124,14 @@ internal class UnusedAddressViewModel @Inject constructor(
         }
     }
 
-    fun requestVerifyAddressByTrezor(address: String) {
+    /**
+     * Builds the Trezor Suite request for [address] with [trezorSigner]'s own path: Suite derives
+     * the key at that path and the firmware rejects it unless it is one of the wallet's keys, so
+     * the path must belong to the Trezor that is going to verify.
+     */
+    fun requestVerifyAddressByTrezor(address: String, trezorSigner: SingleSigner) {
         val wallet = _state.value.wallet
         if (wallet.id.isBlank() || address.isBlank()) return
-        val trezorSigner = wallet.signers.firstOrNull { signer ->
-            signer.tags.contains(SignerTag.TREZOR)
-        }
-        if (trezorSigner == null) return
 
         viewModelScope.launch {
             getAddressPathUseCase(
