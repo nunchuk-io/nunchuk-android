@@ -1,5 +1,10 @@
 package com.nunchuk.android.core.satochip.ui
 
+import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -155,5 +160,20 @@ class SatochipPinDialogsTest {
         compose.onNodeWithText("You can factory reset it", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Close").assertIsDisplayed()
         compose.onNodeWithText("Reset card…").assertDoesNotExist()
+    }
+
+    @Test
+    fun excludeFromAutofillMarksTheWindowAndRestoresItOnDispose() {
+        var show by mutableStateOf(true)
+        lateinit var root: View
+        compose.setContent {
+            root = LocalView.current.rootView
+            if (show) ExcludeFromAutofill()
+        }
+        compose.runOnIdle {
+            assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, root.importantForAutofill)
+            show = false
+        }
+        compose.runOnIdle { assertEquals(View.IMPORTANT_FOR_AUTOFILL_AUTO, root.importantForAutofill) }
     }
 }

@@ -1,5 +1,7 @@
 package com.nunchuk.android.core.satochip.ui
 
+import android.os.Build
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -84,7 +88,24 @@ fun SatochipPinDialog(
     onCancel: () -> Unit,
 ) {
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(dismissOnClickOutside = false)) {
+        ExcludeFromAutofill()
         SatochipPinDialogContent(remainingAttempts = remainingAttempts, onConfirm = onConfirm, onCancel = onCancel)
+    }
+}
+
+/**
+ * Keeps the autofill service away from this window: the card PIN field is a password field, so
+ * Google Autofill offered the account's saved password for it and could save the card PIN.
+ */
+@Composable
+internal fun ExcludeFromAutofill() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val root = view.rootView
+        val previous = root.importantForAutofill
+        root.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        onDispose { root.importantForAutofill = previous }
     }
 }
 
