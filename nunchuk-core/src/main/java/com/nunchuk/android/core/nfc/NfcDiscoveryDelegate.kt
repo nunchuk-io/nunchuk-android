@@ -30,6 +30,7 @@ import android.nfc.tech.IsoDep
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
+import androidx.annotation.VisibleForTesting
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.EXTRA_REQUEST_NFC_CODE
 import com.nunchuk.android.utils.PendingIntentUtils
 import com.nunchuk.android.utils.parcelable
@@ -85,7 +86,7 @@ class NfcDiscoveryDelegate(
             if (!isReaderModeActive) runCatching { adapter.disableForegroundDispatch(activity) }
             isReaderModeActive = true
             Timber.d("arm reader mode: requestCode=$requestCode")
-            runCatching { adapter.enableReaderMode(activity, readerCallback, READER_FLAGS, readerExtras()) }
+            runCatching { adapter.enableReaderMode(activity, readerCallback, readerFlags(requestCode), readerExtras()) }
                 .onFailure { Timber.e(it, "enableReaderMode failed") }
         } else {
             if (isReaderModeActive) runCatching { adapter.disableReaderMode(activity) }
@@ -189,6 +190,16 @@ class NfcDiscoveryDelegate(
                 NfcAdapter.FLAG_READER_NFC_F or
                 NfcAdapter.FLAG_READER_NFC_V or
                 NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
+
+        /**
+         * Satochip scans add NO_PLATFORM_SOUNDS: the platform beeps the moment the tag is found,
+         * before any APDU, and users took it as "done" and lifted the card while the Satochip was
+         * still working (real-card run: tag lost ~2 s in, at SELECT or secure-channel setup). The
+         * scan dialog shows the progress. CKTAP keeps the beep.
+         */
+        @VisibleForTesting
+        internal fun readerFlags(requestCode: Int) =
+            if (isSatochipRequest(requestCode)) READER_FLAGS or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS else READER_FLAGS
 
         /** The platform default (125ms) interrupts the multi-second TAPSIGNER derive/sign. */
         private const val PRESENCE_CHECK_DELAY_MS = 1000

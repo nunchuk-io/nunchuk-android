@@ -52,7 +52,7 @@ playServicesBase = "18.2.0"
 playServicesAdsId = "18.1.0"
 playReview = "2.0.1"
 matrixSdk = "1.6.50"
-nativeSdk = "1.2.29-satochip"
+nativeSdk = "1.2.29"
 # Commit, not tag: a tag is mutable and nothing here records a checksum. See RELEASE_CHECKLIST.md.
 prebuildNativeSdk = "cebf7eb13e0f47a3cc0f910c141adaa3c8b07fdb" # tag 1.2.29
 timber = "5.0.1"

@@ -14,6 +14,7 @@ import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_S
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_INIT
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_STATUS
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.REQUEST_SATOCHIP_TOP_UP
+import android.nfc.NfcAdapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,5 +59,16 @@ class SatochipNfcRequestTest {
         assertTrue(shouldShowInputCvcFirst(REQUEST_NFC_ADD_KEY))
         assertFalse(usesReaderMode(REQUEST_MK4_ADD_KEY))
         assertFalse(usesReaderMode(REQUEST_PORTAL))
+    }
+
+    @Test
+    fun `only Satochip scans mute the platform tag sound`() {
+        val mute = NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
+        satochipRequests.forEach { assertEquals(mute, NfcDiscoveryDelegate.readerFlags(it) and mute) }
+        assertEquals(0, NfcDiscoveryDelegate.readerFlags(REQUEST_NFC_ADD_KEY) and mute)
+        assertEquals(
+            NfcDiscoveryDelegate.readerFlags(REQUEST_NFC_ADD_KEY),
+            NfcDiscoveryDelegate.readerFlags(REQUEST_SATOCHIP_SIGN_TX) and mute.inv(),
+        )
     }
 }
