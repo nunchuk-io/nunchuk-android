@@ -40,7 +40,7 @@ fun ClaimSeparateDevicesScreen(
         snackState = snackState,
         topBar = {
             NcImageAppBar(
-                backgroundRes = R.drawable.bg_add_inheritance_to_claim_first,
+                backgroundRes = R.drawable.bg_inheritance_key_illustration,
                 onClosedClicked = onBackPressed,
             )
         },
