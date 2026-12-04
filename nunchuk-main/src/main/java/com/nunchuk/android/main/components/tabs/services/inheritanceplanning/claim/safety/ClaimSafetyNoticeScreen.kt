@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -24,6 +25,7 @@ import com.nunchuk.android.compose.NcPrimaryDarkButton
 import com.nunchuk.android.compose.NcScaffold
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.main.R
+import com.nunchuk.android.core.R as CoreR
 import com.nunchuk.android.signer.R as SignerR
 
 /** Safety notice before a key is recovered for a claim, by recovery method (Figma Row 8). */
@@ -112,7 +114,9 @@ fun ClaimSafetyNoticeScreen(
             ) {
                 Text(
                     text = stringResource(notice.warning),
-                    style = NunchukTheme.typography.titleSmall,
+                    style = NunchukTheme.typography.titleSmall.copy(
+                        color = colorResource(id = CoreR.color.nc_grey_g7),
+                    ),
                 )
             }
         }
