@@ -107,6 +107,7 @@ fun SignerInfoContent(
     val isMyKey = uiState.masterSigner?.isVisible ?: uiState.remoteSigner?.isVisible ?: false
     val isHotKey = uiState.masterSigner?.isNeedBackup == true
     val isSoftwareSigner = uiState.masterSigner?.type == SignerType.SOFTWARE
+    val isSatochip = (uiState.masterSigner?.type ?: uiState.remoteSigner?.type) == SignerType.SATOCHIP_NFC
     val needPassphrase = uiState.masterSigner?.device?.needPassPhraseSent == true
     var showSecurityTimeoutDialog by remember { mutableStateOf(false) }
     var showPassphraseDialog by remember { mutableStateOf(false) }
@@ -393,6 +394,20 @@ fun SignerInfoContent(
                         Text(
                             modifier = Modifier.padding(top = 4.dp),
                             text = uiState.nfcCardId,
+                            style = NunchukTheme.typography.body
+                        )
+                    }
+                }
+                if (isSatochip) {
+                    item {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = stringResource(R.string.nc_text_signer_device),
+                            style = NunchukTheme.typography.titleSmall
+                        )
+                        Text(
+                            modifier = Modifier.padding(top = 4.dp),
+                            text = stringResource(R.string.nc_satochip),
                             style = NunchukTheme.typography.body
                         )
                     }
