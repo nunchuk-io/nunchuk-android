@@ -78,13 +78,6 @@
                 <data android:scheme="bitcoin" />
             </intent-filter>
 
-            <intent-filter android:autoVerify="true">
-                <data android:scheme="https"  android:host="nunchuk.io"/>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-            </intent-filter>
-
             <!-- Branch App Links - Test App -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
