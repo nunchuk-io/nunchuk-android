@@ -63,6 +63,7 @@ import com.nunchuk.android.main.components.tabs.wallet.WalletsEvent.NeedSetupSat
 import com.nunchuk.android.main.components.tabs.wallet.WalletsEvent.NfcLoading
 import com.nunchuk.android.main.components.tabs.wallet.WalletsEvent.SatsCardUsedUp
 import com.nunchuk.android.main.components.tabs.wallet.WalletsEvent.ShowErrorEvent
+import com.nunchuk.android.model.banner.Banner
 import com.nunchuk.android.model.ConnectionStatusHelper
 import com.nunchuk.android.model.DEFAULT_FEE
 import com.nunchuk.android.model.FreeRateOption
@@ -97,6 +98,7 @@ import com.nunchuk.android.usecase.GetWalletSecuritySettingUseCase
 import com.nunchuk.android.usecase.GetWalletUseCase
 import com.nunchuk.android.usecase.MigrateHomeDisplaySettingUseCase
 import com.nunchuk.android.usecase.SetHasWalletInGuestModeUseCase
+import com.nunchuk.android.usecase.banner.DismissBannerUseCase
 import com.nunchuk.android.usecase.banner.GetBannerUseCase
 import com.nunchuk.android.usecase.byzantine.GetListGroupWalletKeyHealthStatusUseCase
 import com.nunchuk.android.usecase.byzantine.GroupMemberAcceptRequestUseCase
@@ -164,6 +166,7 @@ internal class WalletsViewModel @Inject constructor(
     private val syncPersonalWallets: SyncPersonalWallets,
     private val getInheritanceUseCase: GetInheritanceUseCase,
     private val getBannerUseCase: GetBannerUseCase,
+    private val dismissBannerUseCase: DismissBannerUseCase,
     private val getAssistedWalletsFlowUseCase: GetAssistedWalletsFlowUseCase,
     private val getLocalCurrencyUseCase: GetLocalCurrencyUseCase,
     private val getRemotePriceConvertBTCUseCase: GetRemotePriceConvertBTCUseCase,
@@ -571,6 +574,13 @@ internal class WalletsViewModel @Inject constructor(
             getBannerUseCase(Unit).onSuccess { banner ->
                 _state.update { it.copy(banner = banner) }
             }
+        }
+    }
+
+    fun dismissBanner(banner: Banner) {
+        _state.update { it.copy(banner = null) }
+        viewModelScope.launch {
+            dismissBannerUseCase(banner.id)
         }
     }
 

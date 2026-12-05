@@ -196,6 +196,7 @@ internal class WalletsFragment : Fragment() {
                     }
                 },
                 onBannerClick = { banner ->
+                    walletsViewModel.dismissBanner(banner)
                     if (banner.type == Banner.Type.TYPE_REFERRAL_01) {
                         requireActivity().openExternalLink(banner.content.action.target)
                     } else {

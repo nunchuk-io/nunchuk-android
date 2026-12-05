@@ -27,6 +27,7 @@ interface BannerRepository {
     suspend fun submitEmail(reminderId: String?, email: String)
     suspend fun getAssistedWalletContent(reminderId: String): BannerPage
     suspend fun getBanners(): Banner?
+    suspend fun dismissBanner(bannerId: String)
     suspend fun getCountries(): List<Country>
     suspend fun sendOnboardingNoAdvisor(email: String, countryCode: String, note: String?)
 }

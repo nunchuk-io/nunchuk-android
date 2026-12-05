@@ -22,16 +22,19 @@ package com.nunchuk.android.core.repository
 import com.nunchuk.android.core.data.api.BannerApi
 import com.nunchuk.android.core.data.model.banner.SubmitEmailViewAssistedWalletRequest
 import com.nunchuk.android.core.data.model.onboarding.SendOnboardNoAdvisorRequest
+import com.nunchuk.android.core.persistence.NcDataStore
 import com.nunchuk.android.model.Country
 import com.nunchuk.android.model.banner.Banner
 import com.nunchuk.android.model.banner.BannerPage
 import com.nunchuk.android.model.banner.BannerPageItem
 import com.nunchuk.android.model.banner.toBannerType
 import com.nunchuk.android.repository.BannerRepository
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 internal class BannerRepositoryImpl @Inject constructor(
     private val api: BannerApi,
+    private val ncDataStore: NcDataStore,
 ) : BannerRepository {
     override suspend fun submitEmail(reminderId: String?, email: String) {
         api.submitEmail(
@@ -62,8 +65,10 @@ internal class BannerRepositoryImpl @Inject constructor(
     override suspend fun getBanners(): Banner? {
         val response = api.getBanners()
         val banner = response.data.banner ?: return null
+        val bannerId = banner.id.orEmpty()
+        if (bannerId.isNotEmpty() && bannerId in ncDataStore.dismissedHomeBannerIds.first()) return null
         return Banner(
-            id = banner.id.orEmpty(),
+            id = bannerId,
             type = banner.type.orEmpty().toBannerType(),
             content = Banner.Content(
                 title = banner.content?.title.orEmpty(),
@@ -79,6 +84,11 @@ internal class BannerRepositoryImpl @Inject constructor(
                 expiryAtMillis = banner.payload?.expiryAtMillis ?: 0
             )
         )
+    }
+
+    override suspend fun dismissBanner(bannerId: String) {
+        if (bannerId.isEmpty()) return
+        ncDataStore.addDismissedHomeBannerId(bannerId)
     }
 
     override suspend fun getCountries(): List<Country> {

@@ -92,6 +92,9 @@ class NcDataStore @Inject constructor(
     private val homeDisplaySettingKey = stringPreferencesKey("home_display_setting")
     private val biometricConfigKey = stringPreferencesKey("biometric_config")
     private val groupWalletBackupBannerKeysPreferenceKey = stringSetPreferencesKey("group_wallet_backup_banner_key")
+    // Device-wide on purpose: not removed in clear(), so a dismissed home banner stays hidden after
+    // signing out or switching accounts on this device.
+    private val dismissedHomeBannerIdsKey = stringSetPreferencesKey("dismissed_home_banner_ids")
     private val defaultFeeKey = intPreferencesKey("default_fee")
     private val taprootFeeSelectionKey = stringPreferencesKey("taproot_fee_selection")
     private val firstChatIdKey = stringPreferencesKey("first_create_email")
@@ -381,6 +384,17 @@ class NcDataStore @Inject constructor(
         get() = context.dataStore.data.map {
             it[groupWalletBackupBannerKeysPreferenceKey] ?: emptySet()
         }
+
+    val dismissedHomeBannerIds: Flow<Set<String>>
+        get() = context.dataStore.data.map {
+            it[dismissedHomeBannerIdsKey] ?: emptySet()
+        }
+
+    suspend fun addDismissedHomeBannerId(bannerId: String) {
+        context.dataStore.edit {
+            it[dismissedHomeBannerIdsKey] = it[dismissedHomeBannerIdsKey].orEmpty() + bannerId
+        }
+    }
 
     suspend fun setClaimWallets(walletIds: Set<String>) {
         context.dataStore.edit {
