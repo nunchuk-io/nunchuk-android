@@ -33,6 +33,9 @@ import android.os.PersistableBundle
 import android.text.util.Linkify
 import android.view.ViewTreeObserver
 import android.widget.TextView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.setValue
 import com.nunchuk.android.core.R
 import com.nunchuk.android.core.domain.data.CURRENT_DISPLAY_UNIT_TYPE
 import com.nunchuk.android.core.domain.data.SAT
@@ -75,9 +78,11 @@ const val MIN_CVC_LENGTH = 6
 
 const val CHAIN_CODE_LENGTH = 64
 
-var BTC_CURRENCY_EXCHANGE_RATE = 45000.0
+// Snapshot state so composables reading the rate recompose when a new price arrives
+// (e.g. after switching local currency, the fetch finishes after the screen has resumed).
+var BTC_CURRENCY_EXCHANGE_RATE by mutableDoubleStateOf(45000.0)
 
-var USDT_CURRENCY_EXCHANGE_RATE = 1.0
+var USDT_CURRENCY_EXCHANGE_RATE by mutableDoubleStateOf(1.0)
 
 const val TWITTER_LINK = "https://twitter.com/nunchuk_io"
 const val CONTACT_EMAIL = "contact@nunchuk.io"
