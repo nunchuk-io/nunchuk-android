@@ -220,10 +220,20 @@ class SatochipSetupScreensTest {
                 SatochipImportSeedScreen(phrase = phrase, onPhraseChange = { phrase = it }, onContinue = { imported = it })
             }
         }
-        compose.onNodeWithText("Separate each word with a space.").assertIsDisplayed()
+        compose.onNodeWithText("Please enter the seed phrase.").assertIsDisplayed()
         compose.onNodeWithText("Continue").assertIsNotEnabled()
         typeInto(SATOCHIP_SEED_FIELD_TAG, "abandon ability")
         compose.onNodeWithText("Continue").performClick()
         assertEquals("abandon ability", imported)
+    }
+
+    @Test
+    fun importScreenShowsTheInvalidSeedErrorInline() {
+        compose.setContent {
+            NunchukThemeContent(isDark = false) {
+                SatochipImportSeedScreen(phrase = "exampl", showInvalidError = true)
+            }
+        }
+        compose.onNodeWithText("Invalid seed phrase").assertIsDisplayed()
     }
 }

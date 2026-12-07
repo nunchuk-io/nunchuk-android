@@ -203,12 +203,13 @@ class SatochipSetupViewModelTest {
         val events = events(vm)
 
         vm.importSeed("not a seed")
+        assertTrue(vm.state.value.isImportInvalid)
+        vm.updateImportText("")
+        assertFalse(vm.state.value.isImportInvalid)
         vm.importSeed("   ")
 
-        assertEquals(
-            List(2) { SatochipSetupEvent.ErrorRes(CoreR.string.nc_satochip_invalid_seed) },
-            events,
-        )
+        assertTrue(vm.state.value.isImportInvalid)
+        assertTrue(events.isEmpty())
         assertFalse(vm.hasSecrets)
     }
 
@@ -220,7 +221,8 @@ class SatochipSetupViewModelTest {
 
         vm.importSeed(seed12)
 
-        assertEquals(SatochipSetupEvent.ErrorRes(CoreR.string.nc_satochip_invalid_seed), events.single())
+        assertTrue(vm.state.value.isImportInvalid)
+        assertTrue(events.isEmpty())
     }
 
     @Test

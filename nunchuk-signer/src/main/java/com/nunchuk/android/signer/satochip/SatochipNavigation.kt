@@ -120,6 +120,7 @@ internal fun NavGraphBuilder.satochipSetup(
         val state by setupViewModel.state.collectAsStateWithLifecycle()
         SatochipImportSeedScreen(
             phrase = state.importText,
+            showInvalidError = state.isImportInvalid,
             onPhraseChange = setupViewModel::updateImportText,
             onBack = onBack,
             onContinue = setupViewModel::importSeed,

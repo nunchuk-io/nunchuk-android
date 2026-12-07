@@ -1,6 +1,7 @@
 package com.nunchuk.android.signer.satochip.setup
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +56,6 @@ import com.nunchuk.android.compose.NcTopAppBar
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.controlFillPrimary
 import com.nunchuk.android.compose.controlTextPrimary
-import com.nunchuk.android.compose.greyLight
 import com.nunchuk.android.compose.textPrimary
 import com.nunchuk.android.core.satochip.SATOCHIP_DEFAULT_PIN_RETRIES
 import com.nunchuk.android.core.satochip.SatochipPinValidator
@@ -70,6 +70,8 @@ internal const val SATOCHIP_ATTEMPT_LIMIT_TAG = "satochip_attempt_limit"
 internal const val SATOCHIP_PASSPHRASE_FIELD_TAG = "satochip_passphrase"
 internal const val SATOCHIP_CONFIRM_PASSPHRASE_FIELD_TAG = "satochip_confirm_passphrase"
 internal const val SATOCHIP_SEED_FIELD_TAG = "satochip_seed_phrase"
+
+private const val BACKUP_SEED_COLUMNS = 3
 
 // region Set up PIN (SETUP-04)
 
@@ -358,13 +360,17 @@ internal fun SatochipBackupSeedScreen(
         },
     ) {
         Text(text = stringResource(CoreR.string.nc_satochip_backup_seed_desc), style = NunchukTheme.typography.body)
-        // Two columns, numbered down the first column and then the second, as written on paper.
-        val half = (words.size + 1) / 2
-        Row(modifier = Modifier.fillMaxWidth()) {
-            listOf(0 until half, half until words.size).forEach { range ->
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    range.forEach { index ->
-                        Text(text = "${index + 1}. ${words[index]}", style = NunchukTheme.typography.body)
+        // Three columns, numbered across each row (01 02 03 / 04 05 06 …), like the software-key backup.
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            words.withIndex().chunked(BACKUP_SEED_COLUMNS).forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(BACKUP_SEED_COLUMNS) { column ->
+                        val word = row.getOrNull(column)
+                        Text(
+                            modifier = Modifier.weight(1f),
+                            text = word?.let { "%02d. %s".format(it.index + 1, it.value) }.orEmpty(),
+                            style = NunchukTheme.typography.body,
+                        )
                     }
                 }
             }
@@ -419,16 +425,23 @@ internal fun SatochipVerifySeedScreen(
 
 @Composable
 private fun WordChip(modifier: Modifier, word: String, selected: Boolean, onClick: () -> Unit) {
-    val background = if (selected) MaterialTheme.colorScheme.controlFillPrimary else MaterialTheme.colorScheme.greyLight
+    // Selected: filled; otherwise outlined (Figma SETUP-08).
+    val shape = RoundedCornerShape(8.dp)
     val textColor = if (selected) MaterialTheme.colorScheme.controlTextPrimary else MaterialTheme.colorScheme.textPrimary
     Box(
         modifier = modifier
             .height(48.dp)
-            .background(color = background, shape = RoundedCornerShape(24.dp))
+            .then(
+                if (selected) {
+                    Modifier.background(color = MaterialTheme.colorScheme.controlFillPrimary, shape = shape)
+                } else {
+                    Modifier.border(width = 1.dp, color = MaterialTheme.colorScheme.textPrimary, shape = shape)
+                }
+            )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = word, style = NunchukTheme.typography.title, color = textColor)
+        Text(text = word, style = NunchukTheme.typography.body, color = textColor)
     }
 }
 
@@ -440,15 +453,16 @@ private fun WordChip(modifier: Modifier, word: String, selected: Boolean, onClic
 @Composable
 internal fun SatochipImportSeedScreen(
     phrase: String = "",
+    showInvalidError: Boolean = false,
     onPhraseChange: (String) -> Unit = {},
     onBack: () -> Unit = {},
     onContinue: (String) -> Unit = {},
 ) {
     SetupScaffold(
-        title = stringResource(CoreR.string.nc_satochip_import_seed),
+        title = stringResource(CoreR.string.nc_satochip_import_seed_title),
         onBack = onBack,
         bottomBar = {
-            BottomActions(hint = stringResource(CoreR.string.nc_satochip_import_seed_hint)) {
+            BottomActions {
                 NcPrimaryDarkButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = phrase.isNotBlank(),
@@ -465,6 +479,7 @@ internal fun SatochipImportSeedScreen(
             title = stringResource(CoreR.string.nc_satochip_seed_phrase),
             value = phrase,
             minLines = 5,
+            error = stringResource(CoreR.string.nc_satochip_invalid_seed).takeIf { showInvalidError },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
                 capitalization = KeyboardCapitalization.None,
@@ -472,10 +487,6 @@ internal fun SatochipImportSeedScreen(
                 imeAction = ImeAction.Done,
             ),
             onValueChange = onPhraseChange,
-        )
-        Text(
-            text = stringResource(CoreR.string.nc_satochip_import_seed_helper),
-            style = NunchukTheme.typography.bodySmall,
         )
     }
 }
@@ -524,6 +535,7 @@ internal fun SatochipPassphraseScreen(
         } else {
             Text(text = stringResource(CoreR.string.nc_satochip_set_passphrase_desc), style = NunchukTheme.typography.body)
         }
+        Text(text = stringResource(CoreR.string.nc_satochip_set_passphrase_card_pin_note), style = NunchukTheme.typography.body)
         val passphraseKeyboard = KeyboardOptions(
             keyboardType = KeyboardType.Password,
             autoCorrectEnabled = false,
@@ -657,7 +669,7 @@ private fun SatochipVerifySeedPreview() {
 @PreviewLightDark
 @Composable
 private fun SatochipImportSeedPreview() {
-    NunchukTheme { SatochipImportSeedScreen() }
+    NunchukTheme { SatochipImportSeedScreen(phrase = "exampl", showInvalidError = true) }
 }
 
 @PreviewLightDark

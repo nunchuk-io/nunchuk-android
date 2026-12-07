@@ -137,7 +137,7 @@ class SatochipSetupViewModel @Inject constructor(
 
     /** What is typed on "Import seed phrase"; kept here (memory only) across navigation. */
     fun updateImportText(text: String) {
-        _state.update { it.copy(importText = text) }
+        _state.update { it.copy(importText = text, isImportInvalid = false) }
     }
 
     /** "Import seed phrase" → Continue: checked with the BIP39 word list and checksum. */
@@ -152,7 +152,8 @@ class SatochipSetupViewModel @Inject constructor(
                 mnemonic = phrase
                 _event.emit(SatochipSetupEvent.OpenPassphrase)
             } else {
-                _event.emit(SatochipSetupEvent.ErrorRes(CoreR.string.nc_satochip_invalid_seed))
+                // Shown under the field (Figma SETUP-05a), not as a toast; cleared on the next edit.
+                _state.update { it.copy(isImportInvalid = true) }
             }
         }
     }
@@ -222,6 +223,7 @@ class SatochipSetupViewModel @Inject constructor(
                 questions = emptyList(),
                 selections = emptyMap(),
                 importText = if (keepImportText) it.importText else "",
+                isImportInvalid = false,
             )
         }
     }
@@ -270,6 +272,8 @@ data class SatochipSetupUiState(
     val selections: Map<Int, String> = emptyMap(),
     /** The phrase typed on "Import seed phrase". */
     val importText: String = "",
+    /** The last "Continue" on "Import seed phrase" found the phrase invalid. */
+    val isImportInvalid: Boolean = false,
     val isLoading: Boolean = false,
 ) {
     override fun toString() = "SatochipSetupUiState(retries=$retries, words=${words.size}, isLoading=$isLoading)"
