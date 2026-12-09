@@ -27,6 +27,7 @@ import com.nunchuk.android.model.KeyPolicy
 import com.nunchuk.android.model.RecoverWalletData
 import com.nunchuk.android.model.RoomWalletData
 import com.nunchuk.android.model.SingleSigner
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.model.Wallet
 import com.nunchuk.android.nav.args.AddWalletArgs
@@ -199,6 +200,7 @@ interface WalletNavigator : PersonalWalletNavigator, SharedWalletNavigator {
         txId: String = "",
         inputs: List<UnspentOutput> = emptyList(),
         amount: Double = 0.0,
+        reusedCoinScope: ReusedCoinScope? = null,
     )
 
     fun openCoinDetail(

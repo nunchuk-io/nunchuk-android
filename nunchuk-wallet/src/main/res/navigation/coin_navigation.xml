@@ -356,6 +356,11 @@
             android:name="is_relative_wallet"
             android:defaultValue="false"
             app:argType="boolean" />
+        <argument
+            android:name="reused_coin_scope"
+            android:defaultValue="@null"
+            app:argType="com.nunchuk.android.core.data.model.ReusedCoinScope"
+            app:nullable="true" />
         <action
             android:id="@+id/action_coinSearchFragmentFragment_to_coinFilterFragment"
             app:destination="@id/coinFilterFragment"

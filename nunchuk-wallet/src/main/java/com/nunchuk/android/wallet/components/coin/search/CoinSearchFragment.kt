@@ -69,6 +69,7 @@ import com.nunchuk.android.compose.coin.MODE_VIEW_DETAIL
 import com.nunchuk.android.compose.coin.PreviewCoinCard
 import com.nunchuk.android.core.coin.CollectionFlow
 import com.nunchuk.android.core.coin.TagFlow
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.util.flowObserver
 import com.nunchuk.android.core.util.fromSATtoBTC
 import com.nunchuk.android.model.Amount
@@ -262,7 +263,9 @@ private fun CoinSearchFragmentScreen(
         tags = coinListUiState.tags,
         collections = coinListUiState.collections,
         coins = uiState.coins,
-        mode = if (!args.inputs.isNullOrEmpty()) CoinListMode.TRANSACTION_SELECT else uiState.mode,
+        mode = if (!args.inputs.isNullOrEmpty() || viewModel.reusedCoinScope != null) CoinListMode.TRANSACTION_SELECT else uiState.mode,
+        reusedCoinScope = viewModel.reusedCoinScope,
+        onToggleAddress = viewModel::onToggleAddress,
         queryState = viewModel.queryState,
         selectedCoins = uiState.selectedCoins,
         handleSearch = viewModel::handleSearch,
@@ -300,6 +303,8 @@ private fun CoinSearchFragmentContent(
     mode: CoinListMode = CoinListMode.NONE,
     selectedCoins: Set<UnspentOutput> = emptySet(),
     spendableAmount: Amount = Amount(),
+    reusedCoinScope: ReusedCoinScope? = null,
+    onToggleAddress: (ReusedCoinGroup) -> Unit = {},
     onViewCoinDetail: (output: UnspentOutput) -> Unit = {},
     onViewTagDetail: (tag: CoinTag) -> Unit = {},
     onSelectCoin: (output: UnspentOutput, isSelected: Boolean) -> Unit = { _, _ -> },
@@ -366,7 +371,7 @@ private fun CoinSearchFragmentContent(
                     Box(modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             if (coins.isNotEmpty()) {
-                                if (spendableAmount.value > 0 && !isFilteringOrSearch) {
+                                if (spendableAmount.value > 0 && !isFilteringOrSearch && reusedCoinScope == null) {
                                     SpendableAmountSection(spendableAmount = spendableAmount)
                                 }
                                 if (mode != CoinListMode.SELECT && isFilteringOrSearch) {
@@ -383,17 +388,29 @@ private fun CoinSearchFragmentContent(
                                         style = NunchukTheme.typography.body
                                     )
                                 }
-                                LazyColumn {
-                                    items(coins) { coin ->
-                                        PreviewCoinCard(
-                                            output = coin,
-                                            onSelectCoin = onSelectCoin,
-                                            isSelected = selectedCoins.contains(coin),
-                                            mode = if (mode == CoinListMode.SELECT || mode == CoinListMode.TRANSACTION_SELECT) MODE_SELECT else MODE_VIEW_DETAIL,
-                                            onViewCoinDetail = onViewCoinDetail,
-                                            onViewTagDetail = onViewTagDetail,
-                                            tags = tags
-                                        )
+                                if (reusedCoinScope != null) {
+                                    ReusedCoinGroupedList(
+                                        coins = coins,
+                                        scope = reusedCoinScope,
+                                        selectedCoins = selectedCoins,
+                                        tags = tags,
+                                        onToggleAddress = onToggleAddress,
+                                        onSelectCoin = onSelectCoin,
+                                        onViewTagDetail = onViewTagDetail,
+                                    )
+                                } else {
+                                    LazyColumn {
+                                        items(coins) { coin ->
+                                            PreviewCoinCard(
+                                                output = coin,
+                                                onSelectCoin = onSelectCoin,
+                                                isSelected = selectedCoins.contains(coin),
+                                                mode = if (mode == CoinListMode.SELECT || mode == CoinListMode.TRANSACTION_SELECT) MODE_SELECT else MODE_VIEW_DETAIL,
+                                                onViewCoinDetail = onViewCoinDetail,
+                                                onViewTagDetail = onViewTagDetail,
+                                                tags = tags
+                                            )
+                                        }
                                     }
                                 }
                             } else if (isFilteringOrSearch) {
@@ -428,6 +445,7 @@ private fun CoinSearchFragmentContent(
                             selectedCoin = selectedCoins,
                             onUseCoinClicked = onUseCoinClicked,
                             amount = amount,
+                            skipMinimumAmount = reusedCoinScope != null,
                             onViewSelectedTransactionCoin = {
                                 selectedTransactionCoinVisible = !selectedTransactionCoinVisible
                                 previewSelectedCoins = selectedCoins.toList()

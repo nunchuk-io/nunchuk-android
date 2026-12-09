@@ -33,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import com.nunchuk.android.core.base.BaseComposeActivity
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
 import com.nunchuk.android.core.data.model.RollOverWalletParam
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.nfc.SweepType
 import com.nunchuk.android.model.SatsCardSlot
@@ -84,7 +85,8 @@ class EstimatedFeeActivity : BaseComposeActivity() {
             title: String = "",
             rollOverWalletParam: RollOverWalletParam? = null,
             confirmTxActionButtonText: String = "",
-            signingPath: SigningPath? = null
+            signingPath: SigningPath? = null,
+            reusedCoinScope: ReusedCoinScope? = null,
         ) {
             val args = EstimatedFeeArgs(
                 walletId = walletId,
@@ -100,7 +102,8 @@ class EstimatedFeeActivity : BaseComposeActivity() {
                 title = title,
                 rollOverWalletParam = rollOverWalletParam,
                 confirmTxActionButtonText = confirmTxActionButtonText,
-                signingPath = signingPath
+                signingPath = signingPath,
+                reusedCoinScope = reusedCoinScope,
             )
             
             activityContext.startActivity(args.buildIntent(activityContext))

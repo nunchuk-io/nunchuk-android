@@ -1,10 +1,7 @@
 package com.nunchuk.android.main.addressreuse
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -32,10 +29,9 @@ import com.nunchuk.android.compose.NcTopAppBar
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.MODE_VIEW_DETAIL
 import com.nunchuk.android.compose.coin.PreviewCoinCard
-import com.nunchuk.android.compose.lightGray
+import com.nunchuk.android.compose.coin.ReusedAddressHeader
 import com.nunchuk.android.compose.textPrimary
 import com.nunchuk.android.compose.textSecondary
-import com.nunchuk.android.core.util.truncatedAddress
 import com.nunchuk.android.main.R
 import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.CoinTag
@@ -172,7 +168,7 @@ private fun ReusedAddressList(
         }
         state.addresses.forEach { address ->
             item(key = "address-${address.address}") {
-                ReusedAddressHeader(address)
+                ReusedAddressHeader(address = address.address, isSpentFrom = address.hasSpent)
             }
             items(
                 items = address.unspentOutputs,
@@ -186,31 +182,6 @@ private fun ReusedAddressList(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ReusedAddressHeader(address: ReusedAddress) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.lightGray)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = address.address.truncatedAddress(),
-            style = NunchukTheme.typography.titleSmall,
-        )
-        Text(
-            text = stringResource(
-                if (address.hasSpent) R.string.nc_address_reuse_spent_from
-                else R.string.nc_address_reuse_never_spent_from
-            ),
-            style = NunchukTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.textPrimary,
-        )
     }
 }
 

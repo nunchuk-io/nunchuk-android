@@ -23,12 +23,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.compose.miniscript.analyzeMiniscriptForTimelocks
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.data.model.RollOverWalletParam
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.data.model.isInheritanceClaimFlow
 import com.nunchuk.android.core.domain.membership.InheritanceClaimCreateTransactionUseCase
 import com.nunchuk.android.core.util.isValueKeySetDisable
 import com.nunchuk.android.core.util.orUnknownError
+import com.nunchuk.android.core.util.pureBTC
 import com.nunchuk.android.core.util.sum
 import com.nunchuk.android.core.util.toAmount
 import com.nunchuk.android.model.Amount
@@ -89,10 +91,16 @@ class EstimatedFeeViewModel @Inject constructor(
     private var address = ""
     private var claimInheritanceTxParam: ClaimInheritanceTxParam? = null
     private var rollOverWalletParam: RollOverWalletParam? = null
-    
+    private var reusedCoinScope: ReusedCoinScope? = null
+    private var availableAmount: Double = 0.0
+    private var isInitialized = false
+
     fun getState() = _state.value
 
+    /** Runs once per ViewModel, so a recreated fragment keeps the coins picked in Customize. */
     fun init(args: EstimatedFeeArgs) {
+        if (isInitialized) return
+        isInitialized = true
         this.walletId = args.walletId
         this.txReceipts = args.txReceipts
         this.slots.apply {
@@ -107,6 +115,8 @@ class EstimatedFeeViewModel @Inject constructor(
         forceSubtractFeeFromAmount = args.subtractFeeFromAmount
         claimInheritanceTxParam = args.claimInheritanceTxParam
         rollOverWalletParam = args.rollOverWalletParam
+        reusedCoinScope = args.reusedCoinScope
+        availableAmount = args.availableAmount
         if (rollOverWalletParam != null) {
             getEstimateRollOverAmount()
         } else {
@@ -131,8 +141,19 @@ class EstimatedFeeViewModel @Inject constructor(
             clear()
             addAll(inputs)
         }
+        if (reusedCoinScope != null) {
+            // Consolidating reused coins sends all selected coins: the amount follows the selection.
+            txReceipts = txReceipts.withAmountOf(inputs)
+            availableAmount = Amount(inputs.sumOf { it.amount.value }).pureBTC()
+        }
         getEstimateFeeRates()
     }
+
+    fun getTxReceipts(): List<TxReceipt> = txReceipts
+
+    fun getAvailableAmount(): Double = availableAmount
+
+    fun getReusedCoinScope(): ReusedCoinScope? = reusedCoinScope
 
     private fun getWalletDetail(walletId: String) {
         viewModelScope.launch {
@@ -399,4 +420,10 @@ class EstimatedFeeViewModel @Inject constructor(
         val inputs = getState().inputs
         return getState().allCoins.filter { coin -> inputs.any { input -> input.first == coin.txid && input.second == coin.vout } }
     }
+}
+
+/** The single receipt of a consolidation, its amount set to the sum of [inputs]. */
+internal fun List<TxReceipt>.withAmountOf(inputs: List<UnspentOutput>): List<TxReceipt> {
+    val receipt = firstOrNull() ?: return this
+    return listOf(receipt.copy(amount = Amount(inputs.sumOf { it.amount.value }).pureBTC()))
 }

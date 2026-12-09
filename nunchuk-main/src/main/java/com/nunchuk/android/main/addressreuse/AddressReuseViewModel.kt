@@ -129,8 +129,10 @@ class AddressReuseViewModel @Inject constructor(
     /** Moves every movable coin on reused addresses to one unused receive address of this wallet. */
     private fun consolidate() {
         if (consolidateJob?.isActive == true) return
-        val inputs = _state.value.addresses.withMovableCoins().flatMap { it.unspentOutputs }
+        val movable = _state.value.addresses.withMovableCoins()
+        val inputs = movable.flatMap { it.unspentOutputs }
         if (inputs.isEmpty()) return
+        val spentFromAddresses = movable.filter { it.hasSpent }.map { it.address }
         consolidateJob = viewModelScope.launch {
             _event.emit(AddressReuseEvent.Loading(true))
             val address = getUnusedWalletAddressUseCase(walletId).map { it.firstOrNull() }
@@ -141,7 +143,12 @@ class AddressReuseViewModel @Inject constructor(
                 return@launch
             }
             val isMiniscript = getWalletDetail2UseCase(walletId).getOrNull()?.miniscript.isNullOrEmpty().not()
-            val params = ConsolidateParams(address = freshAddress, inputs = inputs, isMiniscript = isMiniscript)
+            val params = ConsolidateParams(
+                address = freshAddress,
+                inputs = inputs,
+                isMiniscript = isMiniscript,
+                spentFromAddresses = spentFromAddresses,
+            )
             pendingConsolidate = params
             signingPath = null
             _event.emit(AddressReuseEvent.Loading(false))
@@ -213,6 +220,8 @@ data class ConsolidateParams(
     val address: String,
     val inputs: List<UnspentOutput>,
     val isMiniscript: Boolean,
+    /** Addresses of [inputs] already spent from, for the grouped coin selection of Customize. */
+    val spentFromAddresses: List<String> = emptyList(),
 ) : Parcelable {
     @IgnoredOnParcel
     val amount: Amount get() = Amount(inputs.sumOf { it.amount.value })

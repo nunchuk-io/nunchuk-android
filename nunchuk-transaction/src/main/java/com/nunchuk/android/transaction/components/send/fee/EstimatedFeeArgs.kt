@@ -25,6 +25,7 @@ import android.os.Bundle
 import com.nunchuk.android.arch.args.ActivityArgs
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
 import com.nunchuk.android.core.data.model.RollOverWalletParam
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.nfc.SweepType
 import com.nunchuk.android.core.util.getBooleanValue
@@ -52,6 +53,8 @@ data class EstimatedFeeArgs(
     val rollOverWalletParam: RollOverWalletParam? = null,
     val confirmTxActionButtonText: String = "",
     val signingPath: SigningPath? = null,
+    /** Consolidating reused addresses: Customize lists only these coins, grouped by address. */
+    val reusedCoinScope: ReusedCoinScope? = null,
 ) : ActivityArgs {
 
     override fun buildIntent(activityContext: Context) =
@@ -70,6 +73,7 @@ data class EstimatedFeeArgs(
             putExtra(EXTRA_ROLLOVER_WALLET, rollOverWalletParam)
             putExtra(EXTRA_CONFIRM_TX_ACTION_BUTTON_TEXT, confirmTxActionButtonText)
             putExtra(EXTRA_SIGNING_PATH, signingPath)
+            putExtra(EXTRA_REUSED_COIN_SCOPE, reusedCoinScope)
         }
 
     fun toBundle(): Bundle = Bundle().apply {
@@ -87,6 +91,7 @@ data class EstimatedFeeArgs(
         putParcelable(EXTRA_ROLLOVER_WALLET, rollOverWalletParam)
         putString(EXTRA_CONFIRM_TX_ACTION_BUTTON_TEXT, confirmTxActionButtonText)
         putParcelable(EXTRA_SIGNING_PATH, signingPath)
+        putParcelable(EXTRA_REUSED_COIN_SCOPE, reusedCoinScope)
     }
 
     companion object {
@@ -105,6 +110,7 @@ data class EstimatedFeeArgs(
         private const val EXTRA_CONFIRM_TX_ACTION_BUTTON_TEXT =
             "EXTRA_CONFIRM_TX_ACTION_BUTTON_TEXT"
         private const val EXTRA_SIGNING_PATH = "EXTRA_SIGNING_PATH"
+        private const val EXTRA_REUSED_COIN_SCOPE = "EXTRA_REUSED_COIN_SCOPE"
 
         fun deserializeFrom(intent: Intent) = EstimatedFeeArgs(
             walletId = intent.extras.getStringValue(EXTRA_WALLET_ID),
@@ -122,7 +128,8 @@ data class EstimatedFeeArgs(
             confirmTxActionButtonText = intent.extras.getStringValue(
                 EXTRA_CONFIRM_TX_ACTION_BUTTON_TEXT
             ),
-            signingPath = intent.extras?.parcelable(EXTRA_SIGNING_PATH)
+            signingPath = intent.extras?.parcelable(EXTRA_SIGNING_PATH),
+            reusedCoinScope = intent.extras?.parcelable(EXTRA_REUSED_COIN_SCOPE),
         )
 
         fun deserializeFromFragment(bundle: Bundle) = EstimatedFeeArgs(
@@ -141,7 +148,8 @@ data class EstimatedFeeArgs(
             confirmTxActionButtonText = bundle.getStringValue(
                 EXTRA_CONFIRM_TX_ACTION_BUTTON_TEXT
             ),
-            signingPath = bundle.parcelable(EXTRA_SIGNING_PATH)
+            signingPath = bundle.parcelable(EXTRA_SIGNING_PATH),
+            reusedCoinScope = bundle.parcelable(EXTRA_REUSED_COIN_SCOPE),
         )
     }
 }

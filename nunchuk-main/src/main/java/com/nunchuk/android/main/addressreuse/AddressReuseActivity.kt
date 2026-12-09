@@ -16,6 +16,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.core.base.BaseComposeActivity
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.util.pureBTC
 import com.nunchuk.android.main.R
@@ -106,6 +107,10 @@ class AddressReuseActivity : BaseComposeActivity() {
             isConsolidateFlow = false,
             title = getString(R.string.nc_transaction_new),
             signingPath = signingPath,
+            reusedCoinScope = ReusedCoinScope(
+                coins = params.inputs,
+                spentFromAddresses = params.spentFromAddresses,
+            ),
         )
     }
 

@@ -183,7 +183,8 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
                 context = requireContext(),
                 walletId = args.walletId,
                 inputs = viewModel.getInputsCoins(),
-                amount = binding.totalAmountBTC.tag as Double
+                amount = binding.totalAmountBTC.tag as Double,
+                reusedCoinScope = viewModel.getReusedCoinScope(),
             )
         }
         binding.antiFeeSnipingCheckBox.setOnCheckedChangeListener { _, isChecked ->
@@ -241,7 +242,7 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
         } else {
             bindSubtotal(
                 (viewModel.getOutputAmount() + state.estimatedFee.pureBTC()).coerceAtMost(
-                    args?.availableAmount ?: 0.0
+                    viewModel.getAvailableAmount()
                 )
             )
         }
@@ -331,8 +332,8 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
         navigator.openTransactionConfirmScreen(
             activityContext = requireActivity(),
             walletId = args.walletId,
-            availableAmount = args.availableAmount,
-            txReceipts = args.txReceipts,
+            availableAmount = viewModel.getAvailableAmount(),
+            txReceipts = viewModel.getTxReceipts(),
             privateNote = args.privateNote,
             subtractFeeFromAmount = subtractFeeFromAmount,
             manualFeeRate = manualFeeRate,

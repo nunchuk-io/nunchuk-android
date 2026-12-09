@@ -1174,8 +1174,6 @@
     <string name="nc_address_reuse_intro_multiple">These coins are on addresses that received bitcoin more than once.</string>
     <string name="nc_address_reuse_intro_single_address">These coins are on an address that received bitcoin more than once.</string>
     <string name="nc_address_reuse_intro_single_coin">This coin is on an address you’ve already spent from.</string>
-    <string name="nc_address_reuse_spent_from">Spent from</string>
-    <string name="nc_address_reuse_never_spent_from">Never spent from</string>
     <string name="nc_address_reuse_move_to_new_addresses">Move to new addresses</string>
     <string name="nc_address_reuse_move_to_new_address">Move to a new address</string>
     <string name="nc_address_reuse_dismiss">Dismiss warning, I understand the risk</string>

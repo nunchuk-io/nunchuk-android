@@ -275,6 +275,8 @@ class AddressReuseViewModelTest {
         assertEquals(listOf("a1", "b1"), params.inputs.map { it.txid })
         assertEquals(Amount(300), params.amount)
         assertEquals(listOf(TxInput("a1", 1), TxInput("b1", 1)), params.txInputs)
+        // Customize groups these coins; only "a" was spent from.
+        assertEquals(listOf("a"), params.spentFromAddresses)
         assertFalse(params.isMiniscript)
         assertEquals(params, vm.pendingConsolidate)
         assertEquals(

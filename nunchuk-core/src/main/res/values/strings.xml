@@ -1543,4 +1543,6 @@
     <string name="nc_guest_migration_success_keep">Migrated %1$s to your account.</string>
     <string name="nc_guest_migration_success_delete">Migrated %1$s to your account and removed them from Guest mode.</string>
     <string name="nc_guest_migration_settings_entry">Migrate Guest wallets and keys</string>
+    <string name="nc_address_reuse_spent_from">Spent from</string>
+    <string name="nc_address_reuse_never_spent_from">Never spent from</string>
 </resources>

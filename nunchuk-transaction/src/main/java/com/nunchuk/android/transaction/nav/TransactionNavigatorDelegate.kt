@@ -25,6 +25,7 @@ import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
 import com.nunchuk.android.core.data.model.RollOverWalletParam
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.nfc.RbfType
 import com.nunchuk.android.core.nfc.SweepType
@@ -143,7 +144,8 @@ interface TransactionNavigatorDelegate : TransactionNavigator {
         title: String,
         rollOverWalletParam: RollOverWalletParam?,
         confirmTxActionButtonText: String,
-        signingPath: SigningPath?
+        signingPath: SigningPath?,
+        reusedCoinScope: ReusedCoinScope?,
     ) {
         EstimatedFeeActivity.start(
             activityContext = activityContext,
@@ -160,7 +162,8 @@ interface TransactionNavigatorDelegate : TransactionNavigator {
             title = title,
             rollOverWalletParam = rollOverWalletParam,
             confirmTxActionButtonText = confirmTxActionButtonText,
-            signingPath = signingPath
+            signingPath = signingPath,
+            reusedCoinScope = reusedCoinScope,
         )
     }
 

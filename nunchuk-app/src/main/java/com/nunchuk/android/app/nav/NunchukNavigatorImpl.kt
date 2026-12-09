@@ -66,6 +66,7 @@ import com.nunchuk.android.model.MembershipStage
 import com.nunchuk.android.model.MembershipStep
 import com.nunchuk.android.model.SignatureFlowType
 import com.nunchuk.android.model.SigningPath
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.model.byzantine.GroupWalletType
 import com.nunchuk.android.nav.AppNavigator
@@ -144,13 +145,15 @@ internal class NunchukNavigatorImpl @Inject constructor() : NunchukNavigator,
         txId: String,
         inputs: List<UnspentOutput>,
         amount: Double,
+        reusedCoinScope: ReusedCoinScope?,
     ) {
         val intent = CoinActivity.buildIntent(
             context = context,
             walletId = walletId,
             txId = txId,
             inputs = inputs,
-            amount = amount
+            amount = amount,
+            reusedCoinScope = reusedCoinScope,
         )
         launcher?.launch(intent) ?: context.startActivity(intent)
     }
