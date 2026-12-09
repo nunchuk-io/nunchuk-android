@@ -58,6 +58,13 @@ internal fun ReusedAddressesScreen(
         onDismissClicked = viewModel::onDismissClicked,
         onRetry = viewModel::loadReusedAddresses,
     )
+    if (state.showMoveOptions) {
+        MoveCoinsOptionSheet(
+            onConsolidateClicked = viewModel::onConsolidateSelected,
+            onSeparateClicked = viewModel::onSeparateSelected,
+            onDismiss = viewModel::onMoveOptionsDismissed,
+        )
+    }
 }
 
 @Composable

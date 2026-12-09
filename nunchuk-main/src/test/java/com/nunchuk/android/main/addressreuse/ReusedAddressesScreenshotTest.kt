@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,13 +44,19 @@ class ReusedAddressesScreenshotTest {
         onViewCoinDetail: (UnspentOutput) -> Unit = {},
         onDismissClicked: () -> Unit = {},
     ) {
+        render(name, isDark) {
+            ReusedAddressesContent(
+                state = state,
+                onViewCoinDetail = onViewCoinDetail,
+                onDismissClicked = onDismissClicked,
+            )
+        }
+    }
+
+    private fun render(name: String, isDark: Boolean, content: @Composable () -> Unit) {
         compose.setContent {
             NunchukThemeContent(isDark = isDark) {
-                ReusedAddressesContent(
-                    state = state,
-                    onViewCoinDetail = onViewCoinDetail,
-                    onDismissClicked = onDismissClicked,
-                )
+                Surface(color = MaterialTheme.colorScheme.background) { content() }
             }
         }
         compose.waitForIdle()
@@ -114,4 +123,24 @@ class ReusedAddressesScreenshotTest {
         compose.onNodeWithText("Try again").assertIsDisplayed()
         compose.onAllNodesWithText("No reused addresses").assertCountEquals(0)
     }
+
+    @Test
+    fun moveOptionSheet() {
+        var consolidate = 0
+        var separate = 0
+        render("move-options", isDark = false) {
+            MoveCoinsOptionContent(onConsolidateClicked = { consolidate++ }, onSeparateClicked = { separate++ })
+        }
+        compose.onNodeWithText("Select how to move the coins").assertIsDisplayed()
+        compose.onNodeWithText("Lower fee, fewer transactions.").assertIsDisplayed()
+        compose.onNodeWithText("More private. One migration transaction per reused address.").assertIsDisplayed()
+        compose.onAllNodesWithText("Recommended").assertCountEquals(0)
+        compose.onNodeWithText("Consolidate into 1 address").performClick()
+        compose.onNodeWithText("Move to separate addresses").performClick()
+        assertEquals(1, consolidate)
+        assertEquals(1, separate)
+    }
+
+    @Test
+    fun moveOptionSheetDark() = render("move-options", isDark = true) { MoveCoinsOptionContent() }
 }

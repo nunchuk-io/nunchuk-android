@@ -185,6 +185,7 @@ interface TransactionNavigator {
         outputAmount: Double = 0.0,
         address: String = "",
         subtractFeeFromAmount: Boolean = false,
-        rollOverWalletParam: RollOverWalletParam? = null
+        rollOverWalletParam: RollOverWalletParam? = null,
+        inputs: List<UnspentOutput> = emptyList(),
     )
 }

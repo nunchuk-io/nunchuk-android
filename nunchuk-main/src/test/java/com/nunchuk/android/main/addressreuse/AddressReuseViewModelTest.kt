@@ -1,7 +1,17 @@
 package com.nunchuk.android.main.addressreuse
 
 import androidx.lifecycle.SavedStateHandle
+import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.CoinTag
+import com.nunchuk.android.model.EstimateFeeRates
+import com.nunchuk.android.model.SigningPath
+import com.nunchuk.android.model.TxInput
+import com.nunchuk.android.model.Wallet
+import com.nunchuk.android.type.CoinStatus
+import com.nunchuk.android.usecase.EstimateFeeForSigningPathsUseCase
+import com.nunchuk.android.usecase.EstimateFeeUseCase
+import com.nunchuk.android.usecase.wallet.GetUnusedWalletAddressUseCase
+import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
 import com.nunchuk.android.model.ReusedAddress
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.usecase.addressreuse.GetAddressReuseDismissedUseCase
@@ -12,12 +22,14 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -36,6 +48,10 @@ class AddressReuseViewModelTest {
     private val getAllTags = mockk<GetAllTagsUseCase>()
     private val getDismissed = mockk<GetAddressReuseDismissedUseCase>()
     private val setDismissed = mockk<SetAddressReuseDismissedUseCase>()
+    private val getUnusedAddress = mockk<GetUnusedWalletAddressUseCase>()
+    private val getWallet = mockk<GetWalletDetail2UseCase>()
+    private val estimateFee = mockk<EstimateFeeUseCase>()
+    private val estimateSigningPaths = mockk<EstimateFeeForSigningPathsUseCase>()
     private val dismissed = MutableStateFlow(false)
 
     @Before
@@ -43,6 +59,9 @@ class AddressReuseViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { getDismissed(WALLET_ID) } returns dismissed.map { Result.success(it) }
         coEvery { getAllTags(WALLET_ID) } returns Result.success(listOf(CoinTag(id = 1, name = "#kyc")))
+        coEvery { getUnusedAddress(WALLET_ID) } returns Result.success(listOf(FRESH_ADDRESS, "other"))
+        coEvery { getWallet(WALLET_ID) } returns Result.success(Wallet(id = WALLET_ID))
+        coEvery { estimateFee(Unit) } returns Result.success(EstimateFeeRates(priorityRate = 2000, standardRate = 2000, economicRate = 2000, minimumFee = 2000))
         coEvery { setDismissed(WALLET_ID) } coAnswers {
             dismissed.value = true
             Result.success(Unit)
@@ -62,6 +81,10 @@ class AddressReuseViewModelTest {
             getAllTagsUseCase = getAllTags,
             getAddressReuseDismissedUseCase = getDismissed,
             setAddressReuseDismissedUseCase = setDismissed,
+            getUnusedWalletAddressUseCase = getUnusedAddress,
+            getWalletDetail2UseCase = getWallet,
+            estimateFeeUseCase = estimateFee,
+            estimateFeeForSigningPathsUseCase = estimateSigningPaths,
         )
     }
 
@@ -140,6 +163,10 @@ class AddressReuseViewModelTest {
             getAllTagsUseCase = getAllTags,
             getAddressReuseDismissedUseCase = getDismissed,
             setAddressReuseDismissedUseCase = setDismissed,
+            getUnusedWalletAddressUseCase = getUnusedAddress,
+            getWalletDetail2UseCase = getWallet,
+            estimateFeeUseCase = estimateFee,
+            estimateFeeForSigningPathsUseCase = estimateSigningPaths,
         )
         val events = mutableListOf<AddressReuseEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.event.toList(events) }
@@ -160,7 +187,198 @@ class AddressReuseViewModelTest {
         assertEquals(1, vm.state.value.addresses.size)
     }
 
+
+    private fun coin(id: String, amount: Long, isLocked: Boolean = false, status: CoinStatus = CoinStatus.CONFIRMED) =
+        UnspentOutput(txid = id, vout = 1, amount = Amount(amount), isLocked = isLocked, status = status)
+
+    private fun TestScope.collectEvents(vm: AddressReuseViewModel): MutableList<AddressReuseEvent> {
+        val events = mutableListOf<AddressReuseEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.event.toList(events) }
+        return events
+    }
+
+    @Test
+    fun `move with coins on 2+ addresses shows the option sheet`() = runTest {
+        val vm = viewModel(
+            listOf(
+                ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true),
+                ReusedAddress("b", listOf(coin("b1", 200)), hasSpent = false),
+            )
+        )
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        assertTrue(vm.state.value.showMoveOptions)
+        assertTrue(events.isEmpty())
+        coVerify(exactly = 0) { getUnusedAddress(any()) }
+    }
+
+    @Test
+    fun `move with one movable address skips the sheet and consolidates`() = runTest {
+        val vm = viewModel(
+            listOf(
+                ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50)), hasSpent = true),
+                // Only locked or pending coins: this address does not count.
+                ReusedAddress(
+                    "b",
+                    listOf(coin("b1", 200, isLocked = true), coin("b2", 300, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
+                    hasSpent = false,
+                ),
+            )
+        )
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        assertFalse(vm.state.value.showMoveOptions)
+        val consolidate = events.filterIsInstance<AddressReuseEvent.Consolidate>().single()
+        assertEquals(listOf("a1", "a2"), consolidate.params.inputs.map { it.txid })
+    }
+
+    @Test
+    fun `move with only locked and pending coins reports nothing to move`() = runTest {
+        val vm = viewModel(
+            listOf(
+                ReusedAddress("a", listOf(coin("a1", 100, isLocked = true)), hasSpent = true),
+                ReusedAddress("b", listOf(coin("b1", 200, status = CoinStatus.OUTGOING_PENDING_BROADCAST)), hasSpent = false),
+            )
+        )
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        assertEquals(listOf<AddressReuseEvent>(AddressReuseEvent.NoMovableCoins), events)
+        assertFalse(vm.state.value.showMoveOptions)
+    }
+
+    @Test
+    fun `consolidate moves every movable coin to the first unused address`() = runTest {
+        val vm = viewModel(
+            listOf(
+                ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50, isLocked = true)), hasSpent = true),
+                ReusedAddress(
+                    "b",
+                    listOf(coin("b1", 200), coin("b2", 400, status = CoinStatus.OUTGOING_PENDING_CONFIRMATION)),
+                    hasSpent = false,
+                ),
+            )
+        )
+        val events = collectEvents(vm)
+        vm.onMoveClicked()
+
+        vm.onConsolidateSelected()
+
+        assertFalse(vm.state.value.showMoveOptions)
+        val params = events.filterIsInstance<AddressReuseEvent.Consolidate>().single().params
+        assertEquals(FRESH_ADDRESS, params.address)
+        assertEquals(listOf("a1", "b1"), params.inputs.map { it.txid })
+        assertEquals(Amount(300), params.amount)
+        assertEquals(listOf(TxInput("a1", 1), TxInput("b1", 1)), params.txInputs)
+        assertFalse(params.isMiniscript)
+        assertEquals(params, vm.pendingConsolidate)
+        assertEquals(
+            listOf(AddressReuseEvent.Loading(true), AddressReuseEvent.Loading(false)),
+            events.filterIsInstance<AddressReuseEvent.Loading>(),
+        )
+    }
+
+    @Test
+    fun `consolidate marks a miniscript wallet`() = runTest {
+        coEvery { getWallet(WALLET_ID) } returns Result.success(Wallet(id = WALLET_ID, miniscript = "and(pk(A),older(10))"))
+        val vm = viewModel(listOf(ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true)))
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        assertTrue(events.filterIsInstance<AddressReuseEvent.Consolidate>().single().params.isMiniscript)
+    }
+
+    @Test
+    fun `a fresh address that fails to load shows an error and stays on the list`() = runTest {
+        coEvery { getUnusedAddress(WALLET_ID) } returns Result.failure(IllegalStateException("no address"))
+        val vm = viewModel(listOf(ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true)))
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        assertEquals(
+            listOf(
+                AddressReuseEvent.Loading(true),
+                AddressReuseEvent.Loading(false),
+                AddressReuseEvent.Error("no address"),
+            ),
+            events,
+        )
+        assertNull(vm.pendingConsolidate)
+    }
+
+    @Test
+    fun `separate closes the sheet and emits its event`() = runTest {
+        val vm = viewModel(
+            listOf(
+                ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true),
+                ReusedAddress("b", listOf(coin("b1", 200)), hasSpent = false),
+            )
+        )
+        val events = collectEvents(vm)
+        vm.onMoveClicked()
+
+        vm.onSeparateSelected()
+
+        assertFalse(vm.state.value.showMoveOptions)
+        assertEquals(listOf<AddressReuseEvent>(AddressReuseEvent.MoveToSeparateAddresses), events)
+        coVerify(exactly = 0) { getUnusedAddress(any()) }
+    }
+
+    @Test
+    fun `signing paths are counted for the consolidation inputs with the fee subtracted`() = runTest {
+        val path = SigningPath(listOf(listOf(0)))
+        val captured = slot<EstimateFeeForSigningPathsUseCase.Params>()
+        coEvery { estimateSigningPaths(capture(captured)) } returns Result.success(listOf(path to Amount(150)))
+        val vm = viewModel(listOf(ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 200)), hasSpent = true)))
+        val params = ConsolidateParams(FRESH_ADDRESS, listOf(coin("a1", 100), coin("a2", 200)), isMiniscript = true)
+
+        assertEquals(1, vm.countConsolidateSigningPaths(params))
+
+        assertEquals(path, vm.signingPath)
+        with(captured.captured) {
+            assertEquals(WALLET_ID, walletId)
+            assertEquals(mapOf(FRESH_ADDRESS to Amount(300)), outputs)
+            assertEquals(listOf(TxInput("a1", 1), TxInput("a2", 1)), inputs)
+            assertTrue(subtractFeeFromAmount)
+            assertEquals(Amount(2000), feeRate)
+        }
+
+        coEvery { estimateSigningPaths(any()) } returns Result.success(listOf(path to Amount(1), path to Amount(2)))
+        assertEquals(2, vm.countConsolidateSigningPaths(params))
+        assertNull(vm.signingPath)
+    }
+
+    @Test
+    fun `a restored view model still has the pending consolidation`() {
+        val params = ConsolidateParams(FRESH_ADDRESS, listOf(coin("a1", 100)), isMiniscript = true)
+        val handle = SavedStateHandle(
+            mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID, "pending_consolidate" to params)
+        )
+        coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(emptyList())
+        val vm = AddressReuseViewModel(
+            savedStateHandle = handle,
+            getReusedAddressesUseCase = getReusedAddresses,
+            getAllTagsUseCase = getAllTags,
+            getAddressReuseDismissedUseCase = getDismissed,
+            setAddressReuseDismissedUseCase = setDismissed,
+            getUnusedWalletAddressUseCase = getUnusedAddress,
+            getWalletDetail2UseCase = getWallet,
+            estimateFeeUseCase = estimateFee,
+            estimateFeeForSigningPathsUseCase = estimateSigningPaths,
+        )
+
+        assertEquals(params, vm.pendingConsolidate)
+    }
+
     private companion object {
         const val WALLET_ID = "wallet-1"
+        const val FRESH_ADDRESS = "tb1qfresh"
     }
 }

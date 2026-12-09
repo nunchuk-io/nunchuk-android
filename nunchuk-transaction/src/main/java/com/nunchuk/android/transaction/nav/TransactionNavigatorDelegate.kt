@@ -335,6 +335,7 @@ interface TransactionNavigatorDelegate : TransactionNavigator {
         address: String,
         subtractFeeFromAmount: Boolean,
         rollOverWalletParam: RollOverWalletParam?,
+        inputs: List<UnspentOutput>,
     ) {
         AddReceiptActivity.selectMiniscriptSigningPath(
             activityContext = activityContext,
@@ -344,7 +345,8 @@ interface TransactionNavigatorDelegate : TransactionNavigator {
             outputAmount = outputAmount,
             address = address,
             subtractFeeFromAmount = subtractFeeFromAmount,
-            rollOverWalletParam = rollOverWalletParam
+            rollOverWalletParam = rollOverWalletParam,
+            inputs = inputs,
         )
     }
 }

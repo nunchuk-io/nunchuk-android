@@ -1181,4 +1181,10 @@
     <string name="nc_address_reuse_dismiss">Dismiss warning, I understand the risk</string>
     <string name="nc_address_reuse_empty_title">No reused addresses</string>
     <string name="nc_address_reuse_empty_desc">No coins in this wallet are on an address that received bitcoin more than once.</string>
+    <string name="nc_address_reuse_move_options_title">Select how to move the coins</string>
+    <string name="nc_address_reuse_consolidate">Consolidate into 1 address</string>
+    <string name="nc_address_reuse_consolidate_desc">Lower fee, fewer transactions.</string>
+    <string name="nc_address_reuse_separate">Move to separate addresses</string>
+    <string name="nc_address_reuse_separate_desc">More private. One migration transaction per reused address.</string>
+    <string name="nc_address_reuse_no_movable_coins">The coins on reused addresses are locked or already in a pending transaction.</string>
 </resources>

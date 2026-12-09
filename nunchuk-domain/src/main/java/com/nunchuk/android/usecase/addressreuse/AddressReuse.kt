@@ -47,3 +47,9 @@ fun shouldShowAddressReuseBanner(
 ): Boolean = !isDismissed &&
     supportsAddressReuseCheck(addressType, walletType) &&
     reusedAddresses.any { address -> address.unspentOutputs.any { it.isMovableReusedCoin } }
+
+/** The reused addresses with only their movable coins; addresses left without one are dropped. */
+fun List<ReusedAddress>.withMovableCoins(): List<ReusedAddress> = mapNotNull { address ->
+    address.copy(unspentOutputs = address.unspentOutputs.filter { it.isMovableReusedCoin })
+        .takeIf { it.unspentOutputs.isNotEmpty() }
+}

@@ -10,6 +10,7 @@ import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.shouldShowAddressReuseBanner
 import com.nunchuk.android.usecase.addressreuse.sortedForDisplay
 import com.nunchuk.android.usecase.addressreuse.supportsAddressReuseCheck
+import com.nunchuk.android.usecase.addressreuse.withMovableCoins
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -133,5 +134,19 @@ class AddressReuseLogicTest {
             address("b", false, coin("3", status = CoinStatus.INCOMING_PENDING_CONFIRMATION)),
         )
         assertTrue(show(addresses = mixed))
+    }
+
+    @Test
+    fun `movable coins drop locked and pending coins and the addresses left empty`() {
+        val addresses = listOf(
+            address("a", true, coin("1", isLocked = true), coin("2")),
+            address("b", false, coin("3", status = CoinStatus.OUTGOING_PENDING_BROADCAST), coin("4", isLocked = true)),
+            address("c", false, coin("5", status = CoinStatus.INCOMING_PENDING_CONFIRMATION)),
+        )
+
+        val movable = addresses.withMovableCoins()
+
+        assertEquals(listOf("a", "c"), movable.map { it.address })
+        assertEquals(listOf("2", "5"), movable.flatMap { it.unspentOutputs }.map { it.txid })
     }
 }

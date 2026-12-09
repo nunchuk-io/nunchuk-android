@@ -174,6 +174,8 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                 )
             ),
             subtractFeeFromAmount = args.subtractFeeFromAmount,
+            // The signing-path picker counts the paths of the coins the spend will use.
+            inputs = if (args.type == AddReceiptType.SELECT_PATH) args.inputs else emptyList(),
         )
         observerSweepSatscard(sweepSatscardViewModel, nfcViewModel) { args.walletId }
         flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_SATSCARD_SWEEP_SLOT }) {
@@ -868,6 +870,7 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
             address: String = "",
             subtractFeeFromAmount: Boolean = false,
             rollOverWalletParam: RollOverWalletParam?,
+            inputs: List<UnspentOutput> = emptyList(),
         ) {
             launcher.launch(
                 Intent(activityContext, AddReceiptActivity::class.java).apply {
@@ -879,7 +882,8 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                             outputAmount = outputAmount,
                             address = address,
                             subtractFeeFromAmount = subtractFeeFromAmount,
-                            rollOverWalletParam = rollOverWalletParam
+                            rollOverWalletParam = rollOverWalletParam,
+                            inputs = inputs,
                         ).buildBundle()
                     )
                 }
