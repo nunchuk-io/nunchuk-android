@@ -54,6 +54,9 @@ interface SettingRepository {
     val firstCreateEmail: Flow<String>
     val hasWalletInGuestMode: Flow<Boolean>
     val walletBannerStatesFlow: Flow<List<WalletBannerState>>
+
+    /** Wallets whose address-reuse warning the user dismissed on this device. */
+    val addressReuseDismissedWalletIds: Flow<Set<String>>
     suspend fun setSyncEnable(isEnable: Boolean)
     suspend fun setQrDensity(density: Int)
     suspend fun markSyncRoomSuccess()
@@ -88,6 +91,7 @@ interface SettingRepository {
     suspend fun getWalletBannerState(walletId: String): BannerState?
     suspend fun removeWalletBannerState(walletId: String)
     suspend fun updateWalletBannerState(walletId: String, newState: BannerState)
+    suspend fun addAddressReuseDismissedWalletId(walletId: String)
     suspend fun setUserWalletConfigsSetup(configsJson: String)
     fun getUserWalletConfigsSetup(): Flow<String>
 }

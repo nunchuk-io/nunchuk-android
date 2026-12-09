@@ -40,6 +40,7 @@ import com.nunchuk.android.core.util.PrimaryOwnerFlow
 import com.nunchuk.android.core.util.RollOverWalletFlow
 import com.nunchuk.android.core.util.overrideActivityTransitionCompat
 import com.nunchuk.android.main.MainActivity
+import com.nunchuk.android.main.addressreuse.AddressReuseActivity
 import com.nunchuk.android.main.MainComposeActivity
 import com.nunchuk.android.main.components.tabs.services.emergencylockdown.EmergencyLockdownActivity
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.InheritancePlanningActivity
@@ -180,6 +181,15 @@ internal class NunchukNavigatorImpl @Inject constructor() : NunchukNavigator,
             walletId = walletId,
             flowInfo = flowInfo
         )
+    }
+
+    override fun openAddressReuseScreen(
+        activityContext: Context,
+        walletId: String,
+        launcher: ActivityResultLauncher<Intent>?,
+    ) {
+        val intent = AddressReuseActivity.buildIntent(activityContext, walletId)
+        launcher?.launch(intent) ?: activityContext.startActivity(intent)
     }
 
     override fun openReferralScreen(activityContext: Context, args: ReferralArgs) {

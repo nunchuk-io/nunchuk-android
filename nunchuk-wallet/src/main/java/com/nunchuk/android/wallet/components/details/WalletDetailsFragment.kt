@@ -55,6 +55,7 @@ import com.nunchuk.android.core.util.openSelectFileChooser
 import com.nunchuk.android.core.util.pureBTC
 import com.nunchuk.android.core.util.showOrHideLoading
 import com.nunchuk.android.core.util.showSuccess
+import com.nunchuk.android.nav.EXTRA_ADDRESS_REUSE_DISMISSED
 import com.nunchuk.android.nav.args.BackUpWalletArgs
 import com.nunchuk.android.nav.args.BackUpWalletType
 import com.nunchuk.android.nav.args.ClaimArgs
@@ -104,6 +105,15 @@ class WalletDetailsFragment : BaseShareSaveFileFragment<FragmentWalletDetailBind
             }
         }
 
+    private val addressReuseLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == Activity.RESULT_OK &&
+                it.data?.getBooleanExtra(EXTRA_ADDRESS_REUSE_DISMISSED, false) == true
+            ) {
+                showSuccess(message = getString(R.string.nc_address_reuse_warning_dismissed))
+            }
+        }
+
     override fun initializeBinding(
         inflater: LayoutInflater, container: ViewGroup?,
     ): FragmentWalletDetailBinding =
@@ -136,6 +146,13 @@ class WalletDetailsFragment : BaseShareSaveFileFragment<FragmentWalletDetailBind
                 },
                 onViewCoin = {
                     navigator.openCoinList(context = requireContext(), walletId = args.walletId)
+                },
+                onViewReusedAddresses = {
+                    navigator.openAddressReuseScreen(
+                        activityContext = requireActivity(),
+                        walletId = args.walletId,
+                        launcher = addressReuseLauncher,
+                    )
                 },
                 onSpendable = {
                     navigator.openCoinList(context = requireContext(), walletId = args.walletId)

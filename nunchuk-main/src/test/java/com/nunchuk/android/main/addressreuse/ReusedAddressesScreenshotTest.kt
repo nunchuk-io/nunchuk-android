@@ -1,0 +1,117 @@
+package com.nunchuk.android.main.addressreuse
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
+import com.nunchuk.android.compose.NunchukThemeContent
+import com.nunchuk.android.model.UnspentOutput
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Renders the reused-address list variants (light and dark) to `build/address-reuse-screens/` for
+ * comparison with the design, and checks the CTAs each variant shows.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w375dp-h812dp-xxhdpi")
+class ReusedAddressesScreenshotTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val outDir = File("build/address-reuse-screens").apply { mkdirs() }
+
+    private fun capture(
+        name: String,
+        state: AddressReuseUiState,
+        isDark: Boolean = false,
+        onViewCoinDetail: (UnspentOutput) -> Unit = {},
+        onDismissClicked: () -> Unit = {},
+    ) {
+        compose.setContent {
+            NunchukThemeContent(isDark = isDark) {
+                ReusedAddressesContent(
+                    state = state,
+                    onViewCoinDetail = onViewCoinDetail,
+                    onDismissClicked = onDismissClicked,
+                )
+            }
+        }
+        compose.waitForIdle()
+        val view = compose.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File(outDir, "$name${if (isDark) "-dark" else ""}.png").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private val multiple = AddressReuseUiState(addresses = previewAddresses, tags = previewTags, isLoaded = true)
+    private val singleAddress = AddressReuseUiState(addresses = previewAddresses.drop(1), isLoaded = true)
+    private val singleCoin = AddressReuseUiState(addresses = previewAddresses.take(1), isLoaded = true)
+
+    @Test
+    fun multipleAddresses() {
+        var dismissed = 0
+        capture("multiple-addresses", multiple, onDismissClicked = { dismissed++ })
+        compose.onNodeWithText("These coins are on addresses that received bitcoin more than once.").assertIsDisplayed()
+        compose.onNodeWithText("Spent from").assertIsDisplayed()
+        compose.onNodeWithText("Never spent from").assertIsDisplayed()
+        compose.onNodeWithText("Move to new addresses").assertIsDisplayed()
+        compose.onNodeWithText("Dismiss warning, I understand the risk").performClick()
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun multipleAddressesDark() = capture("multiple-addresses", multiple, isDark = true)
+
+    @Test
+    fun singleAddress() {
+        capture("single-address", singleAddress)
+        compose.onNodeWithText("These coins are on an address that received bitcoin more than once.").assertIsDisplayed()
+        compose.onNodeWithText("Move to a new address").assertIsDisplayed()
+    }
+
+    @Test fun singleAddressDark() = capture("single-address", singleAddress, isDark = true)
+
+    @Test
+    fun singleCoin() {
+        capture("single-coin", singleCoin)
+        compose.onNodeWithText("This coin is on an address you’ve already spent from.").assertIsDisplayed()
+    }
+
+    @Test
+    fun dismissedHidesDismiss() {
+        capture("dismissed", multiple.copy(isDismissed = true))
+        compose.onNodeWithText("Move to new addresses").assertIsDisplayed()
+        compose.onAllNodesWithText("Dismiss warning, I understand the risk").assertCountEquals(0)
+    }
+
+    @Test
+    fun empty() {
+        capture("empty", AddressReuseUiState(isLoaded = true))
+        compose.onNodeWithText("No reused addresses").assertIsDisplayed()
+        compose.onAllNodesWithText("Move to new addresses").assertCountEquals(0)
+    }
+
+    @Test fun emptyDark() = capture("empty", AddressReuseUiState(isLoaded = true), isDark = true)
+
+    @Test
+    fun loadError() {
+        capture("load-error", AddressReuseUiState(isLoaded = true, loadError = "Something went wrong"))
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+        compose.onAllNodesWithText("No reused addresses").assertCountEquals(0)
+    }
+}

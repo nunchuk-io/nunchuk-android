@@ -45,6 +45,7 @@ import com.nunchuk.android.listener.TransactionListener
 import com.nunchuk.android.manager.AssistedWalletManager
 import com.nunchuk.android.model.ConnectionStatusHelper
 import com.nunchuk.android.model.HistoryPeriod
+import com.nunchuk.android.model.ReusedAddress
 import com.nunchuk.android.model.RoomWallet
 import com.nunchuk.android.model.SingleSigner
 import com.nunchuk.android.model.Transaction
@@ -76,6 +77,10 @@ import com.nunchuk.android.usecase.SaveLocalFileUseCase
 import com.nunchuk.android.usecase.SendSignerPassphraseUseCase
 import com.nunchuk.android.usecase.SetGroupWalletLastReadMessageUseCase
 import com.nunchuk.android.usecase.SetSelectedWalletUseCase
+import com.nunchuk.android.usecase.addressreuse.GetAddressReuseDismissedUseCase
+import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
+import com.nunchuk.android.usecase.addressreuse.shouldShowAddressReuseBanner
+import com.nunchuk.android.usecase.addressreuse.supportsAddressReuseCheck
 import com.nunchuk.android.usecase.byzantine.GetGroupUseCase
 import com.nunchuk.android.usecase.coin.GetAllCoinUseCase
 import com.nunchuk.android.usecase.free.groupwallet.AcceptReplaceGroupUseCase
@@ -171,6 +176,8 @@ internal class WalletDetailsViewModel @Inject constructor(
     private val getLiquidAssetIdsUseCase: GetLiquidAssetIdsUseCase,
     private val getLiquidNetworkStatusUseCase: GetLiquidNetworkStatusUseCase,
     private val sendSignerPassphraseUseCase: SendSignerPassphraseUseCase,
+    private val getReusedAddressesUseCase: GetReusedAddressesUseCase,
+    private val getAddressReuseDismissedUseCase: GetAddressReuseDismissedUseCase,
 ) : NunchukViewModel<WalletDetailsState, WalletDetailsEvent>() {
     private val args: WalletDetailsFragmentArgs =
         WalletDetailsFragmentArgs.fromSavedStateHandle(savedStateHandle)
@@ -184,6 +191,9 @@ internal class WalletDetailsViewModel @Inject constructor(
     override val initialState = WalletDetailsState()
 
     private var syncWalletJob: Job? = null
+    private var addressReuseJob: Job? = null
+    private var reusedAddresses: List<ReusedAddress> = emptyList()
+    private var isAddressReuseDismissed = false
 
     init {
         viewModelScope.launch {
@@ -326,10 +336,45 @@ internal class WalletDetailsViewModel @Inject constructor(
                 delay(60000)
             }
         }
+        viewModelScope.launch {
+            getAddressReuseDismissedUseCase(args.walletId).collect { result ->
+                isAddressReuseDismissed = result.getOrDefault(false)
+                updateAddressReuseBanner()
+            }
+        }
         getGroupWalletMessageUnreadCount()
         listenGroupWalletReplace()
         getWalletBannerState()
         checkClaimWallet()
+    }
+
+    private fun checkAddressReuse(wallet: Wallet) {
+        addressReuseJob?.cancel()
+        if (!supportsAddressReuseCheck(wallet.addressType, wallet.walletType)) {
+            reusedAddresses = emptyList()
+            updateAddressReuseBanner()
+            return
+        }
+        addressReuseJob = viewModelScope.launch {
+            getReusedAddressesUseCase(args.walletId)
+                .onSuccess { reusedAddresses = it }
+                .onFailure { Timber.e(it, "Failed to load reused addresses") }
+            updateAddressReuseBanner()
+        }
+    }
+
+    private fun updateAddressReuseBanner() {
+        val wallet = getWallet()
+        updateState {
+            copy(
+                showAddressReuseBanner = shouldShowAddressReuseBanner(
+                    isDismissed = isAddressReuseDismissed,
+                    addressType = wallet.addressType,
+                    walletType = wallet.walletType,
+                    reusedAddresses = reusedAddresses,
+                )
+            )
+        }
     }
 
     private fun checkClaimWallet() {
@@ -537,6 +582,7 @@ internal class WalletDetailsViewModel @Inject constructor(
                         )
                     }
                     ensureLiquidPassphrase(it.wallet)
+                    checkAddressReuse(it.wallet)
                     if (it.wallet.needsPassphrase) {
                         event(Loading(false))
                         return@collect

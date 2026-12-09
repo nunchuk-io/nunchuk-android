@@ -1,0 +1,49 @@
+package com.nunchuk.android.usecase.addressreuse
+
+import com.nunchuk.android.model.ReusedAddress
+import com.nunchuk.android.model.UnspentOutput
+import com.nunchuk.android.type.AddressType
+import com.nunchuk.android.type.CoinStatus
+import com.nunchuk.android.type.WalletType
+
+/** An unconfirmed coin has no block time yet; it is the newest one. */
+private val UnspentOutput.sortTime: Long
+    get() = if (time > 0L) time else Long.MAX_VALUE
+
+/** Coins already spent by a transaction that is waiting to be signed, broadcast or confirmed. */
+val UnspentOutput.isInPendingTransaction: Boolean
+    get() = status == CoinStatus.OUTGOING_PENDING_SIGNATURES ||
+        status == CoinStatus.OUTGOING_PENDING_BROADCAST ||
+        status == CoinStatus.OUTGOING_PENDING_CONFIRMATION
+
+/** A coin the user can still move: not locked and not already in a pending transaction. */
+val UnspentOutput.isMovableReusedCoin: Boolean
+    get() = !isLocked && !isInPendingTransaction
+
+/**
+ * Display order: addresses already spent from come first, then by their newest coin.
+ * Coins inside an address are newest first.
+ */
+fun List<ReusedAddress>.sortedForDisplay(): List<ReusedAddress> =
+    map { address -> address.copy(unspentOutputs = address.unspentOutputs.sortedByDescending { it.sortTime }) }
+        .sortedWith(
+            compareByDescending<ReusedAddress> { it.hasSpent }
+                .thenByDescending { address -> address.unspentOutputs.maxOfOrNull { it.sortTime } ?: 0L }
+        )
+
+/** The lib skips Taproot wallets; Liquid wallets have no reuse check either. */
+fun supportsAddressReuseCheck(addressType: AddressType, walletType: WalletType): Boolean =
+    addressType != AddressType.TAPROOT && walletType != WalletType.LIQUID
+
+/**
+ * The address-reuse banner shows while the warning is not dismissed, the wallet supports the check,
+ * and at least one coin on a reused address can still be moved.
+ */
+fun shouldShowAddressReuseBanner(
+    isDismissed: Boolean,
+    addressType: AddressType,
+    walletType: WalletType,
+    reusedAddresses: List<ReusedAddress>,
+): Boolean = !isDismissed &&
+    supportsAddressReuseCheck(addressType, walletType) &&
+    reusedAddresses.any { address -> address.unspentOutputs.any { it.isMovableReusedCoin } }

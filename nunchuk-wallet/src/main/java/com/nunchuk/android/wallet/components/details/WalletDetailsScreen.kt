@@ -43,6 +43,7 @@ internal fun WalletDetailsScreen(
     onSend: () -> Unit,
     onReceive: () -> Unit,
     onViewCoin: () -> Unit,
+    onViewReusedAddresses: () -> Unit,
     onSpendable: () -> Unit,
     onTransactionClick: (com.nunchuk.android.model.Transaction) -> Unit,
     onClaimInheritance: () -> Unit,
@@ -202,6 +203,11 @@ internal fun WalletDetailsScreen(
                     nearestTimeLock = state.nearestTimeLock,
                     currentBlock = state.currentBlock,
                     onViewCoins = onViewCoin,
+                )
+
+                AddressReuseWarningBanner(
+                    isVisible = state.showAddressReuseBanner,
+                    onViewCoins = onViewReusedAddresses,
                 )
 
                 Box(

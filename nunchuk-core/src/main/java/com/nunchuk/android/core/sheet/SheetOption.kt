@@ -192,4 +192,7 @@ object SheetOptionType {
 
     // Pick which Trezor key of the wallet verifies an address
     const val TYPE_SELECT_TREZOR_SIGNER = 112
+
+    // Wallet config > More: list the coins on reused addresses
+    const val TYPE_CHECK_REUSED_ADDRESSES = 113
 }

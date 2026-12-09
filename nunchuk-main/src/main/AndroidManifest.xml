@@ -74,6 +74,11 @@
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:name=".addressreuse.AddressReuseActivity"
+            android:screenOrientation="portrait"
+            android:theme="@style/NunchukNoActionBar.Light" />
+
+        <activity
             android:name=".groupwallet.join.UnableJoinGroupWalletActivity"
             android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
