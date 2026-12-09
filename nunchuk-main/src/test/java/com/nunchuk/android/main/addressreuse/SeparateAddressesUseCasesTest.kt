@@ -17,6 +17,7 @@ import com.nunchuk.android.usecase.addressreuse.ConsolidateServerException
 import com.nunchuk.android.usecase.addressreuse.CreateConsolidateTransactionsUseCase
 import com.nunchuk.android.usecase.addressreuse.DraftConsolidateTransactionsUseCase
 import com.nunchuk.android.usecase.addressreuse.EstimateConsolidateFeeForSigningPathsUseCase
+import com.nunchuk.android.usecase.addressreuse.GetConsolidateAddressUseCase
 import com.nunchuk.android.usecase.addressreuse.SeparateTransactionsSummary
 import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
 import io.mockk.Runs
@@ -65,8 +66,8 @@ class SeparateAddressesUseCasesTest {
 
     /**
      * Address "a" (spent from): a1 plus a locked a2. Address "b": b1. Address "c": only a coin already in
-     * a pending transaction. The wallet's unused addresses include the reused "a", which must not be a
-     * destination, and one fresh address; a second one is derived.
+     * a pending transaction. The wallet has issued receive addresses up to index 4 ("issued", unused but
+     * maybe shared), so the destinations are derived from index 5 on.
      */
     private val reused = listOf(
         ReusedAddress("a", listOf(coin("a1", 750_000), coin("a2", 10_000, isLocked = true)), hasSpent = true),
@@ -80,8 +81,23 @@ class SeparateAddressesUseCasesTest {
         every { nativeSdk.getWallet(WALLET_ID) } returns Wallet(id = WALLET_ID)
         every { nativeSdk.getTransactionHistory(WALLET_ID, any(), 0) } returns emptyList()
         every { nativeSdk.getReusedAddresses(WALLET_ID, any()) } returns reused
-        every { nativeSdk.getAddresses(WALLET_ID, false, false) } returns listOf("a", "fresh1")
-        every { nativeSdk.newAddress(WALLET_ID, false) } returns "fresh2"
+        every { nativeSdk.getAddresses(WALLET_ID, true, false) } returns listOf("a", "b", "c")
+        every { nativeSdk.getAddresses(WALLET_ID, false, false) } returns listOf("issued")
+        every { nativeSdk.getAddressIndex(WALLET_ID, "c") } returns 3
+        every { nativeSdk.getAddressIndex(WALLET_ID, "issued") } returns 4
+        every { nativeSdk.getAddressByIndex(any(), any(), any()) } answers {
+            (secondArg<Int>()..thirdArg<Int>()).map { derivedAt(it) }
+        }
+    }
+
+    /** The receive address at [index]: fresh1, fresh2, fresh3 right after the issued ones. */
+    private var derivedAt: (Int) -> String = { index ->
+        when (index) {
+            5 -> "fresh1"
+            6 -> "fresh2"
+            7 -> "fresh3"
+            else -> "derived$index"
+        }
     }
 
     private fun stubCreate(result: List<Transaction> = transactions) {
@@ -221,17 +237,13 @@ class SeparateAddressesUseCasesTest {
     @Test
     fun `the draft and the create that follows use the same destinations`() = runTest {
         stubCreate()
-        // The first draft derives fresh2; from then on it is one of the wallet's unused addresses.
-        every { nativeSdk.newAddress(WALLET_ID, false) } answers {
-            every { nativeSdk.getAddresses(WALLET_ID, false, false) } returns listOf("a", "fresh1", "fresh2")
-            "fresh2"
-        }
 
         draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
         draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
         create(params(isAssisted = false)).getOrThrow()
 
-        verify(exactly = 1) { nativeSdk.newAddress(any(), any()) }
+        // Nothing is derived into the wallet, so reviewing again doesn't use up receive addresses.
+        verify(exactly = 0) { nativeSdk.newAddress(any(), any()) }
         verify(exactly = 2) { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh2" to Amount(500_000)), listOf(TxInput("b1", 0)), any(), true, "", false, null) }
         verifyCreated("fresh1", 750_000, "a1")
         verifyCreated("fresh2", 500_000, "b1")
@@ -363,8 +375,6 @@ class SeparateAddressesUseCasesTest {
             Transaction(txId = "earlier-move", outputs = listOf(TxOutput("fresh1", Amount(1_000))), status = TransactionStatus.PENDING_SIGNATURES),
             Transaction(txId = "old", outputs = listOf(TxOutput("fresh2", Amount(1_000))), status = TransactionStatus.CONFIRMED),
         )
-        every { nativeSdk.getAddresses(WALLET_ID, false, false) } returns listOf("a", "fresh1", "fresh2")
-        every { nativeSdk.newAddress(WALLET_ID, false) } returns "fresh3"
         every { nativeSdk.draftTransaction(WALLET_ID, any(), any(), any(), any(), any(), any(), any()) } returns transactions[0]
 
         draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
@@ -377,7 +387,6 @@ class SeparateAddressesUseCasesTest {
     @Test
     fun `each address keeps its destination when the display order changes`() = runTest {
         stubCreate()
-        every { nativeSdk.getAddresses(WALLET_ID, false, false) } returns listOf("fresh1", "fresh2")
         every { nativeSdk.draftTransaction(WALLET_ID, any(), any(), any(), any(), any(), any(), any()) } returns transactions[0]
         // b's coin is unconfirmed, so b is shown first; once it confirms, a comes first.
         val unconfirmed = listOf(
@@ -403,13 +412,91 @@ class SeparateAddressesUseCasesTest {
         val error = draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).exceptionOrNull()
 
         assertEquals("Escrow wallet has a single address", error?.message)
-        verify(exactly = 0) { nativeSdk.newAddress(any(), any()) }
+        verify(exactly = 0) { nativeSdk.getAddressByIndex(any(), any(), any()) }
     }
 
     @Test
-    fun `deriving gives up when every new address is already taken`() = runTest {
+    fun `the destinations come right after the highest issued index, never an issued address`() = runTest {
         stubCreate()
-        every { nativeSdk.newAddress(WALLET_ID, false) } returns "a"
+
+        draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
+
+        verify { nativeSdk.getAddressByIndex(any(), 5, any()) }
+        verify(exactly = 0) { nativeSdk.getAddressByIndex(any(), less(5), any()) }
+        verify(exactly = 0) { nativeSdk.draftTransaction(WALLET_ID, match { "issued" in it }, any(), any(), any(), any(), any(), any()) }
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh1" to Amount(750_000)), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a wallet that has issued no receive address starts at index 0`() = runTest {
+        stubCreate()
+        every { nativeSdk.getAddresses(WALLET_ID, any(), false) } returns emptyList()
+        derivedAt = { index -> if (index == 0) "fresh1" else if (index == 1) "fresh2" else "derived$index" }
+
+        draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
+
+        verify { nativeSdk.getAddressByIndex(any(), 0, any()) }
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh1" to Amount(750_000)), any(), any(), any(), any(), any(), any()) }
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh2" to Amount(500_000)), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a derived address that is reused is skipped`() = runTest {
+        stubCreate()
+        // An emptied reused address past the issued ones (e.g. a coin received at a derived address).
+        every { nativeSdk.getReusedAddresses(WALLET_ID, any()) } returns reused + ReusedAddress("fresh1", emptyList(), hasSpent = true)
+        every { nativeSdk.draftTransaction(WALLET_ID, any(), any(), any(), any(), any(), any(), any()) } returns transactions[0]
+
+        draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
+
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh2" to Amount(750_000)), listOf(TxInput("a1", 0)), any(), true, "", false, null) }
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh3" to Amount(500_000)), listOf(TxInput("b1", 0)), any(), true, "", false, null) }
+    }
+
+    @Test
+    fun `deriving goes on past one chunk when many addresses are taken`() = runTest {
+        stubCreate()
+        val paidByPending = listOf("fresh1", "fresh2") + (8..30).map { "derived$it" }
+        every { nativeSdk.getTransactionHistory(WALLET_ID, any(), 0) } returns listOf(
+            Transaction(txId = "pending", outputs = paidByPending.map { TxOutput(it, Amount(1_000)) }, status = TransactionStatus.READY_TO_BROADCAST),
+        )
+        every { nativeSdk.draftTransaction(WALLET_ID, any(), any(), any(), any(), any(), any(), any()) } returns transactions[0]
+
+        draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
+
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh3" to Amount(750_000)), any(), any(), any(), any(), any(), any()) }
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("derived31" to Amount(500_000)), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `consolidate's address follows the same rule and derives nothing into the wallet`() = runTest {
+        stubCreate()
+        every { nativeSdk.getTransactionHistory(WALLET_ID, any(), 0) } returns listOf(
+            Transaction(txId = "earlier-move", outputs = listOf(TxOutput("fresh1", Amount(1_000))), status = TransactionStatus.PENDING_CONFIRMATION),
+        )
+        every { nativeSdk.getReusedAddresses(WALLET_ID, true) } returns reused + ReusedAddress("fresh2", emptyList(), hasSpent = true)
+        val getConsolidateAddress = GetConsolidateAddressUseCase(dispatcher, nativeSdk)
+
+        assertEquals("fresh3", getConsolidateAddress(WALLET_ID).getOrThrow())
+        assertEquals("fresh3", getConsolidateAddress(WALLET_ID).getOrThrow())
+        verify(exactly = 0) { nativeSdk.newAddress(any(), any()) }
+        verify(exactly = 0) { nativeSdk.getAddressByIndex(any(), less(5), any()) }
+    }
+
+    @Test
+    fun `consolidate refuses an escrow wallet`() = runTest {
+        stubCreate()
+        every { nativeSdk.getWallet(WALLET_ID) } returns Wallet(id = WALLET_ID, escrow = true)
+
+        val error = GetConsolidateAddressUseCase(dispatcher, nativeSdk)(WALLET_ID).exceptionOrNull()
+
+        assertEquals("Escrow wallet has a single address", error?.message)
+    }
+
+    @Test
+    fun `deriving gives up when no address can be derived`() = runTest {
+        stubCreate()
+        every { nativeSdk.getAddressByIndex(any(), any(), any()) } returns emptyList()
 
         val error = draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).exceptionOrNull()
 

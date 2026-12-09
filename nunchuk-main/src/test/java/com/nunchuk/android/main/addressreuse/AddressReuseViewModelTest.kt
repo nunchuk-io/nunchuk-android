@@ -14,7 +14,7 @@ import com.nunchuk.android.model.Wallet
 import com.nunchuk.android.type.CoinStatus
 import com.nunchuk.android.usecase.EstimateFeeForSigningPathsUseCase
 import com.nunchuk.android.usecase.EstimateFeeUseCase
-import com.nunchuk.android.usecase.wallet.GetUnusedWalletAddressUseCase
+import com.nunchuk.android.usecase.addressreuse.GetConsolidateAddressUseCase
 import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
 import com.nunchuk.android.model.ReusedAddress
 import com.nunchuk.android.model.UnspentOutput
@@ -57,7 +57,7 @@ class AddressReuseViewModelTest {
     private val getAllTags = mockk<GetAllTagsUseCase>()
     private val getDismissed = mockk<GetAddressReuseDismissedUseCase>()
     private val setDismissed = mockk<SetAddressReuseDismissedUseCase>()
-    private val getUnusedAddress = mockk<GetUnusedWalletAddressUseCase>()
+    private val getConsolidateAddress = mockk<GetConsolidateAddressUseCase>()
     private val getWallet = mockk<GetWalletDetail2UseCase>()
     private val estimateFee = mockk<EstimateFeeUseCase>()
     private val estimateSigningPaths = mockk<EstimateFeeForSigningPathsUseCase>()
@@ -72,7 +72,7 @@ class AddressReuseViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { getDismissed(WALLET_ID) } returns dismissed.map { Result.success(it) }
         coEvery { getAllTags(WALLET_ID) } returns Result.success(listOf(CoinTag(id = 1, name = "#kyc")))
-        coEvery { getUnusedAddress(WALLET_ID) } returns Result.success(listOf(FRESH_ADDRESS, "other"))
+        coEvery { getConsolidateAddress(WALLET_ID) } returns Result.success(FRESH_ADDRESS)
         coEvery { getWallet(WALLET_ID) } returns Result.success(Wallet(id = WALLET_ID))
         coEvery { estimateFee(Unit) } returns Result.success(EstimateFeeRates(priorityRate = 2000, standardRate = 2000, economicRate = 2000, minimumFee = 2000))
         every { assistedWalletManager.getWalletPlan(WALLET_ID) } returns MembershipPlan.NONE
@@ -100,7 +100,7 @@ class AddressReuseViewModelTest {
         getAllTagsUseCase = getAllTags,
         getAddressReuseDismissedUseCase = getDismissed,
         setAddressReuseDismissedUseCase = setDismissed,
-        getUnusedWalletAddressUseCase = getUnusedAddress,
+        getConsolidateAddressUseCase = getConsolidateAddress,
         getWalletDetail2UseCase = getWallet,
         estimateFeeUseCase = estimateFee,
         estimateFeeForSigningPathsUseCase = estimateSigningPaths,
@@ -223,7 +223,7 @@ class AddressReuseViewModelTest {
 
         assertTrue(vm.state.value.showMoveOptions)
         assertTrue(events.isEmpty())
-        coVerify(exactly = 0) { getUnusedAddress(any()) }
+        coVerify(exactly = 0) { getConsolidateAddress(any()) }
     }
 
     @Test
@@ -310,7 +310,7 @@ class AddressReuseViewModelTest {
 
     @Test
     fun `a fresh address that fails to load shows an error and stays on the list`() = runTest {
-        coEvery { getUnusedAddress(WALLET_ID) } returns Result.failure(IllegalStateException("no address"))
+        coEvery { getConsolidateAddress(WALLET_ID) } returns Result.failure(IllegalStateException("no address"))
         val vm = viewModel(listOf(ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true)))
         val events = collectEvents(vm)
 
@@ -380,7 +380,7 @@ class AddressReuseViewModelTest {
         assertEquals(mapOf(1 to CoinTag(id = 1, name = "#kyc")), separate.transactions[0].tags)
         assertEquals(Amount(748_500), separate.transactions[0].amount)
         assertEquals(Amount(1_100), separate.transactions[1].fee)
-        coVerify(exactly = 0) { getUnusedAddress(any()) }
+        coVerify(exactly = 0) { getConsolidateAddress(any()) }
     }
 
     @Test

@@ -23,6 +23,7 @@ import com.nunchuk.android.usecase.addressreuse.CreateConsolidateTransactionsUse
 import com.nunchuk.android.usecase.addressreuse.DraftConsolidateTransactionsUseCase
 import com.nunchuk.android.usecase.addressreuse.EstimateConsolidateFeeForSigningPathsUseCase
 import com.nunchuk.android.usecase.addressreuse.GetAddressReuseDismissedUseCase
+import com.nunchuk.android.usecase.addressreuse.GetConsolidateAddressUseCase
 import com.nunchuk.android.usecase.addressreuse.SeparateTransactionsSummary
 import com.nunchuk.android.usecase.addressreuse.movedAmount
 import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
@@ -30,7 +31,6 @@ import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.SetAddressReuseDismissedUseCase
 import com.nunchuk.android.usecase.addressreuse.withMovableCoins
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
-import com.nunchuk.android.usecase.wallet.GetUnusedWalletAddressUseCase
 import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -52,7 +52,7 @@ class AddressReuseViewModel @Inject constructor(
     private val getAllTagsUseCase: GetAllTagsUseCase,
     private val getAddressReuseDismissedUseCase: GetAddressReuseDismissedUseCase,
     private val setAddressReuseDismissedUseCase: SetAddressReuseDismissedUseCase,
-    private val getUnusedWalletAddressUseCase: GetUnusedWalletAddressUseCase,
+    private val getConsolidateAddressUseCase: GetConsolidateAddressUseCase,
     private val getWalletDetail2UseCase: GetWalletDetail2UseCase,
     private val estimateFeeUseCase: EstimateFeeUseCase,
     private val estimateFeeForSigningPathsUseCase: EstimateFeeForSigningPathsUseCase,
@@ -374,7 +374,7 @@ class AddressReuseViewModel @Inject constructor(
             savedStateHandle[KEY_SEPARATE_PARAMS] = value
         }
 
-    /** Moves every movable coin on reused addresses to one unused receive address of this wallet. */
+    /** Moves every movable coin on reused addresses to one fresh receive address of this wallet. */
     private fun consolidate() {
         if (consolidateJob?.isActive == true) return
         val movable = _state.value.addresses.withMovableCoins()
@@ -383,7 +383,7 @@ class AddressReuseViewModel @Inject constructor(
         val spentFromAddresses = movable.filter { it.hasSpent }.map { it.address }
         consolidateJob = viewModelScope.launch {
             _event.emit(AddressReuseEvent.Loading(true))
-            val address = getUnusedWalletAddressUseCase(walletId).map { it.firstOrNull() }
+            val address = getConsolidateAddressUseCase(walletId)
             val freshAddress = address.getOrNull()
             if (freshAddress.isNullOrEmpty()) {
                 _event.emit(AddressReuseEvent.Loading(false))
