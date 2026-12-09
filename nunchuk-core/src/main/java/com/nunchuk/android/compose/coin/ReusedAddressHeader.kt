@@ -5,11 +5,13 @@ import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +55,11 @@ fun ReusedAddressHeader(
                 }
             )
             .padding(start = 16.dp, end = if (checkState == null) 16.dp else 0.dp)
-            .padding(vertical = if (checkState == null) 12.dp else 0.dp),
+            .then(
+                // With a checkbox the row is as tall as the design's select header and the box
+                // takes the same 48dp slot as the coin checkboxes below, so the two line up.
+                if (checkState == null) Modifier.padding(vertical = 12.dp) else Modifier.heightIn(min = 56.dp)
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -72,6 +78,7 @@ fun ReusedAddressHeader(
             )
             if (checkState != null) {
                 TriStateCheckbox(
+                    modifier = Modifier.minimumInteractiveComponentSize(),
                     state = checkState,
                     onClick = null,
                     colors = CheckboxDefaults.colors(

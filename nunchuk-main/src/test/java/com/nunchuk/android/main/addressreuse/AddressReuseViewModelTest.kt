@@ -46,6 +46,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -371,7 +372,8 @@ class AddressReuseViewModelTest {
         with(captured.captured) {
             assertEquals(WALLET_ID, walletId)
             assertTrue(separateAddress)
-            assertEquals(Amount(-1), feeRate)
+            // The fee screen's default rate, not the library's own estimate.
+            assertEquals(Amount(2000), feeRate)
             assertNull(signingPath)
         }
         val separate = vm.state.value.separate
@@ -381,6 +383,19 @@ class AddressReuseViewModelTest {
         assertEquals(Amount(748_500), separate.transactions[0].amount)
         assertEquals(Amount(1_100), separate.transactions[1].fee)
         coVerify(exactly = 0) { getConsolidateAddress(any()) }
+    }
+
+    @Test
+    fun `separate falls back to the library rate when the fee rates can't load`() = runTest {
+        coEvery { estimateFee(Unit) } returns Result.failure(IllegalStateException("offline"))
+        val captured = slot<DraftConsolidateTransactionsUseCase.Params>()
+        coEvery { draftConsolidate(capture(captured)) } returns Result.success(separateDrafts)
+        val vm = viewModel(twoAddresses)
+
+        vm.onSeparateSelected()
+
+        assertEquals(Amount(-1), captured.captured.feeRate)
+        assertNotNull(vm.state.value.separate.summary)
     }
 
     @Test
@@ -426,7 +441,10 @@ class AddressReuseViewModelTest {
 
         vm.onSeparateSelected()
         assertTrue(vm.separateParams.isMiniscript)
+        val countParams = slot<EstimateConsolidateFeeForSigningPathsUseCase.Params>()
+        coEvery { estimateConsolidatePaths(capture(countParams)) } returns Result.success(listOf(path to Amount(2_600)))
         assertEquals(1, vm.countSeparateSigningPaths().getOrThrow())
+        assertEquals(Amount(2000), countParams.captured.feeRate)
         assertEquals(path, vm.separateSingleSigningPath)
         vm.onSeparateSigningPathSelected(path)
 

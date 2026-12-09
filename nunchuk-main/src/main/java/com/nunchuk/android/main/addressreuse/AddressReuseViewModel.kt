@@ -177,7 +177,11 @@ class AddressReuseViewModel @Inject constructor(
             }
             val isMiniscript = wallet.miniscript.isNotEmpty()
             val isAssisted = assistedWalletManager.getWalletPlan(walletId) != MembershipPlan.NONE
-            separateParams = SeparateParams(isMiniscript = isMiniscript, isAssisted = isAssisted)
+            separateParams = SeparateParams(
+                isMiniscript = isMiniscript,
+                isAssisted = isAssisted,
+                feeRate = defaultFeeRate(),
+            )
             _state.update { it.copy(separate = SeparateUiState(isAssisted = isAssisted)) }
             val drafted = loadSeparateDrafts()
             _event.emit(AddressReuseEvent.Loading(false))
@@ -191,13 +195,24 @@ class AddressReuseViewModel @Inject constructor(
      */
     suspend fun countSeparateSigningPaths(): Result<Int> =
         estimateConsolidateFeeForSigningPathsUseCase(
-            EstimateConsolidateFeeForSigningPathsUseCase.Params(walletId = walletId, separateAddress = true)
+            EstimateConsolidateFeeForSigningPathsUseCase.Params(
+                walletId = walletId,
+                separateAddress = true,
+                feeRate = separateParams.feeRate,
+            )
         ).map { paths ->
             separateSingleSigningPath = paths.singleOrNull()?.first
             paths.size
         }.onFailure {
             _event.emit(AddressReuseEvent.Error(it.message.orUnknownError()))
         }
+
+    /**
+     * The fee screen's default rate, so the summary and the "nothing to move" check agree with what
+     * the fee step offers first (the library's own estimate can be far higher, e.g. on testnet).
+     */
+    private suspend fun defaultFeeRate(): Amount =
+        estimateFeeUseCase(Unit).getOrNull()?.defaultRate?.toManualFeeRate() ?: DEFAULT_FEE_RATE
 
     /** The only signing path found by [countSeparateSigningPaths]. */
     var separateSingleSigningPath: SigningPath? = null
@@ -409,7 +424,7 @@ class AddressReuseViewModel @Inject constructor(
      * taken from the amount. With exactly one, it is kept in [signingPath].
      */
     suspend fun countConsolidateSigningPaths(params: ConsolidateParams): Int {
-        val feeRate = estimateFeeUseCase(Unit).getOrNull()?.defaultRate?.toManualFeeRate() ?: Amount.ZER0
+        val feeRate = defaultFeeRate()
         val paths = estimateFeeForSigningPathsUseCase(
             EstimateFeeForSigningPathsUseCase.Params(
                 walletId = walletId,
@@ -522,7 +537,7 @@ data class SeparateParams(
     val isMiniscript: Boolean = false,
     val isAssisted: Boolean = false,
     val signingPath: SigningPath? = null,
-    /** -1 lets the library pick the rate. */
+    /** The fee screen's default rate until the user picks one; -1 lets the library pick it. */
     val feeRate: Amount = DEFAULT_FEE_RATE,
     val randomizeBroadcast: Boolean = true,
     val days: Int = DEFAULT_BROADCAST_DAYS,
