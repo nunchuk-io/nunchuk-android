@@ -12,7 +12,8 @@ import javax.inject.Inject
 /**
  * Drafts the transactions that move every movable coin on the wallet's reused addresses to new
  * addresses of the same wallet: one transaction, or one per address when [Params.separateAddress].
- * The library leaves out an address whose coins can't cover its fee, so the list may be short or empty.
+ * Locked and pending coins stay put. An address whose coins can't cover its fee is left out, so the
+ * list may be short or empty. See [prepareConsolidateBatches].
  */
 class DraftConsolidateTransactionsUseCase @Inject constructor(
     @IoDispatcher ioDispatcher: CoroutineDispatcher,
@@ -20,13 +21,19 @@ class DraftConsolidateTransactionsUseCase @Inject constructor(
 ) : UseCase<DraftConsolidateTransactionsUseCase.Params, List<Transaction>>(ioDispatcher) {
 
     override suspend fun execute(parameters: Params): List<Transaction> =
-        nativeSdk.draftConsolidateTransactions(
-            walletId = parameters.walletId,
-            feeRate = parameters.feeRate,
-            separateAddress = parameters.separateAddress,
-            useScriptPath = parameters.signingPath != null,
-            signingPath = parameters.signingPath,
-        )
+        nativeSdk.prepareConsolidateBatches(parameters.walletId, parameters.separateAddress)
+            .mapSkippingUnaffordable { batch ->
+                nativeSdk.draftTransaction(
+                    walletId = parameters.walletId,
+                    outputs = mapOf(batch.address to batch.amount),
+                    inputs = batch.txInputs,
+                    feeRate = parameters.feeRate,
+                    subtractFeeFromAmount = true,
+                    replaceTxId = "",
+                    useScriptPath = parameters.signingPath != null,
+                    signingPath = parameters.signingPath,
+                )
+            }
 
     /**
      * @param feeRate -1 lets the library pick the rate.

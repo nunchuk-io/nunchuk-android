@@ -14,7 +14,7 @@ import javax.inject.Inject
 /**
  * Creates the transactions drafted by [DraftConsolidateTransactionsUseCase]. For an assisted wallet
  * they are also sent to the server as a batch and, on request, broadcast at random times within
- * [Params.days] days. Returns an empty list when the library created nothing.
+ * [Params.days] days. Returns an empty list when nothing could be created.
  *
  * A server error after the local creation fails with [ConsolidateServerException], which carries the
  * created transactions: a retry passes their IDs back in [Params.createdTxIds] so that only the
@@ -28,13 +28,21 @@ class CreateConsolidateTransactionsUseCase @Inject constructor(
 
     override suspend fun execute(parameters: Params): List<Transaction> {
         val transactions = parameters.createdTxIds?.map { nativeSdk.getTransaction(parameters.walletId, it) }
-            ?: nativeSdk.createConsolidateTransactions(
-            walletId = parameters.walletId,
-            feeRate = parameters.feeRate,
-            separateAddress = parameters.separateAddress,
-            useScriptPath = parameters.signingPath != null,
-            signingPath = parameters.signingPath,
-        )
+            ?: nativeSdk.prepareConsolidateBatches(parameters.walletId, parameters.separateAddress)
+                .createEach { batch ->
+                    nativeSdk.createTransaction(
+                        walletId = parameters.walletId,
+                        outputs = mapOf(batch.address to batch.amount),
+                        memo = "",
+                        inputs = batch.txInputs,
+                        feeRate = parameters.feeRate,
+                        subtractFeeFromAmount = true,
+                        replaceTxId = "",
+                        antiFeeSniping = false,
+                        useScriptPath = parameters.signingPath != null,
+                        signingPath = parameters.signingPath,
+                    )
+                }
         if (transactions.isEmpty() || !parameters.isAssisted) return transactions
         val groupId = parameters.groupId.orEmpty()
         var batched = parameters.alreadyBatched

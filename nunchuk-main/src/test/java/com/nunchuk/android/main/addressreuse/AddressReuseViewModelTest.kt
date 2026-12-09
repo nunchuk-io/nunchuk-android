@@ -521,30 +521,6 @@ class AddressReuseViewModelTest {
     }
 
     @Test
-    fun `a draft that spends a locked or pending coin is refused`() = runTest {
-        val withLocked = listOf(
-            ReusedAddress("a", listOf(coin("a1", 750_000), coin("a2", 10_000, isLocked = true)), hasSpent = true),
-            ReusedAddress("b", listOf(coin("b1", 500_000)), hasSpent = false),
-        )
-        coEvery { draftConsolidate(any()) } returns Result.success(
-            listOf(separateDrafts[0].copy(inputs = listOf(TxInput("a1", 1), TxInput("a2", 1))), separateDrafts[1])
-        )
-        val vm = viewModel(withLocked)
-        val events = collectEvents(vm)
-
-        vm.onSeparateSelected()
-
-        assertTrue(AddressReuseEvent.SeparateSpendsUnmovableCoins in events)
-        assertFalse(AddressReuseEvent.OpenSeparateSummary in events)
-        assertNull(vm.state.value.separate.summary)
-
-        // A draft that leaves the locked coin alone goes on.
-        coEvery { draftConsolidate(any()) } returns Result.success(separateDrafts)
-        vm.onSeparateSelected()
-        assertTrue(AddressReuseEvent.OpenSeparateSummary in events)
-    }
-
-    @Test
     fun `a server error after creation retries only the upload`() = runTest {
         every { assistedWalletManager.getWalletPlan(WALLET_ID) } returns MembershipPlan.IRON_HAND
         val calls = mutableListOf<CreateConsolidateTransactionsUseCase.Params>()
@@ -611,22 +587,18 @@ class AddressReuseViewModelTest {
             addressesLoaded.await()
             Result.success(withLocked)
         }
-        coEvery { draftConsolidate(any()) } returns Result.success(
-            listOf(separateDrafts[0].copy(inputs = listOf(TxInput("a1", 1), TxInput("a2", 1))), separateDrafts[1])
-        )
         val vm = create(
             SavedStateHandle(
                 mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID, "separate_params" to SeparateParams())
             )
         )
-        val events = collectEvents(vm)
 
         vm.ensureSeparateDrafts()
         coVerify(exactly = 0) { draftConsolidate(any()) }
         addressesLoaded.complete(Unit)
 
-        assertTrue(AddressReuseEvent.SeparateSpendsUnmovableCoins in events)
-        assertNull(vm.state.value.separate.summary)
+        coVerify(exactly = 1) { draftConsolidate(any()) }
+        assertEquals(2, vm.state.value.separate.summary?.count)
     }
 
     @Test
@@ -670,7 +642,23 @@ class AddressReuseViewModelTest {
     }
 
     @Test
-    fun `a coin locked after the review stops the creation`() = runTest {
+    fun `a new destination with the same totals goes back to the review`() = runTest {
+        val vm = viewModel(twoAddresses)
+        vm.onSeparateSelected()
+        val events = collectEvents(vm)
+        // The reviewed destination was paid meanwhile, so the redraft picks the next unused address.
+        val moved = listOf(separateDrafts[0].copy(outputs = listOf(TxOutput("tb1qnew3", Amount(748_500)))), separateDrafts[1])
+        coEvery { draftConsolidate(any()) } returns Result.success(moved)
+
+        vm.createSeparateTransactions()
+
+        assertTrue(AddressReuseEvent.SeparateReviewChanged in events)
+        assertEquals("tb1qnew3", vm.state.value.separate.transactions[0].address)
+        coVerify(exactly = 0) { createConsolidate(any()) }
+    }
+
+    @Test
+    fun `a coin locked after the review goes back to the review`() = runTest {
         val vm = viewModel(twoAddresses)
         vm.onSeparateSelected()
         val events = collectEvents(vm)
@@ -680,10 +668,13 @@ class AddressReuseViewModelTest {
         )
         coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(nowLocked)
         vm.loadReusedAddresses()
+        // The locked coin stays put, so only address b is left to move.
+        coEvery { draftConsolidate(any()) } returns Result.success(listOf(separateDrafts[1]))
 
         vm.createSeparateTransactions()
 
-        assertTrue(AddressReuseEvent.SeparateSpendsUnmovableCoins in events)
+        assertTrue(AddressReuseEvent.SeparateReviewChanged in events)
+        assertEquals(1, vm.state.value.separate.transactions.size)
         coVerify(exactly = 0) { createConsolidate(any()) }
     }
 

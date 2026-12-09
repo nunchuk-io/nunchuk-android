@@ -256,9 +256,6 @@ private fun AddressReuseGraph(
                 AddressReuseEvent.NoSeparateTransactions ->
                     onError(context.getString(R.string.nc_address_reuse_no_transactions))
 
-                AddressReuseEvent.SeparateSpendsUnmovableCoins ->
-                    onError(context.getString(R.string.nc_address_reuse_separate_unmovable_coins))
-
                 is AddressReuseEvent.SeparateTransactionsCreated -> onSeparateCreated(event.count)
             }
         }

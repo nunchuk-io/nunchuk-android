@@ -28,7 +28,6 @@ import com.nunchuk.android.usecase.addressreuse.movedAmount
 import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
 import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.SetAddressReuseDismissedUseCase
-import com.nunchuk.android.usecase.addressreuse.isMovableReusedCoin
 import com.nunchuk.android.usecase.addressreuse.withMovableCoins
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
 import com.nunchuk.android.usecase.wallet.GetUnusedWalletAddressUseCase
@@ -240,7 +239,7 @@ class AddressReuseViewModel @Inject constructor(
 
     /** Drafts with the current [separateParams] and shows the summary and review rows. */
     private suspend fun loadSeparateDrafts(): Boolean {
-        // The locked/pending check and the tags need the addresses (a restored screen drafts at once).
+        // The review rows' tags need the addresses (a restored screen drafts at once).
         loadJob?.join()
         val params = separateParams
         val transactions = draftSeparate(params.feeRate, params.signingPath).getOrNull() ?: return false
@@ -275,11 +274,6 @@ class AddressReuseViewModel @Inject constructor(
         if (transactions.isEmpty()) {
             _event.emit(AddressReuseEvent.NoSeparateTransactions)
             return Result.failure(IllegalStateException("No transaction drafted"))
-        }
-        // The library spends every coin left on a reused address, locked or pending ones included.
-        if (transactions.spendAnyOf(_state.value.addresses.unmovableOutpoints())) {
-            _event.emit(AddressReuseEvent.SeparateSpendsUnmovableCoins)
-            return Result.failure(IllegalStateException("Draft spends locked or pending coins"))
         }
         return result
     }
@@ -352,25 +346,22 @@ class AddressReuseViewModel @Inject constructor(
     }
 
     /**
-     * The library creates from the wallet's current coins, not from the reviewed drafts, so draft
-     * again right before creating: refuse locked or pending coins (reported by the draft), and send the
-     * user back to the review when the transactions changed since.
+     * Creation rebuilds the transactions from the wallet's current coins, not from the reviewed drafts,
+     * so draft again right before creating and send the user back to the review when the transactions
+     * changed since (e.g. a coin was locked, unlocked or received meanwhile).
      */
     private suspend fun isReviewStillValid(reviewed: SeparateUiState): Boolean {
         loadJob?.join()
         val params = separateParams
         val transactions = draftSeparate(params.feeRate, params.signingPath).getOrNull() ?: return false
         val current = transactions.toSeparateTransactionsSummary()
-        if (current == reviewed.summary) return true
         val tags = _state.value.tags
         val coins = _state.value.addresses.flatMap { it.unspentOutputs }
+        val rows = transactions.map { tx -> tx.toSeparateRow(coins, tags) }
+        // Same destinations, amounts and fees as reviewed; tags are display only.
+        if (current == reviewed.summary && rows.withoutTags() == reviewed.transactions.withoutTags()) return true
         _state.update { state ->
-            state.copy(
-                separate = state.separate.copy(
-                    summary = current,
-                    transactions = transactions.map { tx -> tx.toSeparateRow(coins, tags) },
-                )
-            )
+            state.copy(separate = state.separate.copy(summary = current, transactions = rows))
         }
         _event.emit(AddressReuseEvent.SeparateReviewChanged)
         return false
@@ -466,13 +457,7 @@ private fun SeparateParams?.toRestoredUiState(): SeparateUiState =
 /** Lets the library pick the fee rate. */
 private val DEFAULT_FEE_RATE = Amount(-1)
 
-/** Outpoints of the reused coins that must not move: locked, or already in a pending transaction. */
-internal fun List<ReusedAddress>.unmovableOutpoints(): Set<String> =
-    flatMap { it.unspentOutputs }.filterNot { it.isMovableReusedCoin }.map { "${it.txid}:${it.vout}" }.toSet()
-
-/** Whether any of these transactions spends one of [outpoints]. */
-internal fun List<Transaction>.spendAnyOf(outpoints: Set<String>): Boolean =
-    outpoints.isNotEmpty() && any { tx -> tx.inputs.any { "${it.first}:${it.second}" in outpoints } }
+private fun List<SeparateTransactionRow>.withoutTags() = map { it.copy(tags = emptyMap()) }
 
 /** The draft [tx] as a review row, with the tags of the coins it spends. */
 internal fun Transaction.toSeparateRow(coins: List<UnspentOutput>, tags: Map<Int, CoinTag>): SeparateTransactionRow {
@@ -580,8 +565,6 @@ sealed class AddressReuseEvent {
     /** The library drafted or created no transaction: no reused address can pay its own fee. */
     data object NoSeparateTransactions : AddressReuseEvent()
 
-    /** The library would also spend locked coins or coins already in a pending transaction. */
-    data object SeparateSpendsUnmovableCoins : AddressReuseEvent()
     data class SeparateTransactionsCreated(val count: Int) : AddressReuseEvent()
 
     /** Every coin on a reused address is locked or already in a pending transaction. */
