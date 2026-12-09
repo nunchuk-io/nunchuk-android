@@ -21,3 +21,29 @@ internal fun NavGraphBuilder.reusedAddresses(
         )
     }
 }
+
+@Serializable
+internal data object SeparateSummaryRoute
+
+@Serializable
+internal data object SeparateReviewRoute
+
+@Serializable
+internal data object SeparateBroadcastRoute
+
+/** Move to separate addresses: summary → (signing path, fee screen in the host) → review → broadcast. */
+internal fun NavGraphBuilder.separateAddresses(
+    viewModel: AddressReuseViewModel,
+    onSummaryContinue: () -> Unit,
+    onReviewConfirmed: () -> Unit,
+) {
+    composable<SeparateSummaryRoute> {
+        SeparateSummaryScreen(viewModel = viewModel, onContinueClicked = onSummaryContinue)
+    }
+    composable<SeparateReviewRoute> {
+        SeparateReviewScreen(viewModel = viewModel, onConfirmClicked = onReviewConfirmed)
+    }
+    composable<SeparateBroadcastRoute> {
+        SeparateBroadcastScreen(viewModel = viewModel)
+    }
+}

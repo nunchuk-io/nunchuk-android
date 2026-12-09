@@ -55,7 +55,6 @@ import com.nunchuk.android.core.util.openSelectFileChooser
 import com.nunchuk.android.core.util.pureBTC
 import com.nunchuk.android.core.util.showOrHideLoading
 import com.nunchuk.android.core.util.showSuccess
-import com.nunchuk.android.nav.EXTRA_ADDRESS_REUSE_DISMISSED
 import com.nunchuk.android.nav.args.BackUpWalletArgs
 import com.nunchuk.android.nav.args.BackUpWalletType
 import com.nunchuk.android.nav.args.ClaimArgs
@@ -107,10 +106,8 @@ class WalletDetailsFragment : BaseShareSaveFileFragment<FragmentWalletDetailBind
 
     private val addressReuseLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == Activity.RESULT_OK &&
-                it.data?.getBooleanExtra(EXTRA_ADDRESS_REUSE_DISMISSED, false) == true
-            ) {
-                showSuccess(message = getString(R.string.nc_address_reuse_warning_dismissed))
+            if (it.resultCode == Activity.RESULT_OK) {
+                addressReuseResultMessage(requireContext(), it.data)?.let { message -> showSuccess(message = message) }
             }
         }
 

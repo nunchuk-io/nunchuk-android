@@ -44,6 +44,8 @@ data class AddReceiptArgs(
     val rollOverWalletParam: RollOverWalletParam? = null,
     val type: AddReceiptType = AddReceiptType.ADD_RECEIPT,
     val tokenAssetId: String = "",
+    /** Picks the signing path of "Move to separate addresses": one transaction per reused address. */
+    val separateAddresses: Boolean = false,
 ) {
 
     fun buildBundle(): Bundle = Bundle().apply {
@@ -62,6 +64,7 @@ data class AddReceiptArgs(
         txId?.let { putString(EXTRA_TX_ID, it) }
         putParcelable(EXTRA_ROLL_OVER_WALLET_PARAM, rollOverWalletParam)
         putString(EXTRA_TOKEN_ASSET_ID, tokenAssetId)
+        putBoolean(EXTRA_SEPARATE_ADDRESSES, separateAddresses)
     }
 
     companion object {
@@ -80,6 +83,7 @@ data class AddReceiptArgs(
         const val EXTRA_TX_ID = "EXTRA_TX_ID"
         const val EXTRA_ROLL_OVER_WALLET_PARAM = "EXTRA_ROLL_OVER_WALLET_PARAM"
         const val EXTRA_TOKEN_ASSET_ID = "EXTRA_TOKEN_ASSET_ID"
+        const val EXTRA_SEPARATE_ADDRESSES = "EXTRA_SEPARATE_ADDRESSES"
 
         fun fromBundle(bundle: Bundle): AddReceiptArgs = AddReceiptArgs(
             walletId = bundle.getString(EXTRA_WALLET_ID) ?: "",
@@ -96,6 +100,7 @@ data class AddReceiptArgs(
             txId = bundle.getString(EXTRA_TX_ID, null),
             rollOverWalletParam = bundle.parcelable(EXTRA_ROLL_OVER_WALLET_PARAM),
             tokenAssetId = bundle.getString(EXTRA_TOKEN_ASSET_ID) ?: "",
+            separateAddresses = bundle.getBoolean(EXTRA_SEPARATE_ADDRESSES),
         )
     }
 }

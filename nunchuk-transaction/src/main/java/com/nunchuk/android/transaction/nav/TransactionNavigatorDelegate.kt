@@ -26,6 +26,7 @@ import androidx.activity.result.ActivityResultLauncher
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
 import com.nunchuk.android.core.data.model.RollOverWalletParam
 import com.nunchuk.android.core.data.model.ReusedCoinScope
+import com.nunchuk.android.core.data.model.SeparateAddressesFeeParam
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.nfc.RbfType
 import com.nunchuk.android.core.nfc.SweepType
@@ -49,6 +50,7 @@ import com.nunchuk.android.transaction.components.receive.address.details.Addres
 import com.nunchuk.android.transaction.components.send.amount.InputAmountActivity
 import com.nunchuk.android.transaction.components.send.confirmation.TransactionConfirmActivity
 import com.nunchuk.android.transaction.components.send.fee.EstimatedFeeActivity
+import com.nunchuk.android.transaction.components.send.fee.EstimatedFeeArgs
 import com.nunchuk.android.transaction.components.send.receipt.AddReceiptActivity
 
 interface TransactionNavigatorDelegate : TransactionNavigator {
@@ -329,6 +331,24 @@ interface TransactionNavigatorDelegate : TransactionNavigator {
         )
     }
 
+    override fun openSeparateAddressesFeeScreen(
+        launcher: ActivityResultLauncher<Intent>,
+        activityContext: Activity,
+        walletId: String,
+        param: SeparateAddressesFeeParam,
+        title: String,
+        signingPath: SigningPath?,
+    ) {
+        launcher.launch(
+            EstimatedFeeArgs.forSeparateAddresses(
+                walletId = walletId,
+                param = param,
+                title = title,
+                signingPath = signingPath,
+            ).buildIntent(activityContext)
+        )
+    }
+
     override fun selectMiniscriptSigningPath(
         launcher: ActivityResultLauncher<Intent>,
         activityContext: Activity,
@@ -339,6 +359,7 @@ interface TransactionNavigatorDelegate : TransactionNavigator {
         subtractFeeFromAmount: Boolean,
         rollOverWalletParam: RollOverWalletParam?,
         inputs: List<UnspentOutput>,
+        separateAddresses: Boolean,
     ) {
         AddReceiptActivity.selectMiniscriptSigningPath(
             activityContext = activityContext,
@@ -350,6 +371,7 @@ interface TransactionNavigatorDelegate : TransactionNavigator {
             subtractFeeFromAmount = subtractFeeFromAmount,
             rollOverWalletParam = rollOverWalletParam,
             inputs = inputs,
+            separateAddresses = separateAddresses,
         )
     }
 }

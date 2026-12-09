@@ -17,17 +17,21 @@ import androidx.navigation.compose.rememberNavController
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.core.base.BaseComposeActivity
 import com.nunchuk.android.core.data.model.ReusedCoinScope
+import com.nunchuk.android.core.data.model.SeparateAddressesFeeParam
+import com.nunchuk.android.core.data.model.SeparateAddressesFeeResult
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.util.pureBTC
 import com.nunchuk.android.main.R
 import com.nunchuk.android.main.rollover.handleMiniscriptSigningPathCheck
 import com.nunchuk.android.model.SigningPath
 import com.nunchuk.android.model.UnspentOutput
+import com.nunchuk.android.nav.EXTRA_ADDRESS_REUSE_CREATED_TX_COUNT
 import com.nunchuk.android.nav.EXTRA_ADDRESS_REUSE_DISMISSED
 import com.nunchuk.android.share.result.GlobalResultKey
 import com.nunchuk.android.utils.parcelable
 import com.nunchuk.android.widget.NCToastMessage
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 /** Hosts the address-reuse flow of one wallet, starting at the reused-address list. */
 @AndroidEntryPoint
@@ -43,6 +47,27 @@ class AddressReuseActivity : BaseComposeActivity() {
             }
         }
 
+    /** A separate step (path count, picker or fee screen) is open; ignores repeated Continue taps. */
+    private var isSeparateStepOpen = false
+
+    private val selectSeparateSigningPathLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            isSeparateStepOpen = false
+            val data = result.data
+            if (result.resultCode == Activity.RESULT_OK && data != null) {
+                openSeparateFee(data.parcelable<SigningPath>(GlobalResultKey.SIGNING_PATH))
+            }
+        }
+
+    private val separateFeeLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            isSeparateStepOpen = false
+            val fee = result.data?.parcelable<SeparateAddressesFeeResult>(SeparateAddressesFeeResult.EXTRA)
+            if (result.resultCode == Activity.RESULT_OK && fee != null) {
+                viewModel.onSeparateFeeSelected(fee.feeRate)
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -55,6 +80,8 @@ class AddressReuseActivity : BaseComposeActivity() {
                 onError = { NCToastMessage(this).showError(it) },
                 onLoading = { showOrHideLoading(it) },
                 onConsolidate = ::consolidate,
+                onSeparateSummaryContinue = ::continueSeparate,
+                onSeparateCreated = ::finishSeparateCreated,
             )
         }
     }
@@ -114,6 +141,73 @@ class AddressReuseActivity : BaseComposeActivity() {
         )
     }
 
+    /** Signing path (miniscript only), then the fee screen of the separate transactions. */
+    private fun continueSeparate() {
+        val separate = viewModel.state.value.separate
+        val summary = separate.summary ?: return
+        if (viewModel.hasPendingUpload) {
+            // Back on the summary after a failed upload: drafting again would spend pending coins.
+            viewModel.onSeparateSelected()
+            return
+        }
+        if (isSeparateStepOpen) return
+        isSeparateStepOpen = true
+        if (!viewModel.separateParams.isMiniscript) {
+            openSeparateFee(null)
+            return
+        }
+        lifecycleScope.launch {
+            showLoading()
+            // A failed count is reported by the view model and stops here.
+            val pathCount = viewModel.countSeparateSigningPaths().getOrNull()
+            hideLoading()
+            if (pathCount == null) {
+                isSeparateStepOpen = false
+                return@launch
+            }
+            handleMiniscriptSigningPathCheck(
+                scope = lifecycleScope,
+                activity = this@AddressReuseActivity,
+                navigator = navigator,
+                selectSigningPathLauncher = selectSeparateSigningPathLauncher,
+                isMiniscript = true,
+                walletId = viewModel.walletId,
+                outputAmount = summary.totalAmount.pureBTC(),
+                address = separate.transactions.firstOrNull()?.address.orEmpty(),
+                separateAddresses = true,
+                countSigningPaths = { pathCount },
+                singlePath = { viewModel.separateSingleSigningPath },
+                openEstimateFeeScreen = ::openSeparateFee,
+            )
+        }
+    }
+
+    private fun openSeparateFee(signingPath: SigningPath?) {
+        val summary = viewModel.state.value.separate.summary
+        if (summary == null) {
+            isSeparateStepOpen = false
+            return
+        }
+        isSeparateStepOpen = true
+        viewModel.onSeparateSigningPathSelected(signingPath)
+        navigator.openSeparateAddressesFeeScreen(
+            launcher = separateFeeLauncher,
+            activityContext = this,
+            walletId = viewModel.walletId,
+            param = SeparateAddressesFeeParam(
+                totalAmount = summary.totalAmount,
+                estimatedFee = summary.totalFee,
+            ),
+            title = getString(R.string.nc_transaction_new),
+            signingPath = signingPath,
+        )
+    }
+
+    private fun finishSeparateCreated(count: Int) {
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_ADDRESS_REUSE_CREATED_TX_COUNT, count))
+        finish()
+    }
+
     private fun finishDismissed() {
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_ADDRESS_REUSE_DISMISSED, true))
         finish()
@@ -136,6 +230,8 @@ private fun AddressReuseGraph(
     onError: (String) -> Unit,
     onLoading: (Boolean) -> Unit,
     onConsolidate: (ConsolidateParams) -> Unit,
+    onSeparateSummaryContinue: () -> Unit,
+    onSeparateCreated: (Int) -> Unit,
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -148,8 +244,22 @@ private fun AddressReuseGraph(
                 is AddressReuseEvent.Consolidate -> onConsolidate(event.params)
                 AddressReuseEvent.NoMovableCoins ->
                     onError(context.getString(R.string.nc_address_reuse_no_movable_coins))
-                // Moving to separate addresses arrives with its own flow.
-                AddressReuseEvent.MoveToSeparateAddresses -> Unit
+                AddressReuseEvent.OpenSeparateSummary -> navController.navigate(SeparateSummaryRoute)
+                AddressReuseEvent.OpenSeparateReview -> navController.navigate(SeparateReviewRoute)
+                AddressReuseEvent.OpenSeparateBroadcast -> navController.navigate(SeparateBroadcastRoute)
+                AddressReuseEvent.SeparateReviewChanged -> {
+                    onError(context.getString(R.string.nc_address_reuse_separate_changed))
+                    if (!navController.popBackStack(SeparateReviewRoute, inclusive = false)) {
+                        navController.navigate(SeparateReviewRoute)
+                    }
+                }
+                AddressReuseEvent.NoSeparateTransactions ->
+                    onError(context.getString(R.string.nc_address_reuse_no_transactions))
+
+                AddressReuseEvent.SeparateSpendsUnmovableCoins ->
+                    onError(context.getString(R.string.nc_address_reuse_separate_unmovable_coins))
+
+                is AddressReuseEvent.SeparateTransactionsCreated -> onSeparateCreated(event.count)
             }
         }
     }
@@ -159,6 +269,11 @@ private fun AddressReuseGraph(
                 viewModel = viewModel,
                 onClose = onClose,
                 onViewCoinDetail = onViewCoinDetail,
+            )
+            separateAddresses(
+                viewModel = viewModel,
+                onSummaryContinue = onSeparateSummaryContinue,
+                onReviewConfirmed = { navController.navigate(SeparateBroadcastRoute) },
             )
         }
     }

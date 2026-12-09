@@ -245,6 +245,8 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                             transactionConfirmViewModel.checkMiniscriptSigningPolicyTransaction(args.txId.orEmpty())
                         } else if (args.rollOverWalletParam != null) {
                             transactionConfirmViewModel.checkMiniscriptSigningPolicyRollOverTransaction(args.rollOverWalletParam!!)
+                        } else if (args.separateAddresses) {
+                            transactionConfirmViewModel.checkMiniscriptSigningPolicySeparateAddresses()
                         } else {
                             transactionConfirmViewModel.checkMiniscriptSigningPolicy(isSelectPath = true)
                         }
@@ -871,6 +873,7 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
             subtractFeeFromAmount: Boolean = false,
             rollOverWalletParam: RollOverWalletParam?,
             inputs: List<UnspentOutput> = emptyList(),
+            separateAddresses: Boolean = false,
         ) {
             launcher.launch(
                 Intent(activityContext, AddReceiptActivity::class.java).apply {
@@ -884,6 +887,7 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                             subtractFeeFromAmount = subtractFeeFromAmount,
                             rollOverWalletParam = rollOverWalletParam,
                             inputs = inputs,
+                            separateAddresses = separateAddresses,
                         ).buildBundle()
                     )
                 }

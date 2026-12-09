@@ -1545,4 +1545,5 @@
     <string name="nc_guest_migration_settings_entry">Migrate Guest wallets and keys</string>
     <string name="nc_address_reuse_spent_from">Spent from</string>
     <string name="nc_address_reuse_never_spent_from">Never spent from</string>
+    <string name="nc_address_reuse_no_transactions">The coins on reused addresses can’t cover the network fees, so there is nothing to move.</string>
 </resources>

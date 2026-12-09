@@ -1185,4 +1185,10 @@
     <string name="nc_address_reuse_separate">Move to separate addresses</string>
     <string name="nc_address_reuse_separate_desc">More private. One migration transaction per reused address.</string>
     <string name="nc_address_reuse_no_movable_coins">The coins on reused addresses are locked or already in a pending transaction.</string>
+    <string name="nc_address_reuse_separate_summary_desc">Each reused address will be moved to a new address in this wallet, keeping its value (minus fees). This takes one transaction per address and results in higher total fees.</string>
+    <string name="nc_address_reuse_separate_unmovable_coins">Some coins on reused addresses are locked or already in a pending transaction, and moving to separate addresses would spend them too. Unlock them or wait for the pending transaction, or consolidate into 1 address instead.</string>
+    <string name="nc_address_reuse_separate_changed">The coins on reused addresses changed since your review. Please check the transactions again.</string>
+    <string name="nc_address_reuse_review_transactions">Review transactions</string>
+    <string name="nc_address_reuse_broadcast_notification">The transactions have been created. Please sign and broadcast them at your convenience.\n\nTo improve privacy, [A]we strongly recommend that you randomize the broadcast times of the transactions.[/A] Avoid broadcasting them all at the same time.</string>
+    <string name="nc_address_reuse_broadcast_privacy_warning">Broadcasting the transactions at the same time might allow someone to link those transactions and damage your privacy.</string>
 </resources>

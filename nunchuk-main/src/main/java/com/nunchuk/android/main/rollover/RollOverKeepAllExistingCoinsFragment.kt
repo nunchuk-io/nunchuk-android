@@ -55,6 +55,7 @@ import com.nunchuk.android.core.util.getCurrencyAmount
 import com.nunchuk.android.core.util.pureBTC
 import com.nunchuk.android.core.util.showError
 import com.nunchuk.android.main.R
+import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.SigningPath
 import com.nunchuk.android.nav.NunchukNavigator
 import com.nunchuk.android.share.result.GlobalResultKey
@@ -254,55 +255,68 @@ private fun RollOverKeepAllExistingCoinsContent(
                     thickness = 1.dp
                 )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            color = MaterialTheme.colorScheme.backgroundLightGray,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(R.string.nc_required_transactions),
-                            style = NunchukTheme.typography.body,
-                        )
-                        Text(
-                            text = "${uiState.numOfTxs}",
-                            style = NunchukTheme.typography.body,
-                        )
-                    }
+                RequiredTransactionsSummaryCard(
+                    numOfTxs = uiState.numOfTxs,
+                    totalFee = uiState.feeAmount,
+                )
+            }
+        }
+    }
+}
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.nc_total_estimated_fees),
-                            style = NunchukTheme.typography.body,
-                        )
-                        Column(
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            Text(
-                                text = uiState.feeAmount.getBTCAmount(),
-                                style = NunchukTheme.typography.title,
-                            )
-                            Text(
-                                modifier = Modifier.padding(top = 4.dp),
-                                text = uiState.feeAmount.getCurrencyAmount(),
-                                style = NunchukTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
+/** "Required transactions" and "Total estimated fees" of a move that takes several transactions. */
+@Composable
+internal fun RequiredTransactionsSummaryCard(
+    numOfTxs: Int,
+    totalFee: Amount,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.backgroundLightGray,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.nc_required_transactions),
+                style = NunchukTheme.typography.body,
+            )
+            Text(
+                text = "$numOfTxs",
+                style = NunchukTheme.typography.body,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.nc_total_estimated_fees),
+                style = NunchukTheme.typography.body,
+            )
+            Column(
+                horizontalAlignment = Alignment.End
+            ) {
+                Text(
+                    text = totalFee.getBTCAmount(),
+                    style = NunchukTheme.typography.title,
+                )
+                Text(
+                    modifier = Modifier.padding(top = 4.dp),
+                    text = totalFee.getCurrencyAmount(),
+                    style = NunchukTheme.typography.bodySmall,
+                )
             }
         }
     }

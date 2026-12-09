@@ -49,6 +49,7 @@ suspend fun resolveSigningPathCheck(
  * @param address The destination address
  * @param rollOverWalletParam The rollover param, null outside the rollover-to-new-wallet path
  * @param inputs The coins the spend uses; empty lets the wallet pick them
+ * @param separateAddresses The picker estimates "Move to separate addresses" (one tx per reused address)
  * @param countSigningPaths Counts the signing paths of the spend
  * @param singlePath The path when [countSigningPaths] found exactly one
  */
@@ -63,6 +64,7 @@ fun handleMiniscriptSigningPathCheck(
     address: String,
     rollOverWalletParam: RollOverWalletParam? = null,
     inputs: List<UnspentOutput> = emptyList(),
+    separateAddresses: Boolean = false,
     countSigningPaths: suspend () -> Int,
     singlePath: () -> SigningPath?,
     openEstimateFeeScreen: (signingPath: SigningPath?) -> Unit,
@@ -83,6 +85,7 @@ fun handleMiniscriptSigningPathCheck(
                 subtractFeeFromAmount = true,
                 rollOverWalletParam = rollOverWalletParam,
                 inputs = inputs,
+                separateAddresses = separateAddresses,
             )
         }
     }

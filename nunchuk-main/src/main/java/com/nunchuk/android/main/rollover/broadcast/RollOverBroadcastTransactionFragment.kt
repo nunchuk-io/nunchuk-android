@@ -130,7 +130,6 @@ private fun RollOverBroadcastTransactionContent(
     onSlideChanged: (days: Int) -> Unit = {},
     onRandomizeBroadcastChanged: (randomizeBroadcast: Boolean) -> Unit = {},
 ) {
-    var sliderValue by remember { mutableFloatStateOf(1f) }
     NunchukTheme {
         NcScaffold(
             modifier = Modifier.systemBarsPadding(),
@@ -200,92 +199,112 @@ private fun RollOverBroadcastTransactionContent(
                 )
 
                 if (uiState.isFreeWallet.not()) {
-                    Column(
-                        modifier = Modifier
-                            .padding(top = 24.dp)
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.greyLight,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(top = 10.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                modifier = Modifier.weight(1f),
-                                text = stringResource(R.string.nc_main_rollover_randomize_broadcast),
-                                style = NunchukTheme.typography.title
-                            )
-
-                            NcSwitch(
-                                checked = uiState.randomizeBroadcast,
-                                onCheckedChange = {
-                                    onRandomizeBroadcastChanged(it)
-                                },
-                            )
-                        }
-
-                        if (uiState.randomizeBroadcast) {
-                            Text(
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .fillMaxWidth(),
-                                text = stringResource(R.string.nc_main_rollover_broadcast_within),
-                                style = NunchukTheme.typography.body
-                            )
-
-                            CustomSlider(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 10.dp, end = 10.dp, bottom = 16.dp),
-                                value = sliderValue,
-                                showLabel = true,
-                                onValueChange = {
-                                    sliderValue = it
-                                },
-                                onValueChangeFinished = {
-                                    onSlideChanged(it.toInt())
-                                },
-                                valueRange = 1f..7f,
-                                gap = 1,
-                                thumb = {
-                                    CustomSliderDefaults.Thumb(
-                                        thumbValue = "",
-                                        color = Color.White,
-                                        size = 25.dp,
-                                    )
-                                },
-                                label = { value ->
-                                    Text(
-                                        text = pluralStringResource(R.plurals.nc_main_days, value, value),
-                                        style = NunchukTheme.typography.title
-                                    )
-                                },
-                                track = { sliderState ->
-                                    Box(
-                                        modifier = Modifier
-                                            .track()
-                                            .background(Color(0xFFE0E0E0)),
-                                        contentAlignment = Alignment.CenterStart
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .progress(sliderState = sliderState)
-                                                .background(color = colorResource(id = R.color.nc_text_primary))
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    }
+                    RandomizeBroadcastCard(
+                        modifier = Modifier.padding(top = 24.dp),
+                        randomizeBroadcast = uiState.randomizeBroadcast,
+                        days = uiState.days,
+                        onRandomizeBroadcastChanged = onRandomizeBroadcastChanged,
+                        onDaysChanged = onSlideChanged,
+                    )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Assisted wallets: let the server broadcast a batch of transactions at random times within 1-7
+ * days. The slider starts at [days].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RandomizeBroadcastCard(
+    randomizeBroadcast: Boolean,
+    days: Int,
+    onRandomizeBroadcastChanged: (Boolean) -> Unit,
+    onDaysChanged: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var sliderValue by remember { mutableFloatStateOf(days.toFloat()) }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                MaterialTheme.colorScheme.greyLight,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .padding(top = 10.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                modifier = Modifier.weight(1f),
+                text = stringResource(R.string.nc_main_rollover_randomize_broadcast),
+                style = NunchukTheme.typography.title
+            )
+
+            NcSwitch(
+                checked = randomizeBroadcast,
+                onCheckedChange = onRandomizeBroadcastChanged,
+            )
+        }
+
+        if (randomizeBroadcast) {
+            Text(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth(),
+                text = stringResource(R.string.nc_main_rollover_broadcast_within),
+                style = NunchukTheme.typography.body
+            )
+
+            CustomSlider(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 10.dp, bottom = 16.dp),
+                value = sliderValue,
+                showLabel = true,
+                onValueChange = {
+                    sliderValue = it
+                },
+                onValueChangeFinished = {
+                    onDaysChanged(it.toInt())
+                },
+                valueRange = 1f..7f,
+                gap = 1,
+                thumb = {
+                    CustomSliderDefaults.Thumb(
+                        thumbValue = "",
+                        color = Color.White,
+                        size = 25.dp,
+                    )
+                },
+                label = { value ->
+                    Text(
+                        text = pluralStringResource(R.plurals.nc_main_days, value, value),
+                        style = NunchukTheme.typography.title
+                    )
+                },
+                track = { sliderState ->
+                    Box(
+                        modifier = Modifier
+                            .track()
+                            .background(Color(0xFFE0E0E0)),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .progress(sliderState = sliderState)
+                                .background(color = colorResource(id = R.color.nc_text_primary))
+                        )
+                    }
+                }
+            )
         }
     }
 }

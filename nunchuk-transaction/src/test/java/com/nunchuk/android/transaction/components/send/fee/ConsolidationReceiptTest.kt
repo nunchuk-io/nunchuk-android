@@ -104,5 +104,6 @@ class EstimatedFeeViewModelReusedScopeTest {
         getWalletDetail2UseCase = mockk(relaxed = true),
         getDefaultAntiFeeSnipingUseCase = mockk(relaxed = true),
         getScriptNodeFromMiniscriptTemplateUseCase = mockk(relaxed = true),
+        draftConsolidateTransactionsUseCase = mockk(relaxed = true),
     )
 }

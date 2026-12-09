@@ -163,5 +163,9 @@
     <string name="nc_wallet_upload_config_export">Export configuration</string>
     <string name="nc_address_reuse_banner">Some coins are on reused addresses, which can weaken privacy and security. Consider moving them to new addresses.</string>
     <string name="nc_address_reuse_warning_dismissed">Warning dismissed. To check again, go to Wallet config &gt; More &gt; Check for reused addresses.</string>
+    <plurals name="nc_address_reuse_transactions_created">
+        <item quantity="one">Created %d transaction. Sign it to move your coins.</item>
+        <item quantity="other">Created %d transactions. Sign them to move your coins.</item>
+    </plurals>
     <string name="nc_check_for_reused_addresses">Check for reused addresses</string>
 </resources>

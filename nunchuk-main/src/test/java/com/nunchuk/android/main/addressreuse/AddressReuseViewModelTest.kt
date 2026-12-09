@@ -1,7 +1,11 @@
 package com.nunchuk.android.main.addressreuse
 
 import androidx.lifecycle.SavedStateHandle
+import com.nunchuk.android.manager.AssistedWalletManager
 import com.nunchuk.android.model.Amount
+import com.nunchuk.android.model.MembershipPlan
+import com.nunchuk.android.model.Transaction
+import com.nunchuk.android.model.TxOutput
 import com.nunchuk.android.model.CoinTag
 import com.nunchuk.android.model.EstimateFeeRates
 import com.nunchuk.android.model.SigningPath
@@ -14,7 +18,12 @@ import com.nunchuk.android.usecase.wallet.GetUnusedWalletAddressUseCase
 import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
 import com.nunchuk.android.model.ReusedAddress
 import com.nunchuk.android.model.UnspentOutput
+import com.nunchuk.android.usecase.addressreuse.ConsolidateServerException
+import com.nunchuk.android.usecase.addressreuse.CreateConsolidateTransactionsUseCase
+import com.nunchuk.android.usecase.addressreuse.DraftConsolidateTransactionsUseCase
+import com.nunchuk.android.usecase.addressreuse.EstimateConsolidateFeeForSigningPathsUseCase
 import com.nunchuk.android.usecase.addressreuse.GetAddressReuseDismissedUseCase
+import com.nunchuk.android.usecase.addressreuse.SeparateTransactionsSummary
 import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.SetAddressReuseDismissedUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
@@ -52,6 +61,10 @@ class AddressReuseViewModelTest {
     private val getWallet = mockk<GetWalletDetail2UseCase>()
     private val estimateFee = mockk<EstimateFeeUseCase>()
     private val estimateSigningPaths = mockk<EstimateFeeForSigningPathsUseCase>()
+    private val draftConsolidate = mockk<DraftConsolidateTransactionsUseCase>()
+    private val estimateConsolidatePaths = mockk<EstimateConsolidateFeeForSigningPathsUseCase>()
+    private val createConsolidate = mockk<CreateConsolidateTransactionsUseCase>()
+    private val assistedWalletManager = mockk<AssistedWalletManager>()
     private val dismissed = MutableStateFlow(false)
 
     @Before
@@ -62,6 +75,9 @@ class AddressReuseViewModelTest {
         coEvery { getUnusedAddress(WALLET_ID) } returns Result.success(listOf(FRESH_ADDRESS, "other"))
         coEvery { getWallet(WALLET_ID) } returns Result.success(Wallet(id = WALLET_ID))
         coEvery { estimateFee(Unit) } returns Result.success(EstimateFeeRates(priorityRate = 2000, standardRate = 2000, economicRate = 2000, minimumFee = 2000))
+        every { assistedWalletManager.getWalletPlan(WALLET_ID) } returns MembershipPlan.NONE
+        every { assistedWalletManager.getGroupId(WALLET_ID) } returns null
+        coEvery { draftConsolidate(any()) } returns Result.success(separateDrafts)
         coEvery { setDismissed(WALLET_ID) } coAnswers {
             dismissed.value = true
             Result.success(Unit)
@@ -75,18 +91,24 @@ class AddressReuseViewModelTest {
 
     private fun viewModel(addresses: List<ReusedAddress>): AddressReuseViewModel {
         coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(addresses)
-        return AddressReuseViewModel(
-            savedStateHandle = SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID)),
-            getReusedAddressesUseCase = getReusedAddresses,
-            getAllTagsUseCase = getAllTags,
-            getAddressReuseDismissedUseCase = getDismissed,
-            setAddressReuseDismissedUseCase = setDismissed,
-            getUnusedWalletAddressUseCase = getUnusedAddress,
-            getWalletDetail2UseCase = getWallet,
-            estimateFeeUseCase = estimateFee,
-            estimateFeeForSigningPathsUseCase = estimateSigningPaths,
-        )
+        return create(SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID)))
     }
+
+    private fun create(handle: SavedStateHandle) = AddressReuseViewModel(
+        savedStateHandle = handle,
+        getReusedAddressesUseCase = getReusedAddresses,
+        getAllTagsUseCase = getAllTags,
+        getAddressReuseDismissedUseCase = getDismissed,
+        setAddressReuseDismissedUseCase = setDismissed,
+        getUnusedWalletAddressUseCase = getUnusedAddress,
+        getWalletDetail2UseCase = getWallet,
+        estimateFeeUseCase = estimateFee,
+        estimateFeeForSigningPathsUseCase = estimateSigningPaths,
+        draftConsolidateTransactionsUseCase = draftConsolidate,
+        estimateConsolidateFeeForSigningPathsUseCase = estimateConsolidatePaths,
+        createConsolidateTransactionsUseCase = createConsolidate,
+        assistedWalletManager = assistedWalletManager,
+    )
 
     private fun address(name: String, hasSpent: Boolean, coins: Int) = ReusedAddress(
         address = name,
@@ -157,17 +179,7 @@ class AddressReuseViewModelTest {
     @Test
     fun `a load error is not shown as the empty state and a retry recovers`() = runTest {
         coEvery { getReusedAddresses(WALLET_ID) } returns Result.failure(IllegalStateException("boom"))
-        val vm = AddressReuseViewModel(
-            savedStateHandle = SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID)),
-            getReusedAddressesUseCase = getReusedAddresses,
-            getAllTagsUseCase = getAllTags,
-            getAddressReuseDismissedUseCase = getDismissed,
-            setAddressReuseDismissedUseCase = setDismissed,
-            getUnusedWalletAddressUseCase = getUnusedAddress,
-            getWalletDetail2UseCase = getWallet,
-            estimateFeeUseCase = estimateFee,
-            estimateFeeForSigningPathsUseCase = estimateSigningPaths,
-        )
+        val vm = create(SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID)))
         val events = mutableListOf<AddressReuseEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.event.toList(events) }
 
@@ -315,22 +327,413 @@ class AddressReuseViewModelTest {
         assertNull(vm.pendingConsolidate)
     }
 
+    private val twoAddresses = listOf(
+        ReusedAddress("a", listOf(coin("a1", 750_000).copy(tags = setOf(1))), hasSpent = true),
+        ReusedAddress("b", listOf(coin("b1", 500_000)), hasSpent = false),
+    )
+
+    private val separateDrafts = listOf(
+        Transaction(
+            txId = "tx1",
+            psbt = "psbt1",
+            inputs = listOf(TxInput("a1", 1)),
+            outputs = listOf(TxOutput("tb1qnew1", Amount(748_500))),
+            fee = Amount(1_500),
+        ),
+        Transaction(
+            txId = "tx2",
+            psbt = "psbt2",
+            inputs = listOf(TxInput("b1", 1)),
+            outputs = listOf(TxOutput("tb1qnew2", Amount(498_900))),
+            fee = Amount(1_100),
+        ),
+    )
+
     @Test
-    fun `separate closes the sheet and emits its event`() = runTest {
-        val vm = viewModel(
-            listOf(
-                ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true),
-                ReusedAddress("b", listOf(coin("b1", 200)), hasSpent = false),
-            )
-        )
+    fun `separate drafts one transaction per address and opens the summary`() = runTest {
+        val captured = slot<DraftConsolidateTransactionsUseCase.Params>()
+        coEvery { draftConsolidate(capture(captured)) } returns Result.success(separateDrafts)
+        val vm = viewModel(twoAddresses)
         val events = collectEvents(vm)
         vm.onMoveClicked()
 
         vm.onSeparateSelected()
 
         assertFalse(vm.state.value.showMoveOptions)
-        assertEquals(listOf<AddressReuseEvent>(AddressReuseEvent.MoveToSeparateAddresses), events)
+        assertEquals(
+            listOf(
+                AddressReuseEvent.Loading(true),
+                AddressReuseEvent.Loading(false),
+                AddressReuseEvent.OpenSeparateSummary,
+            ),
+            events,
+        )
+        with(captured.captured) {
+            assertEquals(WALLET_ID, walletId)
+            assertTrue(separateAddress)
+            assertEquals(Amount(-1), feeRate)
+            assertNull(signingPath)
+        }
+        val separate = vm.state.value.separate
+        assertEquals(SeparateTransactionsSummary(2, Amount(2_600), Amount(1_250_000)), separate.summary)
+        assertEquals(listOf("tb1qnew1", "tb1qnew2"), separate.transactions.map { it.address })
+        assertEquals(mapOf(1 to CoinTag(id = 1, name = "#kyc")), separate.transactions[0].tags)
+        assertEquals(Amount(748_500), separate.transactions[0].amount)
+        assertEquals(Amount(1_100), separate.transactions[1].fee)
         coVerify(exactly = 0) { getUnusedAddress(any()) }
+    }
+
+    @Test
+    fun `an empty separate draft shows an error and stays on the list`() = runTest {
+        coEvery { draftConsolidate(any()) } returns Result.success(emptyList())
+        val vm = viewModel(twoAddresses)
+        val events = collectEvents(vm)
+
+        vm.onSeparateSelected()
+
+        assertEquals(
+            listOf(
+                AddressReuseEvent.Loading(true),
+                AddressReuseEvent.NoSeparateTransactions,
+                AddressReuseEvent.Loading(false),
+            ),
+            events,
+        )
+        assertNull(vm.state.value.separate.summary)
+    }
+
+    @Test
+    fun `a failing separate draft shows its message`() = runTest {
+        coEvery { draftConsolidate(any()) } returns Result.failure(IllegalStateException("native error"))
+        val vm = viewModel(twoAddresses)
+        val events = collectEvents(vm)
+
+        vm.onSeparateSelected()
+
+        assertTrue(AddressReuseEvent.Error("native error") in events)
+        assertFalse(AddressReuseEvent.OpenSeparateSummary in events)
+    }
+
+    @Test
+    fun `separate walks summary, fee, review and broadcast, then reports the created count`() = runTest {
+        val path = SigningPath(listOf(listOf(1)))
+        coEvery { getWallet(WALLET_ID) } returns Result.success(Wallet(id = WALLET_ID, miniscript = "tr(...)"))
+        coEvery { estimateConsolidatePaths(any()) } returns Result.success(listOf(path to Amount(2_600)))
+        val createParams = slot<CreateConsolidateTransactionsUseCase.Params>()
+        coEvery { createConsolidate(capture(createParams)) } returns Result.success(separateDrafts)
+        val vm = viewModel(twoAddresses)
+        val events = collectEvents(vm)
+
+        vm.onSeparateSelected()
+        assertTrue(vm.separateParams.isMiniscript)
+        assertEquals(1, vm.countSeparateSigningPaths().getOrThrow())
+        assertEquals(path, vm.separateSingleSigningPath)
+        vm.onSeparateSigningPathSelected(path)
+
+        val reviewDraft = slot<DraftConsolidateTransactionsUseCase.Params>()
+        coEvery { draftConsolidate(capture(reviewDraft)) } returns Result.success(separateDrafts)
+        vm.onSeparateFeeSelected(Amount(5_000))
+        assertEquals(Amount(5_000), reviewDraft.captured.feeRate)
+        assertEquals(path, reviewDraft.captured.signingPath)
+
+        vm.createSeparateTransactions()
+
+        assertEquals(
+            listOf(
+                AddressReuseEvent.OpenSeparateSummary,
+                AddressReuseEvent.OpenSeparateReview,
+                AddressReuseEvent.SeparateTransactionsCreated(2),
+            ),
+            events.filter { it !is AddressReuseEvent.Loading },
+        )
+        with(createParams.captured) {
+            assertEquals(WALLET_ID, walletId)
+            assertTrue(separateAddress)
+            assertEquals(Amount(5_000), feeRate)
+            assertEquals(path, signingPath)
+            assertFalse(isAssisted)
+            assertFalse(randomizeBroadcast)
+        }
+    }
+
+    @Test
+    fun `a free wallet gets the reminder only and never randomizes`() = runTest {
+        val vm = viewModel(twoAddresses)
+        vm.onSeparateSelected()
+
+        assertFalse(vm.state.value.separate.isAssisted)
+        assertFalse(vm.separateParams.isAssisted)
+    }
+
+    @Test
+    fun `an assisted wallet randomizes within the chosen days by default`() = runTest {
+        every { assistedWalletManager.getWalletPlan(WALLET_ID) } returns MembershipPlan.IRON_HAND
+        every { assistedWalletManager.getGroupId(WALLET_ID) } returns "group-1"
+        val createParams = slot<CreateConsolidateTransactionsUseCase.Params>()
+        coEvery { createConsolidate(capture(createParams)) } returns Result.success(separateDrafts)
+        val vm = viewModel(twoAddresses)
+        vm.onSeparateSelected()
+
+        val separate = vm.state.value.separate
+        assertTrue(separate.isAssisted)
+        assertTrue(separate.randomizeBroadcast)
+        assertEquals(4, separate.days)
+
+        vm.onBroadcastDaysChanged(6)
+        vm.createSeparateTransactions()
+        with(createParams.captured) {
+            assertTrue(isAssisted)
+            assertEquals("group-1", groupId)
+            assertTrue(randomizeBroadcast)
+            assertEquals(6, days)
+        }
+
+        vm.onRandomizeBroadcastChanged(false)
+        vm.createSeparateTransactions()
+        assertFalse(createParams.captured.randomizeBroadcast)
+    }
+
+    @Test
+    fun `a failing or empty create stays on the broadcast screen with an error`() = runTest {
+        val vm = viewModel(twoAddresses)
+        vm.onSeparateSelected()
+        val events = collectEvents(vm)
+
+        coEvery { createConsolidate(any()) } returns Result.failure(IllegalStateException("batch failed"))
+        vm.createSeparateTransactions()
+        coEvery { createConsolidate(any()) } returns Result.success(emptyList())
+        vm.createSeparateTransactions()
+
+        assertEquals(
+            listOf(AddressReuseEvent.Error("batch failed"), AddressReuseEvent.NoSeparateTransactions),
+            events.filter { it !is AddressReuseEvent.Loading },
+        )
+    }
+
+    @Test
+    fun `a failing signing-path count is reported`() = runTest {
+        coEvery { estimateConsolidatePaths(any()) } returns Result.failure(IllegalStateException("no paths"))
+        val vm = viewModel(twoAddresses)
+        val events = collectEvents(vm)
+
+        assertTrue(vm.countSeparateSigningPaths().isFailure)
+        assertEquals(listOf<AddressReuseEvent>(AddressReuseEvent.Error("no paths")), events)
+    }
+
+    @Test
+    fun `a draft that spends a locked or pending coin is refused`() = runTest {
+        val withLocked = listOf(
+            ReusedAddress("a", listOf(coin("a1", 750_000), coin("a2", 10_000, isLocked = true)), hasSpent = true),
+            ReusedAddress("b", listOf(coin("b1", 500_000)), hasSpent = false),
+        )
+        coEvery { draftConsolidate(any()) } returns Result.success(
+            listOf(separateDrafts[0].copy(inputs = listOf(TxInput("a1", 1), TxInput("a2", 1))), separateDrafts[1])
+        )
+        val vm = viewModel(withLocked)
+        val events = collectEvents(vm)
+
+        vm.onSeparateSelected()
+
+        assertTrue(AddressReuseEvent.SeparateSpendsUnmovableCoins in events)
+        assertFalse(AddressReuseEvent.OpenSeparateSummary in events)
+        assertNull(vm.state.value.separate.summary)
+
+        // A draft that leaves the locked coin alone goes on.
+        coEvery { draftConsolidate(any()) } returns Result.success(separateDrafts)
+        vm.onSeparateSelected()
+        assertTrue(AddressReuseEvent.OpenSeparateSummary in events)
+    }
+
+    @Test
+    fun `a server error after creation retries only the upload`() = runTest {
+        every { assistedWalletManager.getWalletPlan(WALLET_ID) } returns MembershipPlan.IRON_HAND
+        val calls = mutableListOf<CreateConsolidateTransactionsUseCase.Params>()
+        coEvery { createConsolidate(capture(calls)) } returns
+            Result.failure(ConsolidateServerException(separateDrafts, batched = true, IllegalStateException("offline"))) andThen
+            Result.success(separateDrafts)
+        val vm = viewModel(twoAddresses)
+        vm.onSeparateSelected()
+        val events = collectEvents(vm)
+
+        vm.createSeparateTransactions()
+        vm.createSeparateTransactions()
+
+        assertEquals(
+            listOf(AddressReuseEvent.Error("offline"), AddressReuseEvent.SeparateTransactionsCreated(2)),
+            events.filter { it !is AddressReuseEvent.Loading },
+        )
+        assertNull(calls[0].createdTxIds)
+        assertEquals(listOf("tx1", "tx2"), calls[1].createdTxIds)
+        assertTrue(calls[1].alreadyBatched)
+    }
+
+    @Test
+    fun `starting again while an upload is owed goes back to its retry, also after process death`() = runTest {
+        every { assistedWalletManager.getWalletPlan(WALLET_ID) } returns MembershipPlan.IRON_HAND
+        coEvery { createConsolidate(any()) } returns
+            Result.failure(ConsolidateServerException(separateDrafts, batched = false, IllegalStateException("offline")))
+        val handle = SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID))
+        coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(twoAddresses)
+        val vm = create(handle)
+        vm.onSeparateSelected()
+        vm.createSeparateTransactions()
+
+        // Back on the list, the user taps Move or picks "Move to separate addresses" again.
+        val events = collectEvents(vm)
+        assertTrue(vm.hasPendingUpload)
+        vm.onMoveClicked()
+        vm.onSeparateSelected()
+        assertEquals(
+            listOf<AddressReuseEvent>(AddressReuseEvent.OpenSeparateBroadcast, AddressReuseEvent.OpenSeparateBroadcast),
+            events,
+        )
+
+        // The process dies; the restored view model still only uploads.
+        val calls = mutableListOf<CreateConsolidateTransactionsUseCase.Params>()
+        coEvery { createConsolidate(capture(calls)) } returns Result.success(separateDrafts)
+        val restored = create(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+        restored.createSeparateTransactions()
+
+        assertEquals(listOf("tx1", "tx2"), calls.single().createdTxIds)
+        assertFalse(calls.single().alreadyBatched)
+        // The summary draft and the check before the first create; the retry drafts nothing.
+        coVerify(exactly = 2) { draftConsolidate(any()) }
+    }
+
+    @Test
+    fun `a restored screen drafts only after the addresses loaded`() = runTest {
+        val withLocked = listOf(
+            ReusedAddress("a", listOf(coin("a1", 750_000), coin("a2", 10_000, isLocked = true)), hasSpent = true),
+            ReusedAddress("b", listOf(coin("b1", 500_000)), hasSpent = false),
+        )
+        val addressesLoaded = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { getReusedAddresses(WALLET_ID) } coAnswers {
+            addressesLoaded.await()
+            Result.success(withLocked)
+        }
+        coEvery { draftConsolidate(any()) } returns Result.success(
+            listOf(separateDrafts[0].copy(inputs = listOf(TxInput("a1", 1), TxInput("a2", 1))), separateDrafts[1])
+        )
+        val vm = create(
+            SavedStateHandle(
+                mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID, "separate_params" to SeparateParams())
+            )
+        )
+        val events = collectEvents(vm)
+
+        vm.ensureSeparateDrafts()
+        coVerify(exactly = 0) { draftConsolidate(any()) }
+        addressesLoaded.complete(Unit)
+
+        assertTrue(AddressReuseEvent.SeparateSpendsUnmovableCoins in events)
+        assertNull(vm.state.value.separate.summary)
+    }
+
+    @Test
+    fun `a wallet that fails to load stops before drafting`() = runTest {
+        coEvery { getWallet(WALLET_ID) } returns Result.failure(IllegalStateException("no wallet"))
+        val vm = viewModel(twoAddresses)
+        val events = collectEvents(vm)
+
+        vm.onSeparateSelected()
+
+        assertTrue(AddressReuseEvent.Error("no wallet") in events)
+        coVerify(exactly = 0) { draftConsolidate(any()) }
+    }
+
+    @Test
+    fun `nothing is created without a reviewed draft`() = runTest {
+        coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(twoAddresses)
+        val vm = create(
+            SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID, "separate_params" to SeparateParams()))
+        )
+
+        vm.createSeparateTransactions()
+
+        coVerify(exactly = 0) { createConsolidate(any()) }
+    }
+
+    @Test
+    fun `transactions that changed since the review go back to the review`() = runTest {
+        val vm = viewModel(twoAddresses)
+        vm.onSeparateSelected()
+        val events = collectEvents(vm)
+        // A coin arrived on a reused address after the review: the draft now has more to move.
+        val changed = listOf(separateDrafts[0], separateDrafts[1].copy(outputs = listOf(TxOutput("tb1qnew2", Amount(598_900)))))
+        coEvery { draftConsolidate(any()) } returns Result.success(changed)
+
+        vm.createSeparateTransactions()
+
+        assertEquals(listOf<AddressReuseEvent>(AddressReuseEvent.SeparateReviewChanged), events.filter { it !is AddressReuseEvent.Loading })
+        assertEquals(Amount(598_900), vm.state.value.separate.transactions[1].amount)
+        coVerify(exactly = 0) { createConsolidate(any()) }
+    }
+
+    @Test
+    fun `a coin locked after the review stops the creation`() = runTest {
+        val vm = viewModel(twoAddresses)
+        vm.onSeparateSelected()
+        val events = collectEvents(vm)
+        val nowLocked = listOf(
+            ReusedAddress("a", listOf(coin("a1", 750_000, isLocked = true)), hasSpent = true),
+            ReusedAddress("b", listOf(coin("b1", 500_000)), hasSpent = false),
+        )
+        coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(nowLocked)
+        vm.loadReusedAddresses()
+
+        vm.createSeparateTransactions()
+
+        assertTrue(AddressReuseEvent.SeparateSpendsUnmovableCoins in events)
+        coVerify(exactly = 0) { createConsolidate(any()) }
+    }
+
+    @Test
+    fun `broadcast choices survive process death`() {
+        val handle = SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID))
+        coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(twoAddresses)
+        val vm = create(handle)
+        vm.onSeparateSelected()
+        vm.onRandomizeBroadcastChanged(false)
+        vm.onBroadcastDaysChanged(7)
+
+        val restored = create(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+
+        assertFalse(restored.state.value.separate.randomizeBroadcast)
+        assertEquals(7, restored.state.value.separate.days)
+    }
+
+    @Test
+    fun `a restored view model shows the broadcast variant of the saved wallet`() {
+        coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(twoAddresses)
+        val vm = create(
+            SavedStateHandle(
+                mapOf(
+                    AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID,
+                    "separate_params" to SeparateParams(isAssisted = true),
+                )
+            )
+        )
+
+        assertTrue(vm.state.value.separate.isAssisted)
+    }
+
+    @Test
+    fun `a restored separate screen drafts again with the saved choices`() = runTest {
+        val path = SigningPath(listOf(listOf(0)))
+        val saved = SeparateParams(isMiniscript = true, isAssisted = true, signingPath = path, feeRate = Amount(3_000))
+        val captured = slot<DraftConsolidateTransactionsUseCase.Params>()
+        coEvery { draftConsolidate(capture(captured)) } returns Result.success(separateDrafts)
+        coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(twoAddresses)
+        val vm = create(
+            SavedStateHandle(mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID, "separate_params" to saved))
+        )
+
+        vm.ensureSeparateDrafts()
+
+        assertEquals(Amount(3_000), captured.captured.feeRate)
+        assertEquals(path, captured.captured.signingPath)
+        assertEquals(2, vm.state.value.separate.summary?.count)
+        assertTrue(vm.state.value.separate.isAssisted)
     }
 
     @Test
@@ -364,17 +767,7 @@ class AddressReuseViewModelTest {
             mapOf(AddressReuseActivity.EXTRA_WALLET_ID to WALLET_ID, "pending_consolidate" to params)
         )
         coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(emptyList())
-        val vm = AddressReuseViewModel(
-            savedStateHandle = handle,
-            getReusedAddressesUseCase = getReusedAddresses,
-            getAllTagsUseCase = getAllTags,
-            getAddressReuseDismissedUseCase = getDismissed,
-            setAddressReuseDismissedUseCase = setDismissed,
-            getUnusedWalletAddressUseCase = getUnusedAddress,
-            getWalletDetail2UseCase = getWallet,
-            estimateFeeUseCase = estimateFee,
-            estimateFeeForSigningPathsUseCase = estimateSigningPaths,
-        )
+        val vm = create(handle)
 
         assertEquals(params, vm.pendingConsolidate)
     }

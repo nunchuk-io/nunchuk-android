@@ -53,7 +53,7 @@ import com.nunchuk.android.core.wallet.WalletComposeBottomSheet
 import com.nunchuk.android.model.KeyPolicy
 import com.nunchuk.android.model.MembershipStage
 import com.nunchuk.android.model.byzantine.isFacilitatorAdmin
-import com.nunchuk.android.nav.EXTRA_ADDRESS_REUSE_DISMISSED
+import com.nunchuk.android.wallet.components.details.addressReuseResultMessage
 import com.nunchuk.android.usecase.addressreuse.supportsAddressReuseCheck
 import com.nunchuk.android.model.byzantine.isKeyHolderLimited
 import com.nunchuk.android.model.byzantine.isKeyHolderWithoutKeyHolderLimited
@@ -120,10 +120,8 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
 
     private val addressReuseLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK &&
-                it.data?.getBooleanExtra(EXTRA_ADDRESS_REUSE_DISMISSED, false) == true
-            ) {
-                NCToastMessage(this).showMessage(getString(R.string.nc_address_reuse_warning_dismissed))
+            if (it.resultCode == RESULT_OK) {
+                addressReuseResultMessage(this, it.data)?.let { message -> NCToastMessage(this).showMessage(message) }
             }
         }
 
