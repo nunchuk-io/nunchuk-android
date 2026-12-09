@@ -28,7 +28,13 @@ data class GuestMigrationInfo(
     val hasData: Boolean get() = walletCount > 0 || keyCount > 0
 }
 
-/** Wallets and keys of the storage the active native instance has open. */
+/**
+ * Wallets and keys of the storage the active native instance has open.
+ *
+ * Deliberately unfiltered (hidden, SERVER and PLATFORM signers count): it mirrors libnunchuk's
+ * "Account storage already has data" check in `MigrateGuestToAccount`, which refuses any file under
+ * `<chain>/wallets` or `<chain>/signers`. Filtering here would show a migrate prompt that then fails.
+ */
 internal fun NunchukNativeSdk.countWalletsAndKeys() = GuestMigrationInfo(
     walletCount = getWallets().size,
     keyCount = getMasterSigners().size + getRemoteSigners().size,
