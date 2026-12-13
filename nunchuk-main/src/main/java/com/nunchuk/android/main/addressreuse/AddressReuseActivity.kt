@@ -30,6 +30,7 @@ import com.nunchuk.android.nav.EXTRA_ADDRESS_REUSE_DISMISSED
 import com.nunchuk.android.share.result.GlobalResultKey
 import com.nunchuk.android.utils.parcelable
 import com.nunchuk.android.widget.NCToastMessage
+import com.nunchuk.android.widget.NCWarningDialog
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -82,9 +83,12 @@ class AddressReuseActivity : BaseComposeActivity() {
                 onConsolidate = ::consolidate,
                 onSeparateSummaryContinue = ::continueSeparate,
                 onSeparateCreated = ::finishSeparateCreated,
+                onConfirmUnlockCoins = ::showUnlockCoinsPrompt,
             )
         }
     }
+
+    private fun showUnlockCoinsPrompt() = showUnlockCoinsPrompt(onYes = viewModel::onUnlockCoinsConfirmed)
 
     override fun onRestart() {
         super.onRestart()
@@ -221,6 +225,16 @@ class AddressReuseActivity : BaseComposeActivity() {
     }
 }
 
+/**
+ * The app's unlock prompt for locked coins (AR-02L, the send flow's prompt): Yes unlocks them and
+ * moves on, No only closes it.
+ */
+internal fun Activity.showUnlockCoinsPrompt(onYes: () -> Unit) = NCWarningDialog(this).showDialog(
+    title = getString(R.string.nc_confirmation),
+    message = getString(R.string.nc_locked_coin_can_not_used),
+    onYesClick = onYes,
+)
+
 @Composable
 private fun AddressReuseGraph(
     viewModel: AddressReuseViewModel,
@@ -232,6 +246,7 @@ private fun AddressReuseGraph(
     onConsolidate: (ConsolidateParams) -> Unit,
     onSeparateSummaryContinue: () -> Unit,
     onSeparateCreated: (Int) -> Unit,
+    onConfirmUnlockCoins: () -> Unit,
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -257,6 +272,7 @@ private fun AddressReuseGraph(
                     onError(context.getString(R.string.nc_address_reuse_no_transactions))
 
                 is AddressReuseEvent.SeparateTransactionsCreated -> onSeparateCreated(event.count)
+                AddressReuseEvent.ConfirmUnlockCoins -> onConfirmUnlockCoins()
             }
         }
     }

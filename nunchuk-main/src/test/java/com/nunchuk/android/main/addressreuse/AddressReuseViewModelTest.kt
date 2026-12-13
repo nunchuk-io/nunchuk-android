@@ -27,6 +27,7 @@ import com.nunchuk.android.usecase.addressreuse.SeparateTransactionsSummary
 import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.SetAddressReuseDismissedUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
+import com.nunchuk.android.usecase.coin.UnLockCoinUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -66,6 +67,7 @@ class AddressReuseViewModelTest {
     private val estimateConsolidatePaths = mockk<EstimateConsolidateFeeForSigningPathsUseCase>()
     private val createConsolidate = mockk<CreateConsolidateTransactionsUseCase>()
     private val assistedWalletManager = mockk<AssistedWalletManager>()
+    private val unLockCoin = mockk<UnLockCoinUseCase>()
     private val dismissed = MutableStateFlow(false)
 
     @Before
@@ -78,6 +80,8 @@ class AddressReuseViewModelTest {
         coEvery { estimateFee(Unit) } returns Result.success(EstimateFeeRates(priorityRate = 2000, standardRate = 2000, economicRate = 2000, minimumFee = 2000))
         every { assistedWalletManager.getWalletPlan(WALLET_ID) } returns MembershipPlan.NONE
         every { assistedWalletManager.getGroupId(WALLET_ID) } returns null
+        every { assistedWalletManager.isActiveAssistedWallet(WALLET_ID) } returns false
+        coEvery { unLockCoin(any()) } returns Result.success(true)
         coEvery { draftConsolidate(any()) } returns Result.success(separateDrafts)
         coEvery { setDismissed(WALLET_ID) } coAnswers {
             dismissed.value = true
@@ -109,6 +113,7 @@ class AddressReuseViewModelTest {
         estimateConsolidateFeeForSigningPathsUseCase = estimateConsolidatePaths,
         createConsolidateTransactionsUseCase = createConsolidate,
         assistedWalletManager = assistedWalletManager,
+        unLockCoinUseCase = unLockCoin,
     )
 
     private fun address(name: String, hasSpent: Boolean, coins: Int) = ReusedAddress(
@@ -232,10 +237,10 @@ class AddressReuseViewModelTest {
         val vm = viewModel(
             listOf(
                 ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50)), hasSpent = true),
-                // Only locked or pending coins: this address does not count.
+                // Only pending coins: this address does not count.
                 ReusedAddress(
                     "b",
-                    listOf(coin("b1", 200, isLocked = true), coin("b2", 300, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
+                    listOf(coin("b1", 200, status = CoinStatus.OUTGOING_PENDING_BROADCAST), coin("b2", 300, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
                     hasSpent = false,
                 ),
             )
@@ -250,10 +255,10 @@ class AddressReuseViewModelTest {
     }
 
     @Test
-    fun `move with only locked and pending coins reports nothing to move`() = runTest {
+    fun `move with only pending coins reports nothing to move`() = runTest {
         val vm = viewModel(
             listOf(
-                ReusedAddress("a", listOf(coin("a1", 100, isLocked = true)), hasSpent = true),
+                ReusedAddress("a", listOf(coin("a1", 100, isLocked = true, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)), hasSpent = true),
                 ReusedAddress("b", listOf(coin("b1", 200, status = CoinStatus.OUTGOING_PENDING_BROADCAST)), hasSpent = false),
             )
         )
@@ -265,11 +270,144 @@ class AddressReuseViewModelTest {
         assertFalse(vm.state.value.showMoveOptions)
     }
 
+    private val withLockedCoin = listOf(
+        ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50, isLocked = true)), hasSpent = true),
+        ReusedAddress(
+            "b",
+            listOf(coin("b1", 200), coin("b2", 400, isLocked = true, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
+            hasSpent = false,
+        ),
+    )
+
+    private val afterUnlock = listOf(
+        ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50)), hasSpent = true),
+        withLockedCoin[1],
+    )
+
+    @Test
+    fun `move with a locked coin asks to unlock it first`() = runTest {
+        val vm = viewModel(withLockedCoin)
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        assertEquals(listOf<AddressReuseEvent>(AddressReuseEvent.ConfirmUnlockCoins), events)
+        assertFalse(vm.state.value.showMoveOptions)
+        coVerify(exactly = 0) { unLockCoin(any()) }
+        coVerify(exactly = 0) { getConsolidateAddress(any()) }
+    }
+
+    @Test
+    fun `move without a locked coin shows no unlock prompt`() = runTest {
+        val vm = viewModel(afterUnlock)
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        assertFalse(AddressReuseEvent.ConfirmUnlockCoins in events)
+        assertTrue(vm.state.value.showMoveOptions)
+    }
+
+    @Test
+    fun `yes unlocks the locked coins, then continues the move`() = runTest {
+        every { assistedWalletManager.getGroupId(WALLET_ID) } returns "group"
+        every { assistedWalletManager.isActiveAssistedWallet(WALLET_ID) } returns true
+        val vm = viewModel(withLockedCoin)
+        val events = collectEvents(vm)
+        vm.onMoveClicked()
+        val params = mutableListOf<UnLockCoinUseCase.Params>()
+        coEvery { unLockCoin(capture(params)) } coAnswers {
+            coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(afterUnlock)
+            Result.success(true)
+        }
+
+        vm.onUnlockCoinsConfirmed()
+
+        // Only a2: b2 is locked but already in a pending transaction.
+        assertEquals(
+            listOf(UnLockCoinUseCase.Params(groupId = "group", walletId = WALLET_ID, txId = "a2", vout = 1, isAssistedWallet = true)),
+            params,
+        )
+        assertEquals(afterUnlock, vm.state.value.addresses)
+        // a (a1 + a2) and b (b1) are on 2 addresses: the option sheet.
+        assertTrue(vm.state.value.showMoveOptions)
+        assertFalse(events.any { it is AddressReuseEvent.Error })
+    }
+
+    @Test
+    fun `yes on one address consolidates the formerly locked coins too`() = runTest {
+        val locked = listOf(ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50, isLocked = true)), hasSpent = true))
+        val unlocked = listOf(ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50)), hasSpent = true))
+        val vm = viewModel(locked)
+        val events = collectEvents(vm)
+        coEvery { unLockCoin(any()) } coAnswers {
+            coEvery { getReusedAddresses(WALLET_ID) } returns Result.success(unlocked)
+            Result.success(true)
+        }
+
+        vm.onMoveClicked()
+        vm.onUnlockCoinsConfirmed()
+
+        val consolidate = events.filterIsInstance<AddressReuseEvent.Consolidate>().single()
+        assertEquals(listOf("a1", "a2"), consolidate.params.inputs.map { it.txid })
+        assertFalse(consolidate.params.inputs.any { it.isLocked })
+    }
+
+    @Test
+    fun `no on the unlock prompt does nothing`() = runTest {
+        val vm = viewModel(withLockedCoin)
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+
+        // "No" only closes the dialog: the view model is not called again.
+        assertEquals(listOf<AddressReuseEvent>(AddressReuseEvent.ConfirmUnlockCoins), events)
+        coVerify(exactly = 0) { unLockCoin(any()) }
+        assertFalse(vm.state.value.showMoveOptions)
+        coVerify(exactly = 0) { getConsolidateAddress(any()) }
+        coVerify(exactly = 0) { draftConsolidate(any()) }
+    }
+
+    @Test
+    fun `a failing unlock shows the error and stays on the list`() = runTest {
+        val vm = viewModel(withLockedCoin)
+        val events = collectEvents(vm)
+        coEvery { unLockCoin(any()) } returns Result.failure(IllegalStateException("unlock failed"))
+
+        vm.onMoveClicked()
+        vm.onUnlockCoinsConfirmed()
+
+        assertEquals(
+            listOf(
+                AddressReuseEvent.ConfirmUnlockCoins,
+                AddressReuseEvent.Loading(true),
+                AddressReuseEvent.Loading(false),
+                AddressReuseEvent.Error("unlock failed"),
+            ),
+            events,
+        )
+        assertFalse(vm.state.value.showMoveOptions)
+        coVerify(exactly = 0) { getConsolidateAddress(any()) }
+    }
+
+    @Test
+    fun `a coin still locked after the unlock asks again instead of moving`() = runTest {
+        val vm = viewModel(withLockedCoin)
+        val events = collectEvents(vm)
+
+        vm.onMoveClicked()
+        // The list read after the unlock still shows a2 locked.
+        vm.onUnlockCoinsConfirmed()
+
+        assertEquals(2, events.count { it == AddressReuseEvent.ConfirmUnlockCoins })
+        assertFalse(vm.state.value.showMoveOptions)
+    }
+
     @Test
     fun `consolidate moves every movable coin to the first unused address`() = runTest {
         val vm = viewModel(
             listOf(
-                ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50, isLocked = true)), hasSpent = true),
+                ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true),
                 ReusedAddress(
                     "b",
                     listOf(coin("b1", 200), coin("b2", 400, status = CoinStatus.OUTGOING_PENDING_CONFIRMATION)),

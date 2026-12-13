@@ -7,6 +7,7 @@ import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.CoinStatus
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
+import com.nunchuk.android.usecase.addressreuse.lockedMovableCoins
 import com.nunchuk.android.usecase.addressreuse.shouldShowAddressReuseBanner
 import com.nunchuk.android.usecase.addressreuse.sortedForDisplay
 import com.nunchuk.android.usecase.addressreuse.supportsAddressReuseCheck
@@ -83,8 +84,9 @@ class AddressReuseLogicTest {
         dismissed: Boolean = false,
         addressType: AddressType = AddressType.NATIVE_SEGWIT,
         walletType: WalletType = WalletType.MULTI_SIG,
+        isEscrow: Boolean = false,
         addresses: List<ReusedAddress> = reused,
-    ) = shouldShowAddressReuseBanner(dismissed, addressType, walletType, addresses)
+    ) = shouldShowAddressReuseBanner(dismissed, addressType, walletType, isEscrow, addresses)
 
     @Test
     fun `banner shows for movable coins on reused addresses`() {
@@ -100,8 +102,14 @@ class AddressReuseLogicTest {
     fun `banner hidden for taproot and liquid wallets`() {
         assertFalse(show(addressType = AddressType.TAPROOT))
         assertFalse(show(walletType = WalletType.LIQUID))
-        assertFalse(supportsAddressReuseCheck(AddressType.TAPROOT, WalletType.SINGLE_SIG))
-        assertTrue(supportsAddressReuseCheck(AddressType.NESTED_SEGWIT, WalletType.SINGLE_SIG))
+        assertFalse(supportsAddressReuseCheck(AddressType.TAPROOT, WalletType.SINGLE_SIG, isEscrow = false))
+        assertTrue(supportsAddressReuseCheck(AddressType.NESTED_SEGWIT, WalletType.SINGLE_SIG, isEscrow = false))
+    }
+
+    @Test
+    fun `banner and check hidden for escrow wallets`() {
+        assertFalse(show(isEscrow = true))
+        assertFalse(supportsAddressReuseCheck(AddressType.NATIVE_SEGWIT, WalletType.ESCROW, isEscrow = true))
     }
 
     @Test
@@ -110,8 +118,8 @@ class AddressReuseLogicTest {
     }
 
     @Test
-    fun `banner hidden when every coin is locked`() {
-        assertFalse(show(addresses = listOf(address("a", true, coin("1", isLocked = true), coin("2", isLocked = true)))))
+    fun `banner shows when every coin is locked`() {
+        assertTrue(show(addresses = listOf(address("a", true, coin("1", isLocked = true), coin("2", isLocked = true)))))
     }
 
     @Test
@@ -137,16 +145,36 @@ class AddressReuseLogicTest {
     }
 
     @Test
-    fun `movable coins drop locked and pending coins and the addresses left empty`() {
+    fun `banner hidden when the only locked coin is in a pending transaction`() {
+        val pendingLocked = listOf(
+            address("a", true, coin("1", isLocked = true, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
+        )
+        assertFalse(show(addresses = pendingLocked))
+    }
+
+    @Test
+    fun `movable coins keep locked coins, drop pending ones and the addresses left empty`() {
         val addresses = listOf(
             address("a", true, coin("1", isLocked = true), coin("2")),
-            address("b", false, coin("3", status = CoinStatus.OUTGOING_PENDING_BROADCAST), coin("4", isLocked = true)),
+            address("b", false, coin("3", status = CoinStatus.OUTGOING_PENDING_BROADCAST)),
             address("c", false, coin("5", status = CoinStatus.INCOMING_PENDING_CONFIRMATION)),
+            address("d", false, coin("6", isLocked = true)),
         )
 
         val movable = addresses.withMovableCoins()
 
-        assertEquals(listOf("a", "c"), movable.map { it.address })
-        assertEquals(listOf("2", "5"), movable.flatMap { it.unspentOutputs }.map { it.txid })
+        assertEquals(listOf("a", "c", "d"), movable.map { it.address })
+        assertEquals(listOf("1", "2", "5", "6"), movable.flatMap { it.unspentOutputs }.map { it.txid })
+    }
+
+    @Test
+    fun `locked movable coins are the locked ones not in a pending transaction`() {
+        val addresses = listOf(
+            address("a", true, coin("1", isLocked = true), coin("2")),
+            address("b", false, coin("3", isLocked = true, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
+            address("c", false, coin("4", isLocked = true, status = CoinStatus.INCOMING_PENDING_CONFIRMATION)),
+        )
+
+        assertEquals(listOf("1", "4"), addresses.lockedMovableCoins().map { it.txid })
     }
 }

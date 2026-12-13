@@ -1184,7 +1184,7 @@
     <string name="nc_address_reuse_consolidate_desc">Lower fee, fewer transactions.</string>
     <string name="nc_address_reuse_separate">Move to separate addresses</string>
     <string name="nc_address_reuse_separate_desc">More private. One migration transaction per reused address.</string>
-    <string name="nc_address_reuse_no_movable_coins">The coins on reused addresses are locked or already in a pending transaction.</string>
+    <string name="nc_address_reuse_no_movable_coins">The coins on reused addresses are already in a pending transaction.</string>
     <string name="nc_address_reuse_separate_summary_desc">Each reused address will be moved to a new address in this wallet, keeping its value (minus fees). This takes one transaction per address and results in higher total fees.</string>
     <string name="nc_address_reuse_separate_changed">The coins on reused addresses changed since your review. Please check the transactions again.</string>
     <string name="nc_address_reuse_review_transactions">Review transactions</string>

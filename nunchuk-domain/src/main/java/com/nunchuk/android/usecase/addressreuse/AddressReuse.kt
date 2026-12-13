@@ -16,9 +16,12 @@ val UnspentOutput.isInPendingTransaction: Boolean
         status == CoinStatus.OUTGOING_PENDING_BROADCAST ||
         status == CoinStatus.OUTGOING_PENDING_CONFIRMATION
 
-/** A coin the user can still move: not locked and not already in a pending transaction. */
+/**
+ * A coin the user can still move: not already in a pending transaction. A locked coin counts too;
+ * Move asks to unlock it first ([lockedMovableCoins]).
+ */
 val UnspentOutput.isMovableReusedCoin: Boolean
-    get() = !isLocked && !isInPendingTransaction
+    get() = !isInPendingTransaction
 
 /**
  * Display order: addresses already spent from come first, then by their newest coin.
@@ -31,21 +34,25 @@ fun List<ReusedAddress>.sortedForDisplay(): List<ReusedAddress> =
                 .thenByDescending { address -> address.unspentOutputs.maxOfOrNull { it.sortTime } ?: 0L }
         )
 
-/** The lib skips Taproot wallets; Liquid wallets have no reuse check either. */
-fun supportsAddressReuseCheck(addressType: AddressType, walletType: WalletType): Boolean =
-    addressType != AddressType.TAPROOT && walletType != WalletType.LIQUID
+/**
+ * The lib skips Taproot wallets; Liquid wallets have no reuse check either. An escrow wallet has a
+ * single address, so its coins have nowhere to move.
+ */
+fun supportsAddressReuseCheck(addressType: AddressType, walletType: WalletType, isEscrow: Boolean): Boolean =
+    addressType != AddressType.TAPROOT && walletType != WalletType.LIQUID && !isEscrow
 
 /**
  * The address-reuse banner shows while the warning is not dismissed, the wallet supports the check,
- * and at least one coin on a reused address can still be moved.
+ * and at least one coin on a reused address is not in a pending transaction yet (locked or not).
  */
 fun shouldShowAddressReuseBanner(
     isDismissed: Boolean,
     addressType: AddressType,
     walletType: WalletType,
+    isEscrow: Boolean,
     reusedAddresses: List<ReusedAddress>,
 ): Boolean = !isDismissed &&
-    supportsAddressReuseCheck(addressType, walletType) &&
+    supportsAddressReuseCheck(addressType, walletType, isEscrow) &&
     reusedAddresses.any { address -> address.unspentOutputs.any { it.isMovableReusedCoin } }
 
 /** The reused addresses with only their movable coins; addresses left without one are dropped. */
@@ -53,3 +60,7 @@ fun List<ReusedAddress>.withMovableCoins(): List<ReusedAddress> = mapNotNull { a
     address.copy(unspentOutputs = address.unspentOutputs.filter { it.isMovableReusedCoin })
         .takeIf { it.unspentOutputs.isNotEmpty() }
 }
+
+/** Movable coins that are locked: Move unlocks them (after the user agrees) before moving. */
+fun List<ReusedAddress>.lockedMovableCoins(): List<UnspentOutput> =
+    flatMap { it.unspentOutputs }.filter { it.isLocked && it.isMovableReusedCoin }

@@ -29,7 +29,9 @@ import com.nunchuk.android.usecase.addressreuse.movedAmount
 import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
 import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.SetAddressReuseDismissedUseCase
+import com.nunchuk.android.usecase.addressreuse.lockedMovableCoins
 import com.nunchuk.android.usecase.addressreuse.withMovableCoins
+import com.nunchuk.android.usecase.coin.UnLockCoinUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
 import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,6 +62,7 @@ class AddressReuseViewModel @Inject constructor(
     private val estimateConsolidateFeeForSigningPathsUseCase: EstimateConsolidateFeeForSigningPathsUseCase,
     private val createConsolidateTransactionsUseCase: CreateConsolidateTransactionsUseCase,
     private val assistedWalletManager: AssistedWalletManager,
+    private val unLockCoinUseCase: UnLockCoinUseCase,
 ) : ViewModel() {
     val walletId: String = savedStateHandle.get<String>(AddressReuseActivity.EXTRA_WALLET_ID).orEmpty()
 
@@ -77,6 +80,7 @@ class AddressReuseViewModel @Inject constructor(
     private var loadJob: Job? = null
     private var consolidateJob: Job? = null
     private var separateJob: Job? = null
+    private var unlockJob: Job? = null
 
     /**
      * Transactions created on the device whose server upload failed; Continue retries only the
@@ -131,7 +135,8 @@ class AddressReuseViewModel @Inject constructor(
 
     /**
      * Coins on one reused address go straight to Consolidate; coins on 2+ addresses ask how to move
-     * them first. Locked coins and coins already in a pending transaction are never moved.
+     * them first. Coins already in a pending transaction are never moved. When a listed coin is
+     * locked, the user is asked to unlock it first ([AddressReuseEvent.ConfirmUnlockCoins]).
      */
     fun onMoveClicked() {
         if (pendingServerUpload != null) {
@@ -139,6 +144,60 @@ class AddressReuseViewModel @Inject constructor(
             viewModelScope.launch { _event.emit(AddressReuseEvent.OpenSeparateBroadcast) }
             return
         }
+        if (unlockJob?.isActive == true) return
+        if (_state.value.addresses.lockedMovableCoins().isNotEmpty()) {
+            viewModelScope.launch { _event.emit(AddressReuseEvent.ConfirmUnlockCoins) }
+            return
+        }
+        startMove()
+    }
+
+    /**
+     * The user agreed to unlock the locked coins (Yes on the unlock prompt): unlocks them (an
+     * assisted wallet also syncs the lock state with the server), reads the list again and continues
+     * the move. A failure shows its error and stays on the list.
+     */
+    fun onUnlockCoinsConfirmed() {
+        if (unlockJob?.isActive == true) return
+        val locked = _state.value.addresses.lockedMovableCoins()
+        if (locked.isEmpty()) {
+            startMove()
+            return
+        }
+        unlockJob = viewModelScope.launch {
+            _event.emit(AddressReuseEvent.Loading(true))
+            val groupId = assistedWalletManager.getGroupId(walletId)
+            val isAssisted = assistedWalletManager.isActiveAssistedWallet(walletId)
+            val failure = locked.firstNotNullOfOrNull { coin ->
+                unLockCoinUseCase(
+                    UnLockCoinUseCase.Params(
+                        groupId = groupId,
+                        walletId = walletId,
+                        txId = coin.txid,
+                        vout = coin.vout,
+                        isAssistedWallet = isAssisted,
+                    )
+                ).exceptionOrNull()
+            }
+            // Coins unlocked before a failure are unlocked now; show their current state.
+            loadReusedAddresses()
+            loadJob?.join()
+            _event.emit(AddressReuseEvent.Loading(false))
+            if (failure != null) {
+                _event.emit(AddressReuseEvent.Error(failure.message.orUnknownError()))
+                return@launch
+            }
+            if (_state.value.loadError != null) return@launch
+            // Still locked after the unlock (e.g. locked again meanwhile): don't move it silently.
+            if (_state.value.addresses.lockedMovableCoins().isNotEmpty()) {
+                _event.emit(AddressReuseEvent.ConfirmUnlockCoins)
+                return@launch
+            }
+            startMove()
+        }
+    }
+
+    private fun startMove() {
         val movable = _state.value.addresses.withMovableCoins()
         when {
             movable.isEmpty() -> viewModelScope.launch { _event.emit(AddressReuseEvent.NoMovableCoins) }
@@ -582,7 +641,10 @@ sealed class AddressReuseEvent {
 
     data class SeparateTransactionsCreated(val count: Int) : AddressReuseEvent()
 
-    /** Every coin on a reused address is locked or already in a pending transaction. */
+    /** Every coin on a reused address is already in a pending transaction. */
     data object NoMovableCoins : AddressReuseEvent()
+
+    /** A listed coin is locked: ask the user to unlock it before moving (Yes → [AddressReuseViewModel.onUnlockCoinsConfirmed]). */
+    data object ConfirmUnlockCoins : AddressReuseEvent()
     data class Error(val message: String) : AddressReuseEvent()
 }

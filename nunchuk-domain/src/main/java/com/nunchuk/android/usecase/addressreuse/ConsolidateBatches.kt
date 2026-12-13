@@ -20,8 +20,9 @@ data class ConsolidateBatch(
 
 /**
  * The batches that move the movable coins on the wallet's reused addresses: one per address when
- * [separateAddress], otherwise one for all of them. Locked coins and coins already in a pending
- * transaction stay where they are (design: "Locked coins are listed but not moved").
+ * [separateAddress], otherwise one for all of them. Coins already in a pending transaction stay where
+ * they are. Move asks to unlock locked coins before it drafts, so a coin still locked here was locked
+ * again meanwhile and stays too.
  *
  * The library's consolidate APIs can't exclude coins, so the app builds the batches itself. Each one
  * goes to a fresh receive address past the ones the wallet has issued ([freshReceiveAddresses]).
@@ -36,7 +37,11 @@ internal fun NunchukNativeSdk.prepareConsolidateBatches(
     val wallet = getWallet(walletId)
     check(!wallet.escrow) { "Escrow wallet has a single address" }
     val allReused = getReusedAddresses(walletId, includeEmpty = true)
-    val reused = allReused.sortedForDisplay().withMovableCoins()
+    // Move unlocks the locked coins first (with the user's consent); one locked again since stays.
+    val reused = allReused.sortedForDisplay().withMovableCoins().mapNotNull { address ->
+        address.copy(unspentOutputs = address.unspentOutputs.filterNot { it.isLocked })
+            .takeIf { it.unspentOutputs.isNotEmpty() }
+    }
     if (reused.isEmpty()) return emptyList()
     // Each group keeps its addresses so destinations can be handed out in a stable order (by
     // address), whatever the display order, which moves when a coin confirms.
