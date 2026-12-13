@@ -68,6 +68,7 @@ import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.MODE_SELECT
 import com.nunchuk.android.compose.coin.MODE_VIEW_DETAIL
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.compose.coin.TimelockTimeline
 import com.nunchuk.android.compose.controlFillPrimary
 import com.nunchuk.android.compose.controlTextPrimary
@@ -341,6 +342,7 @@ private fun CoinListScreen(
         type = args.listType,
         coins = filterCoins,
         tags = state.tags,
+        reusedAddresses = state.reusedAddresses,
         selectedCoin = state.selectedCoins,
         spendableAmount = state.spendableAmount,
         warningInfo = state.timelockInfo,
@@ -363,6 +365,7 @@ private fun CoinListContent(
     type: CoinListType = CoinListType.ALL,
     coins: List<UnspentOutput> = emptyList(),
     tags: Map<Int, CoinTag> = emptyMap(),
+    reusedAddresses: Set<String> = emptySet(),
     selectedCoin: Set<UnspentOutput> = emptySet(),
     spendableAmount: Amount = Amount(0L),
     warningInfo: TimelockInfo? = null,
@@ -466,7 +469,8 @@ private fun CoinListContent(
                             onViewCoinDetail = onViewCoinDetail,
                             onViewTagDetail = onViewTagDetail,
                             tags = tags,
-                            isShowTimeline = warningInfo?.hasRelativeTimelock == true
+                            isShowTimeline = warningInfo?.hasRelativeTimelock == true,
+                            isReused = coin.isOnReusedAddress(reusedAddresses),
                         )
                     }
                 }

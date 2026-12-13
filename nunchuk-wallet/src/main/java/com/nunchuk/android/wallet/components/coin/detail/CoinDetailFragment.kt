@@ -26,8 +26,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +52,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
@@ -69,6 +71,8 @@ import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.backgroundMidGray
 import com.nunchuk.android.compose.fillDenim
 import com.nunchuk.android.compose.lightGray
+import com.nunchuk.android.compose.coin.ReusedCoinBadge
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.core.coin.CollectionFlow
 import com.nunchuk.android.core.coin.TagFlow
 import com.nunchuk.android.core.sheet.BottomSheetOption
@@ -236,26 +240,31 @@ private fun CoinDetailScreen(
         coinListState.coins.find { it.txid == args.output.txid && it.vout == args.output.vout }
             ?: args.output
 
-    CoinDetailContent(
-        output = output,
-        transaction = state.transaction,
-        onShowMore = onShowMore,
-        onViewTransactionDetail = onViewTransactionDetail,
-        onUpdateTag = onUpdateTag,
-        onUpdateCollection = onUpdateCollection,
-        coinCollections = coinListState.collections,
-        coinTags = coinListState.tags,
-        onViewTagDetail = onViewTagDetail,
-        onViewCollectionDetail = onViewCollectionDetail,
-        onLockOrUnlock = viewModel::lockCoin,
-        onViewCoinAncestry = onViewCoinAncestry,
-        isSpentCoin = args.isSpent
-    )
+    NunchukTheme {
+        CoinDetailContent(
+            output = output,
+            // A spent coin is no longer on the address, so it never gets the badge.
+            isReused = !args.isSpent && output.isOnReusedAddress(coinListState.reusedAddresses),
+            transaction = state.transaction,
+            onShowMore = onShowMore,
+            onViewTransactionDetail = onViewTransactionDetail,
+            onUpdateTag = onUpdateTag,
+            onUpdateCollection = onUpdateCollection,
+            coinCollections = coinListState.collections,
+            coinTags = coinListState.tags,
+            onViewTagDetail = onViewTagDetail,
+            onViewCollectionDetail = onViewCollectionDetail,
+            onLockOrUnlock = viewModel::lockCoin,
+            onViewCoinAncestry = onViewCoinAncestry,
+            isSpentCoin = args.isSpent
+        )
+    }
 }
 
 @Composable
-private fun CoinDetailContent(
+internal fun CoinDetailContent(
     output: UnspentOutput = UnspentOutput(),
+    isReused: Boolean = false,
     isSpentCoin: Boolean = false,
     coinTags: Map<Int, CoinTag> = emptyMap(),
     coinCollections: Map<Int, CoinCollection> = emptyMap(),
@@ -269,121 +278,122 @@ private fun CoinDetailContent(
     onLockOrUnlock: (isLocked: Boolean) -> Unit = {},
     onViewCoinAncestry: (output: UnspentOutput) -> Unit = {},
 ) {
-    NunchukTheme {
-        val backgroundColor =
-            if (isSpentCoin) MaterialTheme.colorScheme.lightGray else MaterialTheme.colorScheme.fillDenim
-        Scaffold(topBar = {
-            Box(
-                modifier = Modifier
-                    .background(color = backgroundColor)
-                    .statusBarsPadding()
-            ) {
-                NcTopAppBar(
-                    title = stringResource(R.string.nc_coin_detail),
-                    textStyle = NunchukTheme.typography.titleLarge,
-                    actions = {
-                        IconButton(onClick = onShowMore) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_more),
-                                contentDescription = stringResource(R.string.nc_more)
-                            )
-                        }
-                    },
-                    backgroundColor = backgroundColor
-                )
-            }
-        }) { innerPadding ->
+    val backgroundColor =
+        if (isSpentCoin) MaterialTheme.colorScheme.lightGray else MaterialTheme.colorScheme.fillDenim
+    Scaffold(topBar = {
+        Box(
+            modifier = Modifier
+                .background(color = backgroundColor)
+                .statusBarsPadding()
+        ) {
+            NcTopAppBar(
+                title = stringResource(R.string.nc_coin_detail),
+                textStyle = NunchukTheme.typography.titleLarge,
+                actions = {
+                    IconButton(onClick = onShowMore) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_more),
+                            contentDescription = stringResource(R.string.nc_more)
+                        )
+                    }
+                },
+                backgroundColor = backgroundColor
+            )
+        }
+    }) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
+        ) {
             Column(
                 modifier = Modifier
-                    .navigationBarsPadding()
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(innerPadding)
+                    .background(color = backgroundColor)
             ) {
-                Column(
-                    modifier = Modifier
-                        .background(color = backgroundColor)
-                ) {
-                    CoinBadgeRow(output)
+                CoinBadgeRow(output = output, isReused = isReused)
+                Text(
+                    text = output.amount.getBTCAmount(),
+                    style = NunchukTheme.typography.heading,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                Text(
+                    text = output.amount.getCurrencyAmount(),
+                    style = NunchukTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = output.amount.getBTCAmount(),
-                        style = NunchukTheme.typography.heading,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                    Text(
-                        text = output.amount.getCurrencyAmount(),
+                        text = output.time.getBtcFormatDate(),
                         style = NunchukTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp)
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = output.time.getBtcFormatDate(),
-                            style = NunchukTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp)
-                        )
-                        CoinStatusBadge(output)
-                    }
-                    Text(
-                        modifier = Modifier.padding(start = 16.dp),
-                        text = stringResource(R.string.nc_parent_transaction),
-                        style = NunchukTheme.typography.title,
-                    )
-
-                    CoinTransactionCard(
-                        transaction = transaction,
-                        onViewTransactionDetail = onViewTransactionDetail
-                    )
-
-                    if (isSpentCoin.not()) {
-                        NcOutlineButton(
-                            modifier = Modifier
-                                .padding(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    bottom = 24.dp
-                                )
-                                .fillMaxWidth(), onClick = { onViewCoinAncestry(output) }) {
-                            Text(text = stringResource(R.string.nc_wallet_view_coin_ancestry), style = NunchukTheme.typography.title)
-                        }
-                    }
+                    CoinStatusBadge(output)
                 }
+                Text(
+                    modifier = Modifier.padding(start = 16.dp),
+                    text = stringResource(R.string.nc_parent_transaction),
+                    style = NunchukTheme.typography.title,
+                )
+
+                CoinTransactionCard(
+                    transaction = transaction,
+                    onViewTransactionDetail = onViewTransactionDetail
+                )
 
                 if (isSpentCoin.not()) {
-                    LockCoinRow(output = output, onLockCoin = onLockOrUnlock)
-
-                    TagHorizontalList(
+                    NcOutlineButton(
                         modifier = Modifier
-                            .padding(top = 8.dp)
-                            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                        tags = output.tags,
-                        onUpdateTag = { onUpdateTag(output) },
-                        coinTags = coinTags,
-                        onViewTagDetail = onViewTagDetail
-                    )
-
-                    CollectionHorizontalList(
-                        modifier = Modifier.padding(top = 8.dp),
-                        output = output,
-                        onUpdateCollection = onUpdateCollection,
-                        coinCollections = coinCollections,
-                        onViewCollectionDetail = onViewCollectionDetail
-                    )
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 24.dp
+                            )
+                            .fillMaxWidth(), onClick = { onViewCoinAncestry(output) }) {
+                        Text(text = stringResource(R.string.nc_wallet_view_coin_ancestry), style = NunchukTheme.typography.title)
+                    }
                 }
+            }
+
+            if (isSpentCoin.not()) {
+                LockCoinRow(output = output, onLockCoin = onLockOrUnlock)
+
+                TagHorizontalList(
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    tags = output.tags,
+                    onUpdateTag = { onUpdateTag(output) },
+                    coinTags = coinTags,
+                    onViewTagDetail = onViewTagDetail
+                )
+
+                CollectionHorizontalList(
+                    modifier = Modifier.padding(top = 8.dp),
+                    output = output,
+                    onUpdateCollection = onUpdateCollection,
+                    coinCollections = coinCollections,
+                    onViewCollectionDetail = onViewCollectionDetail
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CoinBadgeRow(output: UnspentOutput) {
-    Row(
+internal fun CoinBadgeRow(output: UnspentOutput, isReused: Boolean = false) {
+    FlowRow(
         modifier = Modifier
             .padding(vertical = 16.dp, horizontal = 12.dp)
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (output.isChange) {
-            CoinBadge(modifier = Modifier.padding(end = 4.dp)) {
+            CoinBadge {
                 Text(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     text = stringResource(R.string.nc_change),
@@ -392,9 +402,12 @@ private fun CoinBadgeRow(output: UnspentOutput) {
             }
         }
 
+        if (isReused) {
+            ReusedCoinBadge(isDetail = true)
+        }
+
         if (output.isLocked) {
             CoinBadge(
-                modifier = Modifier.padding(end = 4.dp),
                 border = 0.dp,
                 backgroundColor = MaterialTheme.colorScheme.backgroundMidGray
             ) {
@@ -435,14 +448,16 @@ private fun CoinBadgeRow(output: UnspentOutput) {
     }
 }
 
-@Preview
+@PreviewLightDark
 @Composable
 private fun CoinDetailScreenPreview() {
     NunchukTheme {
         CoinDetailContent(
+            isReused = true,
             output = UnspentOutput(
                 isChange = true,
                 isLocked = true,
+                scheduleTime = 1_795_538_400_000L,
             )
         )
     }

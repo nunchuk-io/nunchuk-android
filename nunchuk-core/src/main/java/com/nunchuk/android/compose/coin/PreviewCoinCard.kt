@@ -22,7 +22,10 @@ package com.nunchuk.android.compose.coin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +43,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nunchuk.android.compose.CoinStatusBadge
@@ -63,6 +67,7 @@ const val MODE_VIEW_ONLY = 1
 const val MODE_VIEW_DETAIL = 2
 const val MODE_SELECT = 3
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PreviewCoinCard(
     modifier: Modifier = Modifier,
@@ -71,6 +76,7 @@ fun PreviewCoinCard(
     mode: Int = MODE_VIEW_DETAIL,
     isSelected: Boolean = false,
     isShowTimeline: Boolean = true,
+    isReused: Boolean = false,
     onViewCoinDetail: (output: UnspentOutput) -> Unit = {},
     onViewTagDetail: (tag: CoinTag) -> Unit = {},
     onSelectCoin: (output: UnspentOutput, isSelected: Boolean) -> Unit = { _, _ -> }
@@ -89,7 +95,13 @@ fun PreviewCoinCard(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .fillMaxWidth()
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                // Leave room for the arrow / checkbox drawn over the top-end corner.
+                modifier = Modifier.padding(end = if (mode == MODE_VIEW_ONLY) 0.dp else 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = if (LocalView.current.isInEditMode)
                         "${output.amount.value} sats"
@@ -100,7 +112,6 @@ fun PreviewCoinCard(
                 if (output.isChange && mode != MODE_VIEW_ONLY) {
                     Text(
                         modifier = Modifier
-                            .padding(start = 4.dp)
                             .background(
                                 color = MaterialTheme.colorScheme.background,
                                 shape = RoundedCornerShape(24.dp)
@@ -115,10 +126,12 @@ fun PreviewCoinCard(
                         style = NunchukTheme.typography.titleSmall.copy(fontSize = 10.sp)
                     )
                 }
+                if (isReused && mode != MODE_VIEW_ONLY) {
+                    ReusedCoinBadge()
+                }
                 if (output.isLocked && mode != MODE_VIEW_ONLY) {
                     NcIcon(
                         modifier = Modifier
-                            .padding(start = 4.dp)
                             .background(
                                 color = MaterialTheme.colorScheme.whisper,
                                 shape = RoundedCornerShape(24.dp)
@@ -132,7 +145,6 @@ fun PreviewCoinCard(
                 if (output.scheduleTime > 0L && mode != MODE_VIEW_ONLY) {
                     NcIcon(
                         modifier = Modifier
-                            .padding(start = 4.dp)
                             .background(
                                 color = MaterialTheme.colorScheme.whisper,
                                 shape = RoundedCornerShape(24.dp)
@@ -279,5 +291,30 @@ fun PreviewCoinCardPreview3() {
             mode = MODE_SELECT,
             isSelected = true
         )
+    }
+}
+/** AR-00's worst case: a change coin on a reused address, locked and scheduled. */
+@PreviewLightDark
+@Composable
+private fun PreviewCoinCardReusedPreview() {
+    NunchukTheme {
+        Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+            PreviewCoinCard(
+                output = UnspentOutput(
+                    amount = Amount(500_000L),
+                    isLocked = true,
+                    scheduleTime = 1_795_538_400_000L,
+                    isChange = true,
+                    time = 1_795_538_400L,
+                ),
+                tags = emptyMap(),
+                isReused = true,
+            )
+            PreviewCoinCard(
+                output = UnspentOutput(amount = Amount(300_000L), time = 1_791_000_000L),
+                tags = emptyMap(),
+                isReused = true,
+            )
+        }
     }
 }

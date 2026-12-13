@@ -674,6 +674,8 @@
     <string name="nc_select_all">Select all</string>
     <string name="nc_unselect_all">Unselect all</string>
     <string name="nc_change">Change</string>
+    <string name="nc_coin_reused">Reused</string>
+    <string name="nc_coin_reused_address">Reused address</string>
     <string name="nc_add_to_a_collection">Add to a collection</string>
     <string name="nc_add_to_collection">Add to collection</string>
     <string name="nc_add_tags">Add tags</string>

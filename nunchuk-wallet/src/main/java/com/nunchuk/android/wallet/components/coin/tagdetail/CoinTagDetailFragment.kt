@@ -71,6 +71,7 @@ import androidx.navigation.fragment.navArgs
 import com.nunchuk.android.compose.NcTopAppBar
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.compose.fillDenim
 import com.nunchuk.android.core.manager.NcToastManager
 import com.nunchuk.android.core.sheet.BottomSheetOption
@@ -109,8 +110,10 @@ class CoinTagDetailFragment : Fragment(), BottomSheetOptionListener {
     ): View {
         return ComposeView(requireContext()).apply {
             setContent {
+                val coinListState by coinListViewModel.state.collectAsStateWithLifecycle()
                 CoinTagDetailScreen(
                     viewModel = viewModel,
+                    reusedAddresses = coinListState.reusedAddresses,
                     onViewCoinDetail = {
                         findNavController().navigate(
                             CoinNavigationDirections.actionGlobalCoinDetailFragment(
@@ -253,6 +256,7 @@ class CoinTagDetailFragment : Fragment(), BottomSheetOptionListener {
 
 @Composable
 private fun CoinTagDetailScreen(
+    reusedAddresses: Set<String> = emptySet(),
     viewModel: CoinTagDetailViewModel = viewModel(),
     onViewCoinDetail: (output: UnspentOutput) -> Unit = {},
     onEditTagNameClick: (CoinTag) -> Unit = {},
@@ -266,6 +270,7 @@ private fun CoinTagDetailScreen(
 
     CoinTagDetailContent(
         coins = state.coins,
+        reusedAddresses = reusedAddresses,
         tags = state.tags,
         coinTag = coinTag,
         onViewCoinDetail = onViewCoinDetail,
@@ -284,6 +289,7 @@ private fun CoinTagDetailScreen(
 @Composable
 private fun CoinTagDetailContent(
     coins: List<UnspentOutput> = emptyList(),
+    reusedAddresses: Set<String> = emptySet(),
     tags: Map<Int, CoinTag> = emptyMap(),
     coinTag: CoinTag = CoinTag(),
     onViewCoinDetail: (output: UnspentOutput) -> Unit = {},
@@ -413,6 +419,7 @@ private fun CoinTagDetailContent(
                             items(coins) { coin ->
                                 SwipeDismissPreviewCoinCard(
                                     output = coin,
+                                    isReused = coin.isOnReusedAddress(reusedAddresses),
                                     tags = tags,
                                     onViewCoinDetail = onViewCoinDetail,
                                     onDeleteCoin = {
@@ -431,6 +438,7 @@ private fun CoinTagDetailContent(
 @Composable
 private fun SwipeDismissPreviewCoinCard(
     output: UnspentOutput,
+    isReused: Boolean,
     tags: Map<Int, CoinTag>,
     onViewCoinDetail: (output: UnspentOutput) -> Unit = {},
     onDeleteCoin: () -> Unit = {}
@@ -454,6 +462,7 @@ private fun SwipeDismissPreviewCoinCard(
             output = output,
             onViewCoinDetail = onViewCoinDetail,
             tags = tags,
+            isReused = isReused,
         )
     }
 }

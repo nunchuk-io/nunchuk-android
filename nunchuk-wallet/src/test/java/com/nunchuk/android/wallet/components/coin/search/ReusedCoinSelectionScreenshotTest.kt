@@ -132,6 +132,8 @@ class ReusedCoinSelectionScreenshotTest {
         }
         compose.onAllNodesWithText("Spent from").assertCountEquals(2)
         compose.onNodeWithText("Never spent from").assertExists()
+        // Every coin here is on a reused address, so the picker shows no "Reused" badge (AR-03k).
+        compose.onAllNodesWithText("Reused", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("Please select at least", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Use selected coins").assertIsEnabled()
     }

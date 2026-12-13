@@ -33,4 +33,6 @@ data class CoinListUiState(
     val selectedCoins: Set<UnspentOutput> = setOf(),
     val spendableAmount: Amount = Amount(0L),
     val timelockInfo: TimelockInfo? = null,
+    /** Addresses of this wallet that are reused; their coins get the "Reused" badge. */
+    val reusedAddresses: Set<String> = emptySet(),
 )

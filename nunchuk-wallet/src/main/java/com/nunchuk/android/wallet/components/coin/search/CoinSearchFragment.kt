@@ -67,6 +67,7 @@ import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.MODE_SELECT
 import com.nunchuk.android.compose.coin.MODE_VIEW_DETAIL
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.core.coin.CollectionFlow
 import com.nunchuk.android.core.coin.TagFlow
 import com.nunchuk.android.core.data.model.ReusedCoinScope
@@ -261,6 +262,7 @@ private fun CoinSearchFragmentScreen(
     val coinListUiState by coinListViewModel.state.collectAsStateWithLifecycle()
     CoinSearchFragmentContent(
         tags = coinListUiState.tags,
+        reusedAddresses = coinListUiState.reusedAddresses,
         collections = coinListUiState.collections,
         coins = uiState.coins,
         mode = if (!args.inputs.isNullOrEmpty() || viewModel.reusedCoinScope != null) CoinListMode.TRANSACTION_SELECT else uiState.mode,
@@ -298,6 +300,7 @@ private fun CoinSearchFragmentContent(
     queryState: MutableState<String> = mutableStateOf(""),
     handleSearch: suspend (query: String) -> Unit = {},
     tags: Map<Int, CoinTag> = emptyMap(),
+    reusedAddresses: Set<String> = emptySet(),
     collections: Map<Int, CoinCollection> = emptyMap(),
     coins: List<UnspentOutput> = emptyList(),
     mode: CoinListMode = CoinListMode.NONE,
@@ -408,7 +411,8 @@ private fun CoinSearchFragmentContent(
                                                 mode = if (mode == CoinListMode.SELECT || mode == CoinListMode.TRANSACTION_SELECT) MODE_SELECT else MODE_VIEW_DETAIL,
                                                 onViewCoinDetail = onViewCoinDetail,
                                                 onViewTagDetail = onViewTagDetail,
-                                                tags = tags
+                                                tags = tags,
+                                                isReused = coin.isOnReusedAddress(reusedAddresses),
                                             )
                                         }
                                     }
@@ -426,6 +430,8 @@ private fun CoinSearchFragmentContent(
                         ) {
                             ViewSelectedCoinList(
                                 allTags = tags,
+                                // Every coin in the reused-address picker is reused (AR-03k shows no badge).
+                                reusedAddresses = if (reusedCoinScope != null) emptySet() else reusedAddresses,
                                 selectedCoin = selectedCoins,
                                 coins = previewSelectedCoins,
                                 onSelectCoin = onSelectCoin,
