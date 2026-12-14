@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.nunchuk.android.core.R as CoreR
 import com.nunchuk.android.core.domain.satochip.SignSatochipTransactionUseCase
 import com.nunchuk.android.core.satochip.SatochipException
+import com.nunchuk.android.core.signer.SignerModel
+import com.nunchuk.android.type.SignerType
 import com.nunchuk.android.core.satochip.ui.SatochipNfcController
 import com.nunchuk.android.core.satochip.ui.SatochipNfcController.PinDialog
 import com.nunchuk.android.core.satochip.ui.SatochipNfcController.Scan
@@ -116,6 +118,19 @@ class TransactionDetailsViewModelSatochipTest {
         assertSame(signed, vm.state.value.transaction)
         assertEquals(listOf(SignTransactionSuccess()), events)
         assertEquals(Scan.Idle, controller.state.value.scan)
+    }
+
+    @Test
+    fun `signing passes the tapped key so another card of the wallet is refused`() = runTest(UnconfinedTestDispatcher()) {
+        val vm = viewModel()
+        val data = slot<SignSatochipTransactionUseCase.Data>()
+        coEvery { signSatochip.invoke(capture(data)) } returns Result.failure(SatochipException.WrongCard())
+        vm.setCurrentSigner(SignerModel(id = "s1", name = "Satochip #2", derivationPath = "m/48h/0h/0h/2h", fingerPrint = "6e816a15", type = SignerType.SATOCHIP_NFC, isMasterSigner = true))
+        scan()
+
+        vm.handleSignBySatochip(isoDep, controller)
+
+        assertEquals("6e816a15", data.captured.expectedXfp)
     }
 
     @Test

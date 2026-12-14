@@ -341,4 +341,21 @@ class SatochipKeyUseCasesTest {
 
         assertEquals(listOf("signTx(w1,t1)"), repository.calls)
     }
+
+    @Test
+    fun `signing refuses a card that does not hold the tapped key before signing`() {
+        val useCase = SignSatochipTransactionUseCase(io, repository)
+
+        assertThrows<SatochipException.WrongCard> {
+            useCase.runOnCard(
+                SignSatochipTransactionUseCase.Data(isoDep, "1234", "w1", "t1", expectedXfp = "ffffffff"), status(), session(),
+            )
+        }
+        assertTrue(repository.calls.isEmpty())
+
+        useCase.runOnCard(
+            SignSatochipTransactionUseCase.Data(isoDep, "1234", "w1", "t1", expectedXfp = "a1b2c3d4"), status(), session(),
+        )
+        assertEquals(listOf("signTx(w1,t1)"), repository.calls)
+    }
 }
