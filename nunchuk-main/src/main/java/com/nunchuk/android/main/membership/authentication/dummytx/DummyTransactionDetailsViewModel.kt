@@ -202,7 +202,9 @@ internal class DummyTransactionDetailsViewModel @Inject constructor(
             _minscriptState.update {
                 it.copy(
                     scriptNode = result.scriptNode,
-                    satisfiableMap = satisfiableMap,
+                    // A health check only needs the checked key's signature on the dummy PSBT, so no
+                    // branch is greyed out: a key that sits only in a timelocked branch keeps its Sign button.
+                    satisfiableMap = if (enabledSigners.isNotEmpty()) emptyMap() else satisfiableMap,
                     coinGroups = coinIdsGroups,
                     signerMap = transform
                 )
