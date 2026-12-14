@@ -1333,7 +1333,9 @@ internal class TransactionDetailsViewModel @Inject constructor(
     /**
      * The Satochip sign scan found a card; the PIN is in [controller]. Signs like TAPSIGNER: the
      * native layer signs the stored transaction (refusing a card that is not in the wallet), and
-     * the signed transaction replaces the one shown.
+     * the signed transaction replaces the one shown. The card must hold the key whose Sign was
+     * tapped: another key of the same wallet (e.g. one in another miniscript branch) is refused,
+     * or the native layer would sign that key instead.
      */
     fun handleSignBySatochip(isoDep: IsoDep, controller: SatochipNfcController) {
         viewModelScope.launch {
@@ -1344,6 +1346,7 @@ internal class TransactionDetailsViewModel @Inject constructor(
                         pin = pin,
                         walletId = walletId,
                         txId = txId,
+                        expectedXfp = currentSigner()?.fingerPrint,
                         onProgress = controller::onProgress,
                     )
                 )
