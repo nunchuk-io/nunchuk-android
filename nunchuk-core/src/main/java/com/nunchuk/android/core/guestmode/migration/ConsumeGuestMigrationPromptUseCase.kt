@@ -28,8 +28,11 @@ import javax.inject.Inject
 
 /**
  * The Guest data to offer in the one-time "Migrate Guest wallets and keys?" popup, or null when it
- * should not show. Once offered it is marked shown for this account, so "Not now" is final; the
- * user can still migrate from Account settings.
+ * should not show. The popup is only for an account just created on this device
+ * ([GuestMigrationStore.markNewAccount]): signing in to an existing account never shows it, even
+ * while its wallets are still syncing and its local storage looks empty. The first check after
+ * sign-up consumes the chance, so "Not now" is final; the user can still migrate from Account
+ * settings.
  */
 class ConsumeGuestMigrationPromptUseCase @Inject constructor(
     @IoDispatcher dispatcher: CoroutineDispatcher,
@@ -40,10 +43,8 @@ class ConsumeGuestMigrationPromptUseCase @Inject constructor(
 
     override suspend fun execute(parameters: Unit): GuestMigrationInfo? {
         val accountId = accountManager.getAccount().nativeAccountId
-        if (accountId.isEmpty() || guestMigrationStore.isPromptShown(accountId)) return null
-        // Marked only once actually offered: an account that is not eligible yet (Guest still empty,
-        // or counting failed) can still get the popup on a later sign-in while it stays empty.
-        val info = getGuestMigrationInfoUseCase(Unit).getOrNull() ?: return null
+        if (accountId.isEmpty() || !guestMigrationStore.isNewAccount(accountId)) return null
+        val info = getGuestMigrationInfoUseCase(Unit).getOrNull()
         guestMigrationStore.markPromptShown(accountId)
         return info
     }

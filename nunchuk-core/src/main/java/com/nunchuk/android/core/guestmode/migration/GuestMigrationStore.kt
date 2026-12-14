@@ -42,14 +42,27 @@ class GuestMigrationStore @Inject constructor(
 
     fun markPromptShown(accountId: String) = prefs.edit {
         putBoolean(promptShownKey(accountId), true)
+        remove(newAccountKey(accountId))
     }
+
+    /** The account was just created on this device: the popup is offered to it once, and only then. */
+    fun markNewAccount(accountId: String) = prefs.edit {
+        putBoolean(newAccountKey(accountId), true)
+    }
+
+    fun isNewAccount(accountId: String): Boolean =
+        prefs.getBoolean(newAccountKey(accountId), false)
 
     // Hashed so the account email does not land in the preference file.
     private fun promptShownKey(accountId: String) =
         KEY_PROMPT_SHOWN_PREFIX + preferenceKeyHasher.derive(accountId.lowercase())
 
+    private fun newAccountKey(accountId: String) =
+        KEY_NEW_ACCOUNT_PREFIX + preferenceKeyHasher.derive(accountId.lowercase())
+
     private companion object {
         const val PREFERENCE_NAME = "com.nunchuk.android.guest_migration"
         const val KEY_PROMPT_SHOWN_PREFIX = "prompt_shown_"
+        const val KEY_NEW_ACCOUNT_PREFIX = "new_account_"
     }
 }

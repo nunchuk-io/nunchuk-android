@@ -45,6 +45,7 @@ import com.nunchuk.android.core.domain.GetWalletPinUseCase
 import com.nunchuk.android.core.guestmode.SignInMode
 import com.nunchuk.android.core.guestmode.SignInModeHolder
 import com.nunchuk.android.core.guestmode.isGuestMode
+import com.nunchuk.android.core.guestmode.migration.GuestMigrationStore
 import com.nunchuk.android.core.network.NunchukApiException
 import com.nunchuk.android.core.profile.UpdateUseProfileUseCase
 import com.nunchuk.android.core.util.orUnknownError
@@ -89,6 +90,7 @@ internal class SignInViewModel @Inject constructor(
     private val appleSignInUseCase: AppleSignInUseCase,
     private val autoSelectElectrumSeverUseCase: AutoSelectElectrumSeverUseCase,
     private val setFirstCreatedChatIdUseCase: SetFirstCreatedChatIdUseCase,
+    private val guestMigrationStore: GuestMigrationStore,
 ) : ViewModel() {
     private val _event = MutableSharedFlow<SignInEvent>()
     val event = _event.asSharedFlow()
@@ -194,6 +196,8 @@ internal class SignInViewModel @Inject constructor(
                                 setType(SignInType.PASSWORD)
                                 _state.update { state -> state.copy(isSubscriberUser = it.hasSubscription) }
                             } else {
+                                // Registered but never activated: this sign-in finishes creating it.
+                                guestMigrationStore.markNewAccount(email)
                                 _event.emit(SignInEvent.RequireChangePassword(isNew = false))
                             }
                         } else {
@@ -214,6 +218,7 @@ internal class SignInViewModel @Inject constructor(
         awaitSessionCleared()
         registerUseCase(RegisterUseCase.Param(name = email, email = email))
             .onSuccess {
+                guestMigrationStore.markNewAccount(email)
                 _event.emit(SignInEvent.RequireChangePassword(isNew = true))
             }
             .onFailure {
