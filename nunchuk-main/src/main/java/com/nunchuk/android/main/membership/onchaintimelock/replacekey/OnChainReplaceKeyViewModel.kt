@@ -15,6 +15,7 @@ import com.nunchuk.android.core.mapper.MasterSignerMapper
 import com.nunchuk.android.core.mapper.SingleSignerMapper
 import com.nunchuk.android.core.push.PushEvent
 import com.nunchuk.android.core.push.PushEventManager
+import com.nunchuk.android.core.signer.OnChainVerifyKeyResolver
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.signer.toModel
 import com.nunchuk.android.core.util.gson
@@ -120,6 +121,7 @@ class OnChainReplaceKeysViewModel @Inject constructor(
     private val getChainSettingFlowUseCase: GetChainSettingFlowUseCase,
     private val setReplaceKeyVerifiedUseCase: SetReplaceKeyVerifiedUseCase,
     private val satochipAccountReader: SatochipAccountReader,
+    private val onChainVerifyKeyResolver: OnChainVerifyKeyResolver,
 ) : ViewModel() {
     private val args = ReplaceKeysFragmentArgs.fromSavedStateHandle(savedStateHandle)
     private val _uiState =
@@ -626,9 +628,18 @@ class OnChainReplaceKeysViewModel @Inject constructor(
      * The replacement key proved which device it lives on — for Ledger and BitBox by reporting the
      * fingerprint back from their own screens, which create nothing and leave the marking to us.
      * Coldcard and air-gap mark themselves verified inside their add-key screens instead.
+     *
+     * A device that proves only the fingerprint (Satochip hands back its master signer, which has
+     * no account xpub) leaves [recoveredKey] null; a configurable wallet then verifies against the
+     * account the server already holds for that replacement, as the other self-verify paths do.
      */
     fun setReplaceKeyVerified(keyId: String, recoveredKey: RecoveredKey? = null) {
         viewModelScope.launch {
+            val key = recoveredKey ?: onChainVerifyKeyResolver.replacementKey(args.groupId, args.walletId, keyId)
+                .getOrElse {
+                    _event.emit(OnChainReplaceKeyEvent.ShowError(it.message.orUnknownError()))
+                    return@launch
+                }
             setReplaceKeyVerifiedUseCase(
                 SetReplaceKeyVerifiedUseCase.Param(
                     keyId = keyId,
@@ -636,7 +647,7 @@ class OnChainReplaceKeysViewModel @Inject constructor(
                     verifyType = VerifyType.SELF_VERIFIED,
                     groupId = args.groupId,
                     walletId = args.walletId,
-                    recoveredKey = recoveredKey,
+                    recoveredKey = key,
                 )
             ).onSuccess {
                 getReplaceWalletStatus()
