@@ -68,9 +68,11 @@ class ClaimInheritanceViewModel @Inject constructor(
     private val getClaimSigningChallengeUseCase: GetClaimSigningChallengeUseCase,
     private val getSignerFromMasterSignerUseCase: GetSignerFromMasterSignerUseCase,
     private val satochipKeyResolver: SatochipKeyResolver,
-    savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
-    private val handledRequestIds = mutableSetOf<String>()
+    // Kept with the claim data, so a key the heir cancelled is not read again after process death.
+    private val handledRequestIds =
+        savedStateHandle.get<ArrayList<String>>(KEY_HANDLED_REQUEST_IDS).orEmpty().toMutableSet()
 
     // A Satochip account the claim is waiting to read off the card, and whether that scan runs.
     private var awaitingSatochipCard = false
@@ -87,13 +89,25 @@ class ClaimInheritanceViewModel @Inject constructor(
     )
     val claimData: StateFlow<ClaimData> = _claimData.asStateFlow()
 
-    private val _uiState = MutableStateFlow(ClaimUiState())
+    // Keys that arrived while the heir was asked to switch the key count: ones already on this phone,
+    // and whether the desktop app added some too.
+    private val deferredSigners = mutableListOf<SignerModel>()
+    private var hasDeferredDesktopKeys = false
+
+    // The switch-key-count question survives process death: the claim data leaves its latest key out.
+    private val _uiState = MutableStateFlow(
+        ClaimUiState(switchKeyCountPrompt = savedStateHandle[KEY_SWITCH_KEY_COUNT_PROMPT])
+    )
     val uiState: StateFlow<ClaimUiState> = _uiState
 
     fun reset() {
         _claimData.update { ClaimData() }
         _uiState.update { ClaimUiState() }
+        savedStateHandle.remove<SwitchKeyCountPrompt>(KEY_SWITCH_KEY_COUNT_PROMPT)
+        hasDeferredDesktopKeys = false
+        deferredSigners.clear()
         handledRequestIds.clear()
+        savedStateHandle.remove<ArrayList<String>>(KEY_HANDLED_REQUEST_IDS)
         submittedDerivations.clear()
     }
 
@@ -206,6 +220,7 @@ class ClaimInheritanceViewModel @Inject constructor(
     }
 
     fun addSigner(signer: SignerModel) {
+        if (deferWhileSwitchingKeyCount(signer)) return
         // A Satochip comes back as its master key: the plan's account is read from it first.
         if (signer.type == SignerType.SATOCHIP_NFC && signer.isMasterSigner) {
             val data = _claimData.value
@@ -215,7 +230,20 @@ class ClaimInheritanceViewModel @Inject constructor(
         addKey(signer)
     }
 
+    /**
+     * Holds [signer] until the heir answers the switch-key-count question, which would overwrite it.
+     * The key the question is about can arrive twice (push and activity result); that one is dropped.
+     */
+    private fun deferWhileSwitchingKeyCount(signer: SignerModel): Boolean {
+        val prompt = _uiState.value.switchKeyCountPrompt ?: return false
+        if (prompt.switched.signers.none { it.isSameAccount(signer) }) deferredSigners.add(signer)
+        _uiState.update { it.copy(isLoading = false) }
+        return true
+    }
+
     private fun addKey(signer: SignerModel) {
+        // A Satochip account can be resolved after the question came up.
+        if (deferWhileSwitchingKeyCount(signer)) return
         val data = _claimData.value
         if (!data.isOnChainClaim) {
             addOffChainSigner(data, signer)
@@ -352,11 +380,28 @@ class ClaimInheritanceViewModel @Inject constructor(
 
     /**
      * No condition is complete yet. Keeps the accepted accounts, then imports the accounts asked
-     * for (`key_origins`), or asks for another key when none are.
+     * for (`key_origins`), or asks for another key when none are. When every key was accepted but
+     * they cannot claim with the chosen count, offers to switch the count first (CLM-KCe/KCf).
      */
     private suspend fun onMoreKeysNeeded(result: ClaimDownloadWalletResult.MoreKeysNeeded) {
         val before = _claimData.value
         val after = before.withDownloadResult(result.validKeys, result.keyOrigins)
+        val newKeyCount = after.keyCountToSwitchTo(result.compatibleKeyCounts)
+        if (newKeyCount != null && after.hasEveryKeyOf(before)) {
+            // The latest key stays out until the heir switches: the screen behind counts the earlier
+            // keys, and Cancel has nothing to undo. The prompt keeps it, also across process death.
+            val prompt = SwitchKeyCountPrompt(after.copy(requiredKeyCount = newKeyCount))
+            savedStateHandle[KEY_SWITCH_KEY_COUNT_PROMPT] = prompt
+            _claimData.update { before.withoutLatestKey() }
+            _uiState.update {
+                it.copy(
+                    event = ClaimInheritanceEvent.ReturnToKeyCollection,
+                    switchKeyCountPrompt = prompt,
+                    isLoading = false,
+                )
+            }
+            return
+        }
         _claimData.update { after }
         if (after.pendingKeyOrigins.isNotEmpty()) {
             importPendingAccounts()
@@ -368,6 +413,38 @@ class ClaimInheritanceViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /** CLM-KCe/KCf "Switch": keeps the accepted keys and collects only what the new count still needs. */
+    fun switchKeyCount() {
+        val switched = _uiState.value.switchKeyCountPrompt?.switched ?: return
+        _claimData.update { switched }
+        closeSwitchKeyCountPrompt()
+        if (switched.pendingKeyOrigins.isNotEmpty()) {
+            // Deferred keys wait for the next resume, so they do not race this import.
+            _uiState.update { it.copy(isLoading = true) }
+            viewModelScope.launch { importPendingAccounts() }
+        } else {
+            _uiState.update { it.copy(event = ClaimInheritanceEvent.AddMoreSigners) }
+            addDeferredKeys()
+        }
+    }
+
+    /** CLM-KCe/KCf "Cancel": the latest key is already out of the claim data. */
+    fun onSwitchKeyCountDismissed() {
+        // Added again, the dropped key may need the same accounts derived again.
+        submittedDerivations.retainAll { _claimData.value.deviceOf(it) != null }
+        closeSwitchKeyCountPrompt()
+        addDeferredKeys()
+    }
+
+    private fun closeSwitchKeyCountPrompt() {
+        savedStateHandle.remove<SwitchKeyCountPrompt>(KEY_SWITCH_KEY_COUNT_PROMPT)
+        _uiState.update { it.copy(switchKeyCountPrompt = null) }
+    }
+
+    private fun addDeferredKeys() {
+        if (hasDeferredDesktopKeys || deferredSigners.isNotEmpty()) checkRequestedAddDesktopKey()
     }
 
     /**
@@ -571,20 +648,33 @@ class ClaimInheritanceViewModel @Inject constructor(
         _uiState.update { it.copy(event = null) }
     }
 
+    /** Adds the keys the desktop app added for this claim, after any key held back on this phone. */
     fun checkRequestedAddDesktopKey() {
+        if (_uiState.value.switchKeyCountPrompt == null) {
+            val deferred = deferredSigners.toList()
+            deferredSigners.clear()
+            deferred.forEach { addSigner(it) }
+        }
         viewModelScope.launch {
             getAddedKeysForInheritanceUseCase(
                 GetAddedKeysForInheritanceUseCase.Param(
                     magic = claimData.value.magic
                 )
             ).onSuccess { addedKeys ->
+                hasDeferredDesktopKeys = false
                 addedKeys.forEach { entry ->
                     if (!handledRequestIds.contains(entry.key)) {
                         val signerModel = singleSignerMapper(entry.value)
-                        addSigner(signerModel)
+                        if (_uiState.value.switchKeyCountPrompt != null) {
+                            // Not handled yet: read again once the heir has answered.
+                            hasDeferredDesktopKeys = true
+                        } else {
+                            handledRequestIds.add(entry.key)
+                            savedStateHandle[KEY_HANDLED_REQUEST_IDS] = ArrayList(handledRequestIds)
+                            addSigner(signerModel)
+                        }
                     }
                 }
-                handledRequestIds.addAll(addedKeys.map { it.key })
             }.onFailure { e ->
                 Timber.e(e)
                 _uiState.update {
@@ -642,6 +732,8 @@ class ClaimInheritanceViewModel @Inject constructor(
 
     private companion object {
         private const val KEY_CLAIM_DATA = "claim_data"
+        private const val KEY_SWITCH_KEY_COUNT_PROMPT = "switch_key_count_prompt"
+        private const val KEY_HANDLED_REQUEST_IDS = "handled_request_ids"
         private const val INHERITED_KEY_NAME = "Inheritance key"
     }
 }
@@ -654,6 +746,7 @@ data class ClaimUiState(
     val addAccountPrompt: AddAccountPrompt? = null,
     // A Satochip account to read off the card: "New XPUB needed" → PIN → scan.
     val requestSatochipXpub: Boolean = false,
+    val switchKeyCountPrompt: SwitchKeyCountPrompt? = null,
     // download-wallet failed outside the API (network); shown with Retry.
     val retryDownloadMessage: String? = null,
     val retryAction: RetryAction = RetryAction.DOWNLOAD,
@@ -665,6 +758,13 @@ enum class RetryAction { DOWNLOAD, IMPORT_ACCOUNTS }
 /** CLM-16: add [account] from [device], which the heir already added at another account. */
 data class AddAccountPrompt(val account: Int, val device: SignerModel)
 
+/** CLM-KCe/KCf: claim with another number of keys; [switched] is the claim data once accepted. */
+@Parcelize
+data class SwitchKeyCountPrompt(val switched: ClaimData) : Parcelable {
+    val keyCount: Int
+        get() = switched.requiredKeyCount
+}
+
 sealed class ClaimInheritanceEvent {
     data class ShowError(val message: UiText) : ClaimInheritanceEvent() {
         constructor(message: String) : this(UiText.Dynamic(message))
@@ -675,6 +775,9 @@ sealed class ClaimInheritanceEvent {
     ) : ClaimInheritanceEvent()
 
     data object AddMoreSigners : ClaimInheritanceEvent()
+
+    /** Back to the screen the latest key was added from, behind the switch-key-count dialog. */
+    data object ReturnToKeyCollection : ClaimInheritanceEvent()
 
     /** download-wallet found no complete condition and nothing to import; [rejectedKey] when it dropped a key. */
     data class AddAnotherKey(val rejectedKey: Boolean) : ClaimInheritanceEvent()
@@ -748,7 +851,11 @@ data class ClaimData(
      * sides know it) and records the accounts it still needs, minus any already added.
      */
     fun withDownloadResult(validKeys: List<ClaimValidKey>, origins: List<KeyOrigin>): ClaimData {
-        val accepted = signers.filterTo(LinkedHashSet()) { signer -> validKeys.any { it.matches(signer) } }
+        // Keys stay in the order they were added even when a key loses its first account.
+        val keyOrder = signers.map { it.fingerPrint.lowercase() }.distinct()
+        val accepted = signers.filter { signer -> validKeys.any { it.matches(signer) } }
+            .sortedBy { keyOrder.indexOf(it.fingerPrint.lowercase()) }
+            .toCollection(LinkedHashSet())
         return copy(
             signers = accepted,
             pendingKeyOrigins = origins.filter { origin -> accepted.none { origin.matches(it) } },

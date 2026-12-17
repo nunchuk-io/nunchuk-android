@@ -22,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +35,7 @@ import androidx.viewbinding.ViewBinding
 import com.nunchuk.android.compose.NcToastType
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.dialog.NcConfirmationDialog
+import com.nunchuk.android.compose.dialog.NcConfirmationVerticalDialog
 import com.nunchuk.android.compose.dialog.NcLoadingDialog
 import com.nunchuk.android.compose.showNunchukSnackbar
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
@@ -59,6 +62,7 @@ import com.nunchuk.android.main.R
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.addkey.addInheritanceKey
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.addkey.navigateToFirstInheritanceKey
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.addkey.navigateToNextInheritanceKey
+import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.addkey.returnToKeyCollection
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.backuppassword.claimBackupPassword
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.backuppassword.navigateToClaimBackupPassword
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.bufferperiod.claimBufferPeriod
@@ -159,6 +163,14 @@ private fun ClaimInheritanceGraph(
         ClaimNoteRoute
     }
 
+    // A key came in: the claim goes on from Magic Phrase. While the switch-key-count dialog is up the
+    // key is held back, and the key collection screen behind the dialog stays.
+    val returnToMagicPhrase = {
+        if (activityViewModel.uiState.value.switchKeyCountPrompt == null) {
+            navController.popBackStack<ClaimMagicPhraseRoute>(false)
+        }
+    }
+
     val importSeedLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -166,7 +178,7 @@ private fun ClaimInheritanceGraph(
             val mnemonic = it.data?.getStringExtra(GlobalResultKey.MNEMONIC).orEmpty()
             val passphrase = it.data?.getStringExtra(GlobalResultKey.PASSPHRASE).orEmpty()
             if (mnemonic.isNotEmpty()) {
-                navController.popBackStack<ClaimMagicPhraseRoute>(false)
+                returnToMagicPhrase()
                 activityViewModel.createSoftwareSignerFromMnemonic(mnemonic, passphrase)
             }
         }
@@ -178,7 +190,7 @@ private fun ClaimInheritanceGraph(
         if (it.resultCode == Activity.RESULT_OK) {
             val signer = it.data?.parcelable<SignerModel>(GlobalResultKey.EXTRA_SIGNER)
             if (signer != null) {
-                navController.popBackStack<ClaimMagicPhraseRoute>(false)
+                returnToMagicPhrase()
                 activityViewModel.addSigner(signer)
             }
         } else if (activityViewModel.claimData.value.returnsToKeyCollectionOnCancel) {
@@ -221,6 +233,10 @@ private fun ClaimInheritanceGraph(
 
                 is ClaimInheritanceEvent.AddMoreSigners -> {
                     navController.navigateToNextInheritanceKey(activityViewModel.claimData.value)
+                }
+
+                ClaimInheritanceEvent.ReturnToKeyCollection -> {
+                    navController.returnToKeyCollection(activityViewModel.claimData.value)
                 }
 
                 is ClaimInheritanceEvent.AddAnotherKey -> {
@@ -308,7 +324,7 @@ private fun ClaimInheritanceGraph(
         pushEventManager.event.collectLatest { event ->
             if (event is PushEvent.ClaimSignerAdded) {
                 val signer = event.signer
-                navController.popBackStack<ClaimMagicPhraseRoute>(false)
+                returnToMagicPhrase()
                 activityViewModel.addSigner(signer.toModel())
             }
         }
@@ -399,6 +415,17 @@ private fun ClaimInheritanceGraph(
                     activityViewModel.onAddAccountPromptHandled()
                     navController.navigateToNextInheritanceKey(activityViewModel.claimData.value)
                 },
+            )
+        }
+        sharedUiState.switchKeyCountPrompt?.let { prompt ->
+            SwitchKeyCountDialog(
+                keyCount = prompt.keyCount,
+                onSwitch = {
+                    // Same stack as after adding a key: whatever follows opens over Magic Phrase.
+                    navController.popBackStack<ClaimMagicPhraseRoute>(false)
+                    activityViewModel.switchKeyCount()
+                },
+                onDismiss = activityViewModel::onSwitchKeyCountDismissed,
             )
         }
         NavHost(
@@ -748,6 +775,36 @@ private fun ClaimInheritanceGraph(
             )
         }
     }
+}
+
+/** CLM-KCe ([keyCount] ≥ 2) and CLM-KCf (1 key): the added keys claim with another number of keys. */
+@Composable
+private fun SwitchKeyCountDialog(
+    keyCount: Int,
+    onSwitch: () -> Unit = {},
+    onDismiss: () -> Unit = {},
+) {
+    NcConfirmationVerticalDialog(
+        title = pluralStringResource(R.plurals.nc_claim_switch_key_count_title, keyCount, keyCount),
+        message = pluralStringResource(R.plurals.nc_claim_switch_key_count_desc, keyCount, keyCount),
+        positiveButtonText = pluralStringResource(R.plurals.nc_claim_switch_key_count_action, keyCount, keyCount),
+        negativeButtonText = stringResource(CoreR.string.nc_cancel),
+        isNegativeButtonOutlined = true,
+        onPositiveClick = onSwitch,
+        onDismiss = onDismiss,
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun SwitchToTwoKeysDialogPreview() {
+    NunchukTheme { SwitchKeyCountDialog(keyCount = 2) }
+}
+
+@PreviewLightDark
+@Composable
+private fun SwitchToOneKeyDialogPreview() {
+    NunchukTheme { SwitchKeyCountDialog(keyCount = 1) }
 }
 
 /** Device name for CLM-16 ("Add Account 2 from this Jade"). */

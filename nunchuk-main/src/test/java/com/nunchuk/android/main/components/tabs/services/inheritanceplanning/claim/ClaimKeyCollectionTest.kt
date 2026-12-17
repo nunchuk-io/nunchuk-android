@@ -8,6 +8,7 @@ import com.nunchuk.android.type.SignerType
 import com.nunchuk.android.type.WalletType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -149,5 +150,45 @@ class ClaimKeyCollectionTest {
             request.flow,
         )
         assertEquals(WalletType.MINISCRIPT, request.walletType)
+    }
+
+    @Test
+    fun `the switch offers the smallest compatible total, unless the chosen one fits`() {
+        val three = ClaimData(requiredKeyCount = 3)
+        assertEquals(2, three.keyCountToSwitchTo(listOf(2)))
+        assertEquals(1, three.keyCountToSwitchTo(listOf(1)))
+        assertEquals(1, three.keyCountToSwitchTo(listOf(2, 1)))
+        assertNull(three.keyCountToSwitchTo(listOf(2, 3)))
+        assertNull(three.keyCountToSwitchTo(emptyList()))
+        assertEquals(2, ClaimData(requiredKeyCount = 1).keyCountToSwitchTo(listOf(2)))
+    }
+
+    @Test
+    fun `a key is rejected only when none of its accounts is accepted`() {
+        val before = twoPending.copy(signers = linkedSetOf(signer("aaaa"), signer("bbbb"), signer("aaaa", 2)))
+        assertTrue(before.copy(signers = linkedSetOf(signer("bbbb"), signer("AAAA", 2))).hasEveryKeyOf(before))
+        assertFalse(before.copy(signers = linkedSetOf(signer("aaaa"), signer("aaaa", 2))).hasEveryKeyOf(before))
+    }
+
+    @Test
+    fun `cancelling the switch drops only the latest key`() {
+        val data = twoPending.withoutLatestKey()
+        assertEquals(listOf("aaaa"), data.signers.map { it.fingerPrint })
+        assertEquals(listOf(origin("aaaa", 2)), data.pendingKeyOrigins)
+        assertEquals(2, data.requiredKeyCount)
+        assertTrue(data.withoutLatestKey().signers.isEmpty())
+        assertTrue(ClaimData().withoutLatestKey().signers.isEmpty())
+    }
+
+    @Test
+    fun `an account imported later for an earlier key does not make it the latest key`() {
+        val data = twoPending.copy(signers = linkedSetOf(signer("aaaa"), signer("bbbb"), signer("AAAA", 2)))
+        assertEquals(listOf("aaaa", "AAAA"), data.withoutLatestKey().signers.map { it.fingerPrint })
+    }
+
+    @Test
+    fun `the latest key is dropped with all its accounts`() {
+        val data = twoPending.copy(signers = linkedSetOf(signer("aaaa"), signer("bbbb"), signer("bbbb", 3)))
+        assertEquals(listOf("aaaa"), data.withoutLatestKey().signers.map { it.fingerPrint })
     }
 }

@@ -97,6 +97,33 @@ internal fun AddAccountPrompt.signerIntroRequest(claimData: ClaimData) = SignerI
 internal val ClaimData.returnsToKeyCollectionOnCancel: Boolean
     get() = isOnChainClaim && pendingKeyOrigins.isNotEmpty()
 
+/**
+ * The total key count to offer instead of the chosen one, or null to continue as usual: the
+ * accepted keys fit the chosen count, or the backend did not say what they fit.
+ */
+internal fun ClaimData.keyCountToSwitchTo(compatibleKeyCounts: List<Int>): Int? =
+    compatibleKeyCounts.takeIf { requiredKeyCount !in it }?.minOrNull()
+
+/**
+ * Whether download-wallet rejected none of [before]'s keys. A key stays accepted as long as one of
+ * its accounts is, whichever accounts were dropped.
+ */
+internal fun ClaimData.hasEveryKeyOf(before: ClaimData): Boolean = before.signers.all { key ->
+    signers.any { it.fingerPrint.equals(key.fingerPrint, ignoreCase = true) }
+}
+
+/**
+ * Drops the key added last, with all its accounts. Keys are ordered by their first account, so an
+ * account imported later for an earlier key does not make that key the latest.
+ */
+internal fun ClaimData.withoutLatestKey(): ClaimData {
+    val latest = signers.distinctBy { it.fingerPrint.lowercase() }.lastOrNull()?.fingerPrint ?: return this
+    return copy(
+        signers = signers.filterNotTo(LinkedHashSet()) { it.fingerPrint.equals(latest, ignoreCase = true) },
+        pendingKeyOrigins = pendingKeyOrigins.filterNot { it.xfp.equals(latest, ignoreCase = true) },
+    )
+}
+
 /** Init `key_origins`; an empty list means the plan does not name them (configurable plans). */
 internal fun ClaimData.isInPlanOrigins(signer: SignerModel): Boolean = keyOrigins.isEmpty() || keyOrigins.any {
     if (signer.isMasterSigner) it.xfp.equals(signer.fingerPrint, ignoreCase = true) else it.matches(signer)

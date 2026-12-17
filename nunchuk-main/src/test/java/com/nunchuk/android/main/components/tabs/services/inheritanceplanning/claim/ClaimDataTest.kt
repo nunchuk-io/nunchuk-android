@@ -97,6 +97,19 @@ class ClaimDataTest {
     }
 
     @Test
+    fun `a key that loses its first account keeps its place, so the latest key stays the latest`() {
+        val data = ClaimData(
+            signers = linkedSetOf(signer("aaaa"), signer("bbbb"), signer("aaaa", 2)),
+            requiredKeyCounts = listOf(2),
+        ).withDownloadResult(
+            validKeys = listOf(validKey("bbbb"), validKey("aaaa", 2)),
+            origins = emptyList(),
+        )
+        assertEquals(listOf("aaaa", "bbbb"), data.signers.map { it.fingerPrint })
+        assertEquals(listOf("aaaa"), data.withoutLatestKey().signers.map { it.fingerPrint })
+    }
+
+    @Test
     fun `download result compares the full tuple, not the xfp alone`() {
         val data = ClaimData(signers = setOf(signer("aaaa", 0, xpub = "wrong"))).withDownloadResult(
             validKeys = listOf(validKey("AAAA", 0, xpub = "right")),

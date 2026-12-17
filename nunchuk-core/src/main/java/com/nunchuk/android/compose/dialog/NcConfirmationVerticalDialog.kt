@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.nunchuk.android.compose.NcOutlineButton
 import com.nunchuk.android.compose.NcPrimaryDarkButton
 import com.nunchuk.android.compose.NcSpannedText
 import com.nunchuk.android.compose.NunchukTheme
@@ -30,6 +31,7 @@ fun NcConfirmationVerticalDialog(
     title: String = stringResource(id = R.string.nc_confirmation),
     positiveButtonText: String = stringResource(id = R.string.nc_text_yes),
     negativeButtonText: String = stringResource(id = R.string.nc_text_no),
+    isNegativeButtonOutlined: Boolean = false,
     onPositiveClick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -68,13 +70,24 @@ fun NcConfirmationVerticalDialog(
                 ) {
                     Text(text = positiveButtonText)
                 }
-                TextButton(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    onClick = onDismiss
-                ) {
-                    Text(text = negativeButtonText, style = NunchukTheme.typography.title)
+                if (isNegativeButtonOutlined) {
+                    NcOutlineButton(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp),
+                        onClick = onDismiss
+                    ) {
+                        Text(text = negativeButtonText)
+                    }
+                } else {
+                    TextButton(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        onClick = onDismiss
+                    ) {
+                        Text(text = negativeButtonText, style = NunchukTheme.typography.title)
+                    }
                 }
             }
         }

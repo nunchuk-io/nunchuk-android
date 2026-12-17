@@ -16,10 +16,13 @@ sealed interface ClaimDownloadWalletResult {
      * No condition is complete yet. [validKeys] are the submitted accounts the plan accepted and
      * must be sent again on the next try; [keyOrigins] are further accounts to import from devices
      * already accepted. Both empty means another key (or a corrected account 0) is needed.
+     * [compatibleKeyCounts] are the total key counts the accepted keys can claim with, ascending;
+     * empty from a backend that does not send them.
      */
     data class MoreKeysNeeded(
         val validKeys: List<ClaimValidKey>,
         val keyOrigins: List<KeyOrigin>,
+        val compatibleKeyCounts: List<Int> = emptyList(),
     ) : ClaimDownloadWalletResult
 }
 

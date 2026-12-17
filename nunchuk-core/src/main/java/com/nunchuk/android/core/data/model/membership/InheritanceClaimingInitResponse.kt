@@ -53,6 +53,8 @@ class InheritanceClaimingDownloadWalletResponse(
     val validKeys: List<ClaimValidKeyDto>? = null,
     @SerializedName("key_origins")
     val keyOrigins: List<KeyOriginDto>? = null,
+    @SerializedName("compatible_key_counts")
+    val compatibleKeyCounts: List<Int>? = null,
 )
 
 class ClaimValidKeyDto(

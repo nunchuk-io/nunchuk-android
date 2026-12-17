@@ -62,6 +62,16 @@ fun NavController.navigateToFirstInheritanceKey(requiredKeyCount: Int, keepBackS
     }
 }
 
+/** Reopens the screen the next key is added from: Prepare inheritance key for one key, else the progress screen. */
+fun NavController.returnToKeyCollection(claimData: ClaimData) {
+    if (claimData.requiredKeyCount > 1) {
+        navigateToNextInheritanceKey(claimData)
+    } else {
+        popBackStack<ClaimMagicPhraseRoute>(false)
+        navigateToPrepareInheritanceKey()
+    }
+}
+
 /** Asks for the key after those already added; accepted keys stay in [claimData]. */
 fun NavController.navigateToNextInheritanceKey(claimData: ClaimData) {
     navigateToAddInheritanceKey(index = claimData.addedKeyCount + 1, totalKeys = claimData.requiredKeyCount)

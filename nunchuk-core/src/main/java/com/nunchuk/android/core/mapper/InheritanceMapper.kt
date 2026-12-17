@@ -98,7 +98,7 @@ internal fun InheritanceClaimingInitResponse.toInheritanceClaimingInit(): Inheri
         walletLocalId = walletLocalId.orEmpty(),
         inheritanceKeyCount = inheritanceKeyCount ?: 0,
         keyOrigins = keyOrigins?.map { it.toKeyOrigin() } ?: emptyList(),
-        requiredKeyCounts = requiredKeyCounts.orEmpty().filter { it > 0 }.distinct().sorted(),
+        requiredKeyCounts = requiredKeyCounts.toKeyCounts(),
         showSeedPhraseGuidance = showSeedPhraseGuidance,
     )
 }
@@ -120,8 +120,12 @@ internal fun InheritanceClaimingDownloadWalletResponse.toClaimDownloadWalletResu
             ClaimValidKey(xfp = it.xfp.orEmpty(), derivationPath = it.derivationPath.orEmpty(), xpub = it.xpub.orEmpty())
         },
         keyOrigins = keyOrigins.orEmpty().map { it.toKeyOrigin() },
+        compatibleKeyCounts = compatibleKeyCounts.toKeyCounts(),
     )
 }
+
+/** Distinct, positive and ascending. */
+private fun List<Int>?.toKeyCounts(): List<Int> = orEmpty().filter { it > 0 }.distinct().sorted()
 
 internal fun BufferPeriodCountdownResponse.toBufferPeriodCountdown() = BufferPeriodCountdown(
     activationTimeMilis = activationTimeMilis ?: 0,

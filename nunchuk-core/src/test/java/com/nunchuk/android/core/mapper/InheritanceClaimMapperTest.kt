@@ -69,6 +69,17 @@ class InheritanceClaimMapperTest {
     }
 
     @Test
+    fun `compatible key counts are distinct, positive and ascending, and empty when absent`() {
+        fun counts(compatible: List<Int>?) = (InheritanceClaimingDownloadWalletResponse(
+            validKeys = emptyList(),
+            compatibleKeyCounts = compatible,
+        ).toClaimDownloadWalletResult(wallet = null) as ClaimDownloadWalletResult.MoreKeysNeeded).compatibleKeyCounts
+
+        assertEquals(listOf(1, 2), counts(listOf(2, 1, 2, 0)))
+        assertTrue(counts(null).isEmpty())
+    }
+
+    @Test
     fun `buffer period wins over more keys`() {
         val result = InheritanceClaimingDownloadWalletResponse(
             bufferPeriodCountdown = BufferPeriodCountdownResponse(remainingCount = 3),

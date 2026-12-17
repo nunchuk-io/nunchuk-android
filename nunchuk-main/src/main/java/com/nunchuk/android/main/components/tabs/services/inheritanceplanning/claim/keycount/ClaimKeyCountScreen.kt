@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import com.nunchuk.android.compose.NcPrimaryDarkButton
 import com.nunchuk.android.compose.NcRadioOption
 import com.nunchuk.android.compose.NcScaffold
 import com.nunchuk.android.compose.NunchukTheme
+import com.nunchuk.android.compose.textSecondary
 import com.nunchuk.android.main.R
 import com.nunchuk.android.signer.R as SignerR
 
@@ -90,6 +92,12 @@ fun ClaimKeyCountScreen(
                     Text(
                         text = pluralStringResource(R.plurals.nc_claim_key_count_option, count, count),
                         style = NunchukTheme.typography.title,
+                    )
+                    Text(
+                        modifier = Modifier.padding(top = 4.dp),
+                        text = pluralStringResource(R.plurals.nc_claim_key_count_option_desc, count, count),
+                        style = NunchukTheme.typography.body,
+                        color = MaterialTheme.colorScheme.textSecondary,
                     )
                 }
             }

@@ -1143,6 +1143,22 @@
         <item quantity="one">%1$d key or seed phrase</item>
         <item quantity="other">%1$d keys or seed phrases</item>
     </plurals>
+    <plurals name="nc_claim_key_count_option_desc">
+        <item quantity="one">You were given a single key to claim with.</item>
+        <item quantity="other">You were given %1$d different keys to use together.</item>
+    </plurals>
+    <plurals name="nc_claim_switch_key_count_title">
+        <item quantity="one">This key can claim on its own</item>
+        <item quantity="other">Switch to %1$d keys?</item>
+    </plurals>
+    <plurals name="nc_claim_switch_key_count_desc">
+        <item quantity="one">You can keep this key and continue without adding another.</item>
+        <item quantity="other">You can claim with %1$d keys in total. We’ll keep your matching keys.</item>
+    </plurals>
+    <plurals name="nc_claim_switch_key_count_action">
+        <item quantity="one">Switch to %1$d key</item>
+        <item quantity="other">Switch to %1$d keys</item>
+    </plurals>
     <string name="nc_claim_separate_devices_title_two">Keep the 2 keys on separate devices</string>
     <string name="nc_claim_separate_devices_title_many">Keep the keys on separate devices</string>
     <string name="nc_claim_separate_devices_lead">We recommend using a separate hardware device for each key, ideally from different vendors.</string>
