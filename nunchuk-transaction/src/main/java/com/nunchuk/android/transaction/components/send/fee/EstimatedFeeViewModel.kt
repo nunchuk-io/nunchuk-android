@@ -23,17 +23,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.compose.miniscript.analyzeMiniscriptForTimelocks
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.data.model.RollOverWalletParam
+import com.nunchuk.android.core.data.model.SeparateAddressesFeeParam
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.data.model.isInheritanceClaimFlow
 import com.nunchuk.android.core.domain.membership.InheritanceClaimCreateTransactionUseCase
 import com.nunchuk.android.core.util.isValueKeySetDisable
 import com.nunchuk.android.core.util.orUnknownError
+import com.nunchuk.android.core.util.pureBTC
 import com.nunchuk.android.core.util.sum
 import com.nunchuk.android.core.util.toAmount
 import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.EstimateFeeRates
 import com.nunchuk.android.model.SatsCardSlot
+import com.nunchuk.android.model.SigningPath
 import com.nunchuk.android.model.TxInput
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.model.defaultRate
@@ -46,6 +50,8 @@ import com.nunchuk.android.usecase.EstimateFeeUseCase
 import com.nunchuk.android.usecase.EstimateRollOverAmountUseCase
 import com.nunchuk.android.usecase.GetDefaultAntiFeeSnipingUseCase
 import com.nunchuk.android.usecase.GetScriptNodeFromMiniscriptTemplateUseCase
+import com.nunchuk.android.usecase.addressreuse.DraftConsolidateTransactionsUseCase
+import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
 import com.nunchuk.android.usecase.coin.GetAllCoinUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
 import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
@@ -72,6 +78,7 @@ class EstimatedFeeViewModel @Inject constructor(
     private val getWalletDetail2UseCase: GetWalletDetail2UseCase,
     private val getDefaultAntiFeeSnipingUseCase: GetDefaultAntiFeeSnipingUseCase,
     private val getScriptNodeFromMiniscriptTemplateUseCase: GetScriptNodeFromMiniscriptTemplateUseCase,
+    private val draftConsolidateTransactionsUseCase: DraftConsolidateTransactionsUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EstimatedFeeState())
@@ -89,10 +96,18 @@ class EstimatedFeeViewModel @Inject constructor(
     private var address = ""
     private var claimInheritanceTxParam: ClaimInheritanceTxParam? = null
     private var rollOverWalletParam: RollOverWalletParam? = null
-    
+    private var reusedCoinScope: ReusedCoinScope? = null
+    private var separateAddressesFee: SeparateAddressesFeeParam? = null
+    private var signingPath: SigningPath? = null
+    private var availableAmount: Double = 0.0
+    private var isInitialized = false
+
     fun getState() = _state.value
 
+    /** Runs once per ViewModel, so a recreated fragment keeps the coins picked in Customize. */
     fun init(args: EstimatedFeeArgs) {
+        if (isInitialized) return
+        isInitialized = true
         this.walletId = args.walletId
         this.txReceipts = args.txReceipts
         this.slots.apply {
@@ -107,6 +122,15 @@ class EstimatedFeeViewModel @Inject constructor(
         forceSubtractFeeFromAmount = args.subtractFeeFromAmount
         claimInheritanceTxParam = args.claimInheritanceTxParam
         rollOverWalletParam = args.rollOverWalletParam
+        reusedCoinScope = args.reusedCoinScope
+        separateAddressesFee = args.separateAddressesFee
+        signingPath = args.signingPath
+        availableAmount = args.availableAmount
+        args.separateAddressesFee?.let { param ->
+            _state.update {
+                it.copy(estimatedFee = param.estimatedFee, separateTotalAmount = param.totalAmount)
+            }
+        }
         if (rollOverWalletParam != null) {
             getEstimateRollOverAmount()
         } else {
@@ -131,8 +155,19 @@ class EstimatedFeeViewModel @Inject constructor(
             clear()
             addAll(inputs)
         }
+        if (reusedCoinScope != null) {
+            // Consolidating reused coins sends all selected coins: the amount follows the selection.
+            txReceipts = txReceipts.withAmountOf(inputs)
+            availableAmount = Amount(inputs.sumOf { it.amount.value }).pureBTC()
+        }
         getEstimateFeeRates()
     }
+
+    fun getTxReceipts(): List<TxReceipt> = txReceipts
+
+    fun getAvailableAmount(): Double = availableAmount
+
+    fun getReusedCoinScope(): ReusedCoinScope? = reusedCoinScope
 
     private fun getWalletDetail(walletId: String) {
         viewModelScope.launch {
@@ -225,7 +260,9 @@ class EstimatedFeeViewModel @Inject constructor(
         if (rollOverWalletParam != null) return
         draftTranJob?.cancel()
         draftTranJob = viewModelScope.launch {
-            if (claimInheritanceTxParam.isInheritanceClaimFlow()) {
+            if (separateAddressesFee != null) {
+                draftSeparateTransactions()
+            } else if (claimInheritanceTxParam.isInheritanceClaimFlow()) {
                 draftInheritanceTransaction()
             } else if (slots.isNotEmpty()) {
                 draftSatsCardTransaction()
@@ -276,6 +313,40 @@ class EstimatedFeeViewModel @Inject constructor(
         }
         _event.emit(EstimatedFeeEvent.Loading(false))
     }
+
+    /** Move to separate addresses: the library drafts one transaction per reused address. */
+    private suspend fun draftSeparateTransactions() {
+        _state.update { it.copy(isSeparateDraftReady = false) }
+        _event.emit(EstimatedFeeEvent.Loading(true))
+        draftConsolidateTransactionsUseCase(
+            DraftConsolidateTransactionsUseCase.Params(
+                walletId = walletId,
+                separateAddress = true,
+                feeRate = getState().manualFeeRate.toManualFeeRate(),
+                signingPath = signingPath,
+            )
+        ).onSuccess { transactions ->
+            if (transactions.isEmpty()) {
+                _event.emit(EstimatedFeeEvent.NoSeparateTransactions)
+            } else {
+                val summary = transactions.toSeparateTransactionsSummary()
+                _state.update {
+                    it.copy(
+                        estimatedFee = summary.totalFee,
+                        separateTotalAmount = summary.totalAmount,
+                        isSeparateDraftReady = true,
+                    )
+                }
+            }
+        }.onFailure { exception ->
+            if (exception !is CancellationException) {
+                _event.emit(EstimatedFeeErrorEvent(exception.message.orUnknownError()))
+            }
+        }
+        _event.emit(EstimatedFeeEvent.Loading(false))
+    }
+
+    fun isSeparateAddresses(): Boolean = separateAddressesFee != null
 
     fun getOutputAmount() = txReceipts.sumOf { it.amount }
 
@@ -354,6 +425,15 @@ class EstimatedFeeViewModel @Inject constructor(
     }
 
     fun handleContinueEvent() = viewModelScope.launch {
+        if (separateAddressesFee != null && !getState().isSeparateDraftReady) {
+            // Only a rate that drafts the transactions goes back; Continue estimates again otherwise.
+            if (draftTranJob?.isActive == true) {
+                _event.emit(EstimatedFeeEvent.SeparateDraftPending)
+            } else {
+                draftTransaction()
+            }
+            return@launch
+        }
         getState().apply {
             _event.emit(
                 EstimatedFeeCompletedEvent(
@@ -399,4 +479,10 @@ class EstimatedFeeViewModel @Inject constructor(
         val inputs = getState().inputs
         return getState().allCoins.filter { coin -> inputs.any { input -> input.first == coin.txid && input.second == coin.vout } }
     }
+}
+
+/** The single receipt of a consolidation, its amount set to the sum of [inputs]. */
+internal fun List<TxReceipt>.withAmountOf(inputs: List<UnspentOutput>): List<TxReceipt> {
+    val receipt = firstOrNull() ?: return this
+    return listOf(receipt.copy(amount = Amount(inputs.sumOf { it.amount.value }).pureBTC()))
 }

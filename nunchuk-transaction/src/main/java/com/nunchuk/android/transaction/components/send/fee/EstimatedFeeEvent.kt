@@ -38,6 +38,12 @@ sealed class EstimatedFeeEvent {
         val manualFeeRate: Int
     ) : EstimatedFeeEvent()
     data object DraftTransactionSuccess : EstimatedFeeEvent()
+
+    /** Move to separate addresses: no reused address holds enough to pay its own fee. */
+    data object NoSeparateTransactions : EstimatedFeeEvent()
+
+    /** Move to separate addresses: Continue while the transactions are still being drafted. */
+    data object SeparateDraftPending : EstimatedFeeEvent()
 }
 
 data class EstimatedFeeState(
@@ -56,4 +62,8 @@ data class EstimatedFeeState(
     val isValueKeySetDisable: Boolean = false,
     val antiFeeSniping: Boolean = false,
     val timelockInfo: TimelockInfo? = null,
+    /** Move to separate addresses: what the transactions spend in total (amounts plus fees). */
+    val separateTotalAmount: Amount = Amount.ZER0,
+    /** Move to separate addresses: the last draft at the current rate gave transactions. */
+    val isSeparateDraftReady: Boolean = false,
 )

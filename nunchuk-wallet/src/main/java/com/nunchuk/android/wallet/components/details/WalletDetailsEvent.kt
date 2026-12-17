@@ -78,6 +78,7 @@ data class WalletDetailsState(
     val liquidConnectionStatus: ConnectionStatus? = null,
     val requirePassphraseSignerId: String? = null,
     val passphraseError: String? = null,
+    val showAddressReuseBanner: Boolean = false,
 ) {
     val isLockedAssistedWallet: Boolean
         get() = walletStatus == WalletStatus.LOCKED.name && !isFreeGroupWallet

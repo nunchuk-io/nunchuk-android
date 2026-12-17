@@ -95,6 +95,9 @@ class NcDataStore @Inject constructor(
     // Device-wide on purpose: not removed in clear(), so a dismissed home banner stays hidden after
     // signing out or switching accounts on this device.
     private val dismissedHomeBannerIdsKey = stringSetPreferencesKey("dismissed_home_banner_ids")
+    // Device-wide on purpose, like dismissedHomeBannerIdsKey: a dismissed address-reuse warning stays
+    // hidden for that wallet after signing out or switching accounts on this device.
+    private val addressReuseDismissedWalletIdsKey = stringSetPreferencesKey("address_reuse_dismissed_wallet_ids")
     private val defaultFeeKey = intPreferencesKey("default_fee")
     private val taprootFeeSelectionKey = stringPreferencesKey("taproot_fee_selection")
     private val firstChatIdKey = stringPreferencesKey("first_create_email")
@@ -393,6 +396,17 @@ class NcDataStore @Inject constructor(
     suspend fun addDismissedHomeBannerId(bannerId: String) {
         context.dataStore.edit {
             it[dismissedHomeBannerIdsKey] = it[dismissedHomeBannerIdsKey].orEmpty() + bannerId
+        }
+    }
+
+    val addressReuseDismissedWalletIds: Flow<Set<String>>
+        get() = context.dataStore.data.map {
+            it[addressReuseDismissedWalletIdsKey] ?: emptySet()
+        }
+
+    suspend fun addAddressReuseDismissedWalletId(walletId: String) {
+        context.dataStore.edit {
+            it[addressReuseDismissedWalletIdsKey] = it[addressReuseDismissedWalletIdsKey].orEmpty() + walletId
         }
     }
 

@@ -674,6 +674,8 @@
     <string name="nc_select_all">Select all</string>
     <string name="nc_unselect_all">Unselect all</string>
     <string name="nc_change">Change</string>
+    <string name="nc_coin_reused">Reused</string>
+    <string name="nc_coin_reused_address">Reused address</string>
     <string name="nc_add_to_a_collection">Add to a collection</string>
     <string name="nc_add_to_collection">Add to collection</string>
     <string name="nc_add_tags">Add tags</string>
@@ -1543,4 +1545,7 @@
     <string name="nc_guest_migration_success_keep">Migrated %1$s to your account.</string>
     <string name="nc_guest_migration_success_delete">Migrated %1$s to your account and removed them from Guest mode.</string>
     <string name="nc_guest_migration_settings_entry">Migrate Guest wallets and keys</string>
+    <string name="nc_address_reuse_spent_from">Spent from</string>
+    <string name="nc_address_reuse_never_spent_from">Never spent from</string>
+    <string name="nc_address_reuse_no_transactions">The coins on reused addresses can’t cover the network fees, so there is nothing to move.</string>
 </resources>

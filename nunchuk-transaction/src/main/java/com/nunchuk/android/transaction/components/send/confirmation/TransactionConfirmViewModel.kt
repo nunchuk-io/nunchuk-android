@@ -59,6 +59,7 @@ import com.nunchuk.android.transaction.components.send.confirmation.TransactionC
 import com.nunchuk.android.transaction.components.send.confirmation.TransactionConfirmEvent.LoadingEvent
 import com.nunchuk.android.transaction.components.send.receipt.TimelockCoin
 import com.nunchuk.android.type.WalletType
+import com.nunchuk.android.usecase.addressreuse.EstimateConsolidateFeeForSigningPathsUseCase
 import com.nunchuk.android.usecase.CreateTransactionUseCase
 import com.nunchuk.android.usecase.CreateUsdtTransactionUseCase
 import com.nunchuk.android.usecase.DraftSatsCardTransactionUseCase
@@ -121,6 +122,7 @@ class TransactionConfirmViewModel @Inject constructor(
     private val getCoinsFromTxInputsUseCase: GetCoinsFromTxInputsUseCase,
     private val getTransaction2UseCase: GetTransaction2UseCase,
     private val estimateRollOverFeeForSigningPathsUseCase: EstimateRollOverFeeForSigningPathsUseCase,
+    private val estimateConsolidateFeeForSigningPathsUseCase: EstimateConsolidateFeeForSigningPathsUseCase,
     private val estimateFeeUseCase: EstimateFeeUseCase,
     private val estimateLiquidFeeUseCase: EstimateLiquidFeeUseCase,
     private val draftUsdtTransactionUseCase: DraftUsdtTransactionUseCase,
@@ -837,6 +839,28 @@ class TransactionConfirmViewModel @Inject constructor(
                             signingPath = result.first().first
                         )
                     )
+                }
+            }.onFailure {
+                _event.emit(CreateTxErrorEvent(it.message.orUnknownError()))
+            }
+        }
+    }
+
+    /** Signing paths of "Move to separate addresses", each with the total fee of its transactions. */
+    fun checkMiniscriptSigningPolicySeparateAddresses() {
+        viewModelScope.launch {
+            fetchFeeRateIfNeeded()
+            estimateConsolidateFeeForSigningPathsUseCase(
+                EstimateConsolidateFeeForSigningPathsUseCase.Params(
+                    walletId = walletId,
+                    separateAddress = true,
+                    feeRate = manualFeeRate.toManualFeeRate(),
+                )
+            ).onSuccess { result ->
+                if (result.size > 1) {
+                    _event.emit(TransactionConfirmEvent.ChooseSigningPolicy(result))
+                } else if (result.size == 1) {
+                    _event.emit(TransactionConfirmEvent.AutoSelectSigningPath(signingPath = result.first().first))
                 }
             }.onFailure {
                 _event.emit(CreateTxErrorEvent(it.message.orUnknownError()))

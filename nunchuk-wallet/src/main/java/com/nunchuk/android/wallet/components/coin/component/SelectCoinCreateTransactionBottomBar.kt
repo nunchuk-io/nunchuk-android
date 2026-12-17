@@ -39,12 +39,14 @@ import com.nunchuk.android.core.util.getBTCAmount
 import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.wallet.R
+import com.nunchuk.android.wallet.components.coin.search.canUseSelectedCoins
 
 @Composable
 fun SelectCoinCreateTransactionBottomBar(
     amount: Amount = Amount(),
     selectedCoin: Set<UnspentOutput> = emptySet(),
     isExpand: Boolean = false,
+    skipMinimumAmount: Boolean = false,
     onViewSelectedTransactionCoin: () -> Unit = {},
     onUseCoinClicked: () -> Unit = {},
 ) {
@@ -67,18 +69,20 @@ fun SelectCoinCreateTransactionBottomBar(
                 contentDescription = stringResource(R.string.nc_wallet_cd_expand_or_collapse),
             )
         }
-        Text(
-            modifier = Modifier
-                .align(alignment = Alignment.CenterHorizontally),
-            text = stringResource(R.string.nc_please_select_at_least, amount.getBTCAmount()),
-            style = NunchukTheme.typography.bodySmall,
-        )
+        if (!skipMinimumAmount) {
+            Text(
+                modifier = Modifier
+                    .align(alignment = Alignment.CenterHorizontally),
+                text = stringResource(R.string.nc_please_select_at_least, amount.getBTCAmount()),
+                style = NunchukTheme.typography.bodySmall,
+            )
+        }
         NcPrimaryDarkButton(
             modifier = Modifier
                 .padding(16.dp)
                 .fillMaxWidth(),
             onClick = onUseCoinClicked,
-            enabled = total >= amount.value
+            enabled = canUseSelectedCoins(selectedCoin, amount, skipMinimumAmount)
         ) {
             Text(text = stringResource(R.string.nc_use_selected_coins))
         }

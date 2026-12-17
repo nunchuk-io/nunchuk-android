@@ -25,6 +25,8 @@ import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
 import com.nunchuk.android.core.data.model.RollOverWalletParam
+import com.nunchuk.android.core.data.model.ReusedCoinScope
+import com.nunchuk.android.core.data.model.SeparateAddressesFeeParam
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.nfc.RbfType
 import com.nunchuk.android.core.nfc.SweepType
@@ -94,7 +96,8 @@ interface TransactionNavigator {
         title: String = "",
         rollOverWalletParam: RollOverWalletParam? = null,
         confirmTxActionButtonText: String = "",
-        signingPath: SigningPath? = null
+        signingPath: SigningPath? = null,
+        reusedCoinScope: ReusedCoinScope? = null,
     )
 
     fun openTransactionConfirmScreen(
@@ -177,6 +180,20 @@ interface TransactionNavigator {
         address: SavedAddress? = null,
     )
 
+    /**
+     * Fee settings of "Move to separate addresses": the subtract-fee option is locked on and there is
+     * no coin selection. Continue finishes with RESULT_OK and a
+     * [com.nunchuk.android.core.data.model.SeparateAddressesFeeResult] under its `EXTRA`.
+     */
+    fun openSeparateAddressesFeeScreen(
+        launcher: ActivityResultLauncher<Intent>,
+        activityContext: Activity,
+        walletId: String,
+        param: SeparateAddressesFeeParam,
+        title: String,
+        signingPath: SigningPath? = null,
+    )
+
     fun selectMiniscriptSigningPath(
         launcher: ActivityResultLauncher<Intent>,
         activityContext: Activity,
@@ -185,6 +202,8 @@ interface TransactionNavigator {
         outputAmount: Double = 0.0,
         address: String = "",
         subtractFeeFromAmount: Boolean = false,
-        rollOverWalletParam: RollOverWalletParam? = null
+        rollOverWalletParam: RollOverWalletParam? = null,
+        inputs: List<UnspentOutput> = emptyList(),
+        separateAddresses: Boolean = false,
     )
 }

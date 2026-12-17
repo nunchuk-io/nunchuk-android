@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.util.fromCurrencyToBTC
 import com.nunchuk.android.core.util.getBtcSat
 import com.nunchuk.android.core.util.toAmount
@@ -64,6 +65,9 @@ class CoinSearchViewModel @Inject constructor(
 
     val queryState = mutableStateOf("")
 
+    /** Set when consolidating reused addresses: only these coins are listed, grouped by address. */
+    val reusedCoinScope: ReusedCoinScope? = args.reusedCoinScope
+
     private val mutex = Mutex()
 
     private val defaultFilter = CoinFilterUiState(showLockedCoin = isCustomizeCoinFlow.not(), sortByCoinAge = args.isRelativeWallet)
@@ -90,10 +94,12 @@ class CoinSearchViewModel @Inject constructor(
         tags: Map<Int, CoinTag>,
         collections: Map<Int, CoinCollection>,
     ) {
+        val scope = reusedCoinScope
+        val listedCoins = coins.restrictTo(scope)
         mutex.withLock {
             allCoins.apply {
                 clear()
-                addAll(coins)
+                addAll(listedCoins)
             }
             allTags.apply {
                 clear()
@@ -104,7 +110,12 @@ class CoinSearchViewModel @Inject constructor(
                 putAll(collections)
             }
         }
-        if (queryState.value.isNotEmpty()) {
+        if (scope != null && coins.isNotEmpty()) {
+            // Once the wallet's coins are loaded, keep only selected coins that are still listed
+            // (another device may have spent one), as the listed objects.
+            _state.update { state -> state.copy(selectedCoins = state.selectedCoins.matchedTo(listedCoins)) }
+        }
+        if (queryState.value.isNotEmpty() || scope != null) {
             handleSearch(queryState.value)
         }
     }
@@ -189,6 +200,10 @@ class CoinSearchViewModel @Inject constructor(
     }
 
     fun onCoinSelect(coin: UnspentOutput, isSelect: Boolean) {
+        if (reusedCoinScope != null) {
+            _state.update { it.copy(selectedCoins = it.selectedCoins.toggleCoin(coin, isSelect)) }
+            return
+        }
         val selectedCoins = state.value.selectedCoins.toMutableSet()
         if (isSelect) selectedCoins.add(coin) else selectedCoins.remove(coin)
         _state.update {
@@ -196,6 +211,11 @@ class CoinSearchViewModel @Inject constructor(
                 selectedCoins = selectedCoins
             )
         }
+    }
+
+    /** Selects every coin of the address, or clears them when all are already selected. */
+    fun onToggleAddress(group: ReusedCoinGroup) {
+        _state.update { it.copy(selectedCoins = it.selectedCoins.toggleGroup(group)) }
     }
 
     fun onSelectOrUnselectAll(isSelect: Boolean, coins: List<UnspentOutput>) {
@@ -217,7 +237,7 @@ class CoinSearchViewModel @Inject constructor(
     fun getSelectedCoins() = _state.value.selectedCoins.toList()
 
     private val isCustomizeCoinFlow: Boolean
-        get() = !args.inputs.isNullOrEmpty()
+        get() = !args.inputs.isNullOrEmpty() || args.reusedCoinScope != null
 
     val isFilteringOrSearch: Boolean
         get() = _isFilterApplied.value || queryState.value.isNotEmpty()

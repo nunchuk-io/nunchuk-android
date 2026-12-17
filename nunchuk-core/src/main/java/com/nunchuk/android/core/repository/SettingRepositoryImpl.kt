@@ -237,6 +237,13 @@ internal class SettingRepositoryImpl @Inject constructor(
     override val walletBannerStatesFlow: Flow<List<WalletBannerState>>
         get() = ncDataStore.walletBannerStatesFlow
 
+    override val addressReuseDismissedWalletIds: Flow<Set<String>>
+        get() = ncDataStore.addressReuseDismissedWalletIds
+
+    override suspend fun addAddressReuseDismissedWalletId(walletId: String) {
+        ncDataStore.addAddressReuseDismissedWalletId(walletId)
+    }
+
     override suspend fun addWalletBannerState(walletId: String, state: BannerState) {
         ncDataStore.addWalletBannerState(walletId, state)
     }

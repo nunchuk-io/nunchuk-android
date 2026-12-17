@@ -104,6 +104,13 @@ class WalletDetailsFragment : BaseShareSaveFileFragment<FragmentWalletDetailBind
             }
         }
 
+    private val addressReuseLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == Activity.RESULT_OK) {
+                addressReuseResultMessage(requireContext(), it.data)?.let { message -> showSuccess(message = message) }
+            }
+        }
+
     override fun initializeBinding(
         inflater: LayoutInflater, container: ViewGroup?,
     ): FragmentWalletDetailBinding =
@@ -136,6 +143,13 @@ class WalletDetailsFragment : BaseShareSaveFileFragment<FragmentWalletDetailBind
                 },
                 onViewCoin = {
                     navigator.openCoinList(context = requireContext(), walletId = args.walletId)
+                },
+                onViewReusedAddresses = {
+                    navigator.openAddressReuseScreen(
+                        activityContext = requireActivity(),
+                        walletId = args.walletId,
+                        launcher = addressReuseLauncher,
+                    )
                 },
                 onSpendable = {
                     navigator.openCoinList(context = requireContext(), walletId = args.walletId)

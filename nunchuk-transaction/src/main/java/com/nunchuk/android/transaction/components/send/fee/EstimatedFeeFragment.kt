@@ -20,6 +20,7 @@
 package com.nunchuk.android.transaction.components.send.fee
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -32,6 +33,7 @@ import androidx.lifecycle.lifecycleScope
 import com.nunchuk.android.core.base.BaseFragment
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
 import com.nunchuk.android.core.data.model.RollOverWalletParam
+import com.nunchuk.android.core.data.model.SeparateAddressesFeeResult
 import com.nunchuk.android.core.data.model.TxReceipt
 import com.nunchuk.android.core.nfc.SweepType
 import com.nunchuk.android.core.sheet.BottomSheetTooltip
@@ -121,7 +123,14 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
 
     @OptIn(FlowPreview::class)
     private fun setupViews(args: EstimatedFeeArgs) {
-        binding.tvCustomize.isVisible = !args.isConsolidateFlow
+        binding.tvCustomize.isVisible = !args.isConsolidateFlow && args.separateAddressesFee == null
+        if (args.separateAddressesFee != null) {
+            // The library creates these transactions without an anti-fee-sniping option.
+            binding.antiFeeDivider.isVisible = false
+            binding.antiFeeSnipingLabel.isVisible = false
+            binding.antiFeeSnipingDesc.isVisible = false
+            binding.antiFeeSnipingCheckBox.isVisible = false
+        }
         binding.tvCustomize.setUnderline()
         binding.toolbarTitle.text = if (args.claimInheritanceTxParam != null) {
             if (args.claimInheritanceTxParam.isUseWallet) {
@@ -173,6 +182,8 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
 
         if (args.rollOverWalletParam != null) {
             bindRollOverTotalAmount(viewModel.getRollOverTotalAmount())
+        } else if (args.separateAddressesFee != null) {
+            bindRollOverTotalAmount(viewModel.getState().separateTotalAmount)
         } else {
             bindSubtotal(viewModel.getOutputAmount())
         }
@@ -183,7 +194,8 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
                 context = requireContext(),
                 walletId = args.walletId,
                 inputs = viewModel.getInputsCoins(),
-                amount = binding.totalAmountBTC.tag as Double
+                amount = binding.totalAmountBTC.tag as Double,
+                reusedCoinScope = viewModel.getReusedCoinScope(),
             )
         }
         binding.antiFeeSnipingCheckBox.setOnCheckedChangeListener { _, isChecked ->
@@ -232,7 +244,9 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
         )
 
         val args = arguments?.let { EstimatedFeeArgs.deserializeFromFragment(it) }
-        if (state.subtractFeeFromAmount) {
+        if (viewModel.isSeparateAddresses()) {
+            bindRollOverTotalAmount(state.separateTotalAmount)
+        } else if (state.subtractFeeFromAmount) {
             if (args?.rollOverWalletParam != null) {
                 bindRollOverTotalAmount(viewModel.getRollOverTotalAmount())
             } else {
@@ -241,7 +255,7 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
         } else {
             bindSubtotal(
                 (viewModel.getOutputAmount() + state.estimatedFee.pureBTC()).coerceAtMost(
-                    args?.availableAmount ?: 0.0
+                    viewModel.getAvailableAmount()
                 )
             )
         }
@@ -282,7 +296,9 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
             is EstimatedFeeErrorEvent -> onEstimatedFeeError(event)
             is EstimatedFeeCompletedEvent -> {
                 val args = arguments?.let { EstimatedFeeArgs.deserializeFromFragment(it) }
-                if (args?.rollOverWalletParam != null) {
+                if (args?.separateAddressesFee != null) {
+                    returnSeparateAddressesFee(event.manualFeeRate)
+                } else if (args?.rollOverWalletParam != null) {
                     navigator.openRollOverWalletScreen(
                         activityContext = requireActivity(),
                         oldWalletId = args.walletId,
@@ -314,6 +330,20 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
 
             is EstimatedFeeEvent.GetFeeRateSuccess -> {}
             EstimatedFeeEvent.DraftTransactionSuccess -> {}
+            EstimatedFeeEvent.NoSeparateTransactions ->
+                NCToastMessage(requireActivity()).showError(getString(R.string.nc_address_reuse_no_transactions))
+
+            EstimatedFeeEvent.SeparateDraftPending ->
+                NCToastMessage(requireActivity()).showWarning(getString(R.string.nc_wait_to_estimate_fee))
+        }
+    }
+
+    /** Move to separate addresses: the caller drafts and creates the transactions itself. */
+    private fun returnSeparateAddressesFee(manualFeeRate: Int) {
+        val result = SeparateAddressesFeeResult(feeRate = manualFeeRate.toManualFeeRate())
+        requireActivity().apply {
+            setResult(Activity.RESULT_OK, Intent().putExtra(SeparateAddressesFeeResult.EXTRA, result))
+            finish()
         }
     }
 
@@ -331,8 +361,8 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
         navigator.openTransactionConfirmScreen(
             activityContext = requireActivity(),
             walletId = args.walletId,
-            availableAmount = args.availableAmount,
-            txReceipts = args.txReceipts,
+            availableAmount = viewModel.getAvailableAmount(),
+            txReceipts = viewModel.getTxReceipts(),
             privateNote = args.privateNote,
             subtractFeeFromAmount = subtractFeeFromAmount,
             manualFeeRate = manualFeeRate,

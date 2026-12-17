@@ -37,7 +37,7 @@ internal sealed class WalletWarning {
     data object InactiveAssisted : WalletWarning()
 }
 
-private enum class BannerTint { Beeswax, Whisper }
+internal enum class BannerTint { Beeswax, Whisper }
 
 @Composable
 internal fun WalletWarningBanner(
@@ -105,7 +105,7 @@ internal fun WalletWarningBanner(
 }
 
 @Composable
-private fun BannerBase(
+internal fun BannerBase(
     iconRes: Int,
     tint: BannerTint,
     text: String,

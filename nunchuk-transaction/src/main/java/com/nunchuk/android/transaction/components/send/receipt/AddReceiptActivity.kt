@@ -174,6 +174,8 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                 )
             ),
             subtractFeeFromAmount = args.subtractFeeFromAmount,
+            // The signing-path picker counts the paths of the coins the spend will use.
+            inputs = if (args.type == AddReceiptType.SELECT_PATH) args.inputs else emptyList(),
         )
         observerSweepSatscard(sweepSatscardViewModel, nfcViewModel) { args.walletId }
         flowObserver(nfcViewModel.nfcScanInfo.filter { it.requestCode == REQUEST_SATSCARD_SWEEP_SLOT }) {
@@ -243,6 +245,8 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                             transactionConfirmViewModel.checkMiniscriptSigningPolicyTransaction(args.txId.orEmpty())
                         } else if (args.rollOverWalletParam != null) {
                             transactionConfirmViewModel.checkMiniscriptSigningPolicyRollOverTransaction(args.rollOverWalletParam!!)
+                        } else if (args.separateAddresses) {
+                            transactionConfirmViewModel.checkMiniscriptSigningPolicySeparateAddresses()
                         } else {
                             transactionConfirmViewModel.checkMiniscriptSigningPolicy(isSelectPath = true)
                         }
@@ -868,6 +872,8 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
             address: String = "",
             subtractFeeFromAmount: Boolean = false,
             rollOverWalletParam: RollOverWalletParam?,
+            inputs: List<UnspentOutput> = emptyList(),
+            separateAddresses: Boolean = false,
         ) {
             launcher.launch(
                 Intent(activityContext, AddReceiptActivity::class.java).apply {
@@ -879,7 +885,9 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                             outputAmount = outputAmount,
                             address = address,
                             subtractFeeFromAmount = subtractFeeFromAmount,
-                            rollOverWalletParam = rollOverWalletParam
+                            rollOverWalletParam = rollOverWalletParam,
+                            inputs = inputs,
+                            separateAddresses = separateAddresses,
                         ).buildBundle()
                     )
                 }

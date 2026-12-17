@@ -40,6 +40,7 @@ import com.nunchuk.android.core.util.PrimaryOwnerFlow
 import com.nunchuk.android.core.util.RollOverWalletFlow
 import com.nunchuk.android.core.util.overrideActivityTransitionCompat
 import com.nunchuk.android.main.MainActivity
+import com.nunchuk.android.main.addressreuse.AddressReuseActivity
 import com.nunchuk.android.main.MainComposeActivity
 import com.nunchuk.android.main.components.tabs.services.emergencylockdown.EmergencyLockdownActivity
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.InheritancePlanningActivity
@@ -65,6 +66,7 @@ import com.nunchuk.android.model.MembershipStage
 import com.nunchuk.android.model.MembershipStep
 import com.nunchuk.android.model.SignatureFlowType
 import com.nunchuk.android.model.SigningPath
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.model.byzantine.GroupWalletType
 import com.nunchuk.android.nav.AppNavigator
@@ -143,13 +145,15 @@ internal class NunchukNavigatorImpl @Inject constructor() : NunchukNavigator,
         txId: String,
         inputs: List<UnspentOutput>,
         amount: Double,
+        reusedCoinScope: ReusedCoinScope?,
     ) {
         val intent = CoinActivity.buildIntent(
             context = context,
             walletId = walletId,
             txId = txId,
             inputs = inputs,
-            amount = amount
+            amount = amount,
+            reusedCoinScope = reusedCoinScope,
         )
         launcher?.launch(intent) ?: context.startActivity(intent)
     }
@@ -180,6 +184,15 @@ internal class NunchukNavigatorImpl @Inject constructor() : NunchukNavigator,
             walletId = walletId,
             flowInfo = flowInfo
         )
+    }
+
+    override fun openAddressReuseScreen(
+        activityContext: Context,
+        walletId: String,
+        launcher: ActivityResultLauncher<Intent>?,
+    ) {
+        val intent = AddressReuseActivity.buildIntent(activityContext, walletId)
+        launcher?.launch(intent) ?: activityContext.startActivity(intent)
     }
 
     override fun openReferralScreen(activityContext: Context, args: ReferralArgs) {

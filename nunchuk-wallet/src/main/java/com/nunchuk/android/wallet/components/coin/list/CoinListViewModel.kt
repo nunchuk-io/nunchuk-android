@@ -39,7 +39,10 @@ import com.nunchuk.android.usecase.coin.RemoveCoinFromTagUseCase
 import com.nunchuk.android.usecase.coin.UnLockCoinUseCase
 import com.nunchuk.android.usecase.miniscript.GetSpendableNowAmountUseCase
 import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
+import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
+import com.nunchuk.android.usecase.addressreuse.supportsAddressReuseCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -49,6 +52,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
@@ -65,7 +69,8 @@ class CoinListViewModel @Inject constructor(
     private val pushEventManager: PushEventManager,
     private val getWalletDetail2UseCase: GetWalletDetail2UseCase,
     private val getSpendableNowAmountUseCase: GetSpendableNowAmountUseCase,
-    private val getScriptNodeFromMiniscriptTemplateUseCase: GetScriptNodeFromMiniscriptTemplateUseCase
+    private val getScriptNodeFromMiniscriptTemplateUseCase: GetScriptNodeFromMiniscriptTemplateUseCase,
+    private val getReusedAddressesUseCase: GetReusedAddressesUseCase,
 ) : ViewModel() {
     private val walletId = savedStateHandle.get<String>("wallet_id").orEmpty()
     private val _state = MutableStateFlow(CoinListUiState())
@@ -73,6 +78,10 @@ class CoinListViewModel @Inject constructor(
 
     private val _event = MutableSharedFlow<CoinListEvent>()
     val event = _event.asSharedFlow()
+
+    /** Null until the wallet is loaded; false for wallets without the reuse check (Taproot, Liquid, escrow). */
+    private var supportsReuseCheck: Boolean? = null
+    private var reusedAddressesJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -82,6 +91,7 @@ class CoinListViewModel @Inject constructor(
                     getAllTags()
                     getAllCollections()
                     getSpendableAmount()
+                    getReusedAddresses()
                 }
             }
         }
@@ -93,6 +103,7 @@ class CoinListViewModel @Inject constructor(
                     getAllTags()
                     getAllCollections()
                     getSpendableAmount()
+                    getReusedAddresses()
                 }
         }
         getMiniscriptInfo()
@@ -104,6 +115,7 @@ class CoinListViewModel @Inject constructor(
         getAllTags()
         getAllCollections()
         getSpendableAmount()
+        getReusedAddresses()
         _state.update { it.copy(selectedCoins = emptySet(), mode = CoinListMode.NONE) }
     }
 
@@ -269,6 +281,8 @@ class CoinListViewModel @Inject constructor(
     private fun getMiniscriptInfo() {
         viewModelScope.launch {
             getWalletDetail2UseCase(walletId).onSuccess { wallet ->
+                supportsReuseCheck = supportsAddressReuseCheck(wallet.addressType, wallet.walletType, wallet.escrow)
+                getReusedAddresses()
                 if (wallet.miniscript.isNotEmpty()) {
                     getScriptNodeFromMiniscriptTemplateUseCase(wallet.miniscript).onSuccess { result ->
                         val warningInfo = analyzeMiniscriptForTimelocks(result.scriptNode)
@@ -281,7 +295,23 @@ class CoinListViewModel @Inject constructor(
                         state.copy(timelockInfo = null)
                     }
                 }
-            }
+            }.onFailure { Timber.e(it, "Failed to load wallet $walletId for the coin list") }
+        }
+    }
+
+    /**
+     * Same rule as the address-reuse banner (locked coins included), but the badge describes the
+     * coin, so it ignores the banner's Dismiss.
+     */
+    private fun getReusedAddresses() {
+        if (supportsReuseCheck != true) return
+        reusedAddressesJob?.cancel()
+        reusedAddressesJob = viewModelScope.launch {
+            getReusedAddressesUseCase(walletId).onSuccess { addresses ->
+                _state.update { state ->
+                    state.copy(reusedAddresses = addresses.mapTo(HashSet()) { it.address })
+                }
+            }.onFailure { Timber.e(it, "Failed to load reused addresses") }
         }
     }
 

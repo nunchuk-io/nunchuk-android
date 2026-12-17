@@ -45,6 +45,9 @@ import com.nunchuk.android.core.util.showError
 import com.nunchuk.android.core.util.showOrHideLoading
 import com.nunchuk.android.main.R
 import com.nunchuk.android.main.rollover.RollOverWalletViewModel
+import com.nunchuk.android.model.Amount
+import com.nunchuk.android.model.CoinCollection
+import com.nunchuk.android.model.CoinTag
 import com.nunchuk.android.nav.NunchukNavigator
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -183,13 +186,31 @@ private fun RollOverPreviewContent(
 private fun PreviewTransactionView(
     uiState: PreviewTransactionUi
 ) {
+    PreviewTransactionRow(
+        address = uiState.transaction.outputs.firstOrNull()?.first.orEmpty(),
+        amount = uiState.transaction.totalAmount,
+        fee = uiState.transaction.feeRate,
+        tags = uiState.tags,
+        collections = uiState.collections,
+    )
+}
+
+/** One transaction of a multi-transaction preview: destination, amount, coin tags and fee. */
+@Composable
+internal fun PreviewTransactionRow(
+    address: String,
+    amount: Amount,
+    fee: Amount,
+    tags: Map<Int, CoinTag> = emptyMap(),
+    collections: Map<Int, CoinCollection> = emptyMap(),
+) {
     Row(
         modifier = Modifier.padding(
             top = 24.dp,
         )
     ) {
         Text(
-            text = uiState.transaction.outputs.firstOrNull()?.first.orEmpty(),
+            text = address,
             style = NunchukTheme.typography.title,
             modifier = Modifier
                 .weight(1f, fill = true)
@@ -197,32 +218,32 @@ private fun PreviewTransactionView(
         )
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = uiState.transaction.totalAmount.pureBTC().getBTCAmount(),
+                text = amount.pureBTC().getBTCAmount(),
                 style = NunchukTheme.typography.title,
                 modifier = Modifier
             )
             Text(
-                text = uiState.transaction.totalAmount.pureBTC().getCurrencyAmount(),
+                text = amount.pureBTC().getCurrencyAmount(),
                 style = NunchukTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
     }
 
-    if (uiState.tags.isNotEmpty()) {
+    if (tags.isNotEmpty()) {
         CoinTagGroupView(
             modifier = Modifier.padding(top = 4.dp),
-            tagIds = uiState.tags.keys,
-            tags = uiState.tags,
+            tagIds = tags.keys,
+            tags = tags,
             onViewTagDetail = {}
         )
     }
 
-    if (uiState.collections.isNotEmpty()) {
+    if (collections.isNotEmpty()) {
         CoinCollectionGroupView(
             modifier = Modifier.padding(top = 4.dp),
-            collectionIds = uiState.collections.keys,
-            collections = uiState.collections,
+            collectionIds = collections.keys,
+            collections = collections,
             onViewCollectionDetail = {}
         )
     }
@@ -240,12 +261,12 @@ private fun PreviewTransactionView(
         )
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = uiState.transaction.feeRate.pureBTC().getBTCAmount(),
+                text = fee.pureBTC().getBTCAmount(),
                 style = NunchukTheme.typography.title,
                 modifier = Modifier
             )
             Text(
-                text = uiState.transaction.feeRate.pureBTC().getCurrencyAmount(),
+                text = fee.pureBTC().getCurrencyAmount(),
                 style = NunchukTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp)
             )

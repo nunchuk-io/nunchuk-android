@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.fragment.NavHostFragment
 import com.nunchuk.android.core.base.BaseActivity
 import com.nunchuk.android.core.push.PushEvent
+import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.util.flowObserver
 import com.nunchuk.android.core.util.toAmount
 import com.nunchuk.android.model.UnspentOutput
@@ -80,6 +81,7 @@ class CoinActivity : BaseActivity<ActivityNavigationBinding>() {
         private const val KEY_AMOUNT = "amount"
         private const val KEY_INPUT = "inputs"
         private const val KEY_OUTPUT = "output"
+        private const val KEY_REUSED_COIN_SCOPE = "reused_coin_scope"
 
         fun buildIntent(
             context: Context,
@@ -87,11 +89,13 @@ class CoinActivity : BaseActivity<ActivityNavigationBinding>() {
             txId: String = "",
             inputs: List<UnspentOutput> = emptyList(),
             amount: Double = 0.0,
+            reusedCoinScope: ReusedCoinScope? = null,
         ) = Intent(context, CoinActivity::class.java).apply {
             putExtra(KEY_WALLET_ID, walletId)
             putExtra(KEY_TX_ID, txId)
             putExtra(KEY_AMOUNT, amount.toAmount())
-            if (inputs.isNotEmpty()) {
+            putExtra(KEY_REUSED_COIN_SCOPE, reusedCoinScope)
+            if (inputs.isNotEmpty() || reusedCoinScope != null) {
                 putExtra(KEY_INPUT, inputs.toTypedArray())
                 putExtra(KEY_SCREEN, CoinScreen.SEARCH)
             } else {

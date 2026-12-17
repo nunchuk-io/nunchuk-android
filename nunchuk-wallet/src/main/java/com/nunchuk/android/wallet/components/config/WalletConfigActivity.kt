@@ -53,6 +53,8 @@ import com.nunchuk.android.core.wallet.WalletComposeBottomSheet
 import com.nunchuk.android.model.KeyPolicy
 import com.nunchuk.android.model.MembershipStage
 import com.nunchuk.android.model.byzantine.isFacilitatorAdmin
+import com.nunchuk.android.wallet.components.details.addressReuseResultMessage
+import com.nunchuk.android.usecase.addressreuse.supportsAddressReuseCheck
 import com.nunchuk.android.model.byzantine.isKeyHolderLimited
 import com.nunchuk.android.model.byzantine.isKeyHolderWithoutKeyHolderLimited
 import com.nunchuk.android.model.byzantine.isMasterOrAdmin
@@ -113,6 +115,13 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
                 } else {
                     NCToastMessage(this).showMessage(getString(R.string.nc_alias_removed))
                 }
+            }
+        }
+
+    private val addressReuseLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == RESULT_OK) {
+                addressReuseResultMessage(this, it.data)?.let { message -> NCToastMessage(this).showMessage(message) }
             }
         }
 
@@ -217,6 +226,11 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
             )
 
             SheetOptionType.TYPE_DELETE_WALLET -> handleDeleteWallet()
+            SheetOptionType.TYPE_CHECK_REUSED_ADDRESSES -> navigator.openAddressReuseScreen(
+                activityContext = this,
+                walletId = args.walletId,
+                launcher = addressReuseLauncher,
+            )
             SheetOptionType.TYPE_EXPORT_TO_COLD_CARD -> {
                 isColdCardExportFlow = true
                 showExportColdcardOptions()
@@ -808,6 +822,17 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
                         SheetOptionType.TYPE_ARCHIVE,
                         R.drawable.ic_archive_box,
                         R.string.nc_archive_wallet
+                    )
+                )
+            }
+
+            val wallet = viewModel.state.value.walletExtended.wallet
+            if (supportsAddressReuseCheck(wallet.addressType, wallet.walletType, wallet.escrow)) {
+                options.add(
+                    SheetOption(
+                        SheetOptionType.TYPE_CHECK_REUSED_ADDRESSES,
+                        R.drawable.ic_warning_outline,
+                        R.string.nc_check_for_reused_addresses,
                     )
                 )
             }

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.nunchuk.android.compose.coin.MODE_SELECT
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.model.CoinTag
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.wallet.R
@@ -44,6 +45,7 @@ import com.nunchuk.android.wallet.R
 fun ViewSelectedCoinList(
     modifier: Modifier = Modifier,
     allTags: Map<Int, CoinTag>,
+    reusedAddresses: Set<String> = emptySet(),
     selectedCoin: Set<UnspentOutput>,
     coins: List<UnspentOutput>,
     onSelectCoin: (output: UnspentOutput, isSelected: Boolean) -> Unit = { _, _ -> },
@@ -88,7 +90,8 @@ fun ViewSelectedCoinList(
                         tags = allTags,
                         mode = MODE_SELECT,
                         isSelected = selectedCoin.contains(coin),
-                        onSelectCoin = onSelectCoin
+                        onSelectCoin = onSelectCoin,
+                        isReused = coin.isOnReusedAddress(reusedAddresses),
                     )
                 }
             }

@@ -170,6 +170,17 @@ interface AppNavigator {
     )
 
     fun openReferralScreen(activityContext: Context, args: ReferralArgs)
+
+    /**
+     * Opens the reused-address list of a wallet. When the user dismisses the warning there, the
+     * activity finishes with RESULT_OK and [EXTRA_ADDRESS_REUSE_DISMISSED] = true; after "Move to
+     * separate addresses" it finishes with RESULT_OK and [EXTRA_ADDRESS_REUSE_CREATED_TX_COUNT].
+     */
+    fun openAddressReuseScreen(
+        activityContext: Context,
+        walletId: String,
+        launcher: ActivityResultLauncher<Intent>? = null,
+    )
     fun openFreeGroupWalletScreen(
         activityContext: Context,
         walletId: String? = null,
@@ -226,3 +237,12 @@ interface AppNavigator {
         args: ClaimTransactionArgs
     )
 }
+
+/** Result extra of [AppNavigator.openAddressReuseScreen]: the user dismissed the address-reuse warning. */
+const val EXTRA_ADDRESS_REUSE_DISMISSED = "extra_address_reuse_dismissed"
+
+/**
+ * Result extra of [AppNavigator.openAddressReuseScreen]: the number of transactions created by
+ * "Move to separate addresses".
+ */
+const val EXTRA_ADDRESS_REUSE_CREATED_TX_COUNT = "extra_address_reuse_created_tx_count"
