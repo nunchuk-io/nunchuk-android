@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -425,7 +426,7 @@ private fun CustomKeyAccountFragmentContent(
     onContinueClicked: (newIndex: Int) -> Unit = {},
     isReplaceKey: Boolean = false,
 ) {
-    var newIndex by remember(oldIndex) {
+    var newIndex by rememberSaveable(oldIndex) {
         mutableStateOf(if (oldIndex >= 0) "" else "0")
     }
     val formatOldIndex = if (oldIndex >= 0) oldIndex.toString() else ""

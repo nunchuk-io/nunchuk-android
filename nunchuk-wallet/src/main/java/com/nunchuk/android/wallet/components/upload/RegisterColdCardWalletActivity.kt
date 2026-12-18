@@ -105,6 +105,7 @@ class RegisterColdCardWalletActivity : BaseComposeActivity(), BottomSheetOptionL
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isWaitingForShareDismissal = savedInstanceState?.getBoolean(KEY_WAITING_FOR_SHARE_DISMISSAL) ?: false
         val isExportViaFile = intent.getBooleanExtra(EXTRA_IS_EXPORT_VIA_FILE, false)
 
         if (walletId.isEmpty()) {
@@ -253,7 +254,13 @@ class RegisterColdCardWalletActivity : BaseComposeActivity(), BottomSheetOptionL
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_WAITING_FOR_SHARE_DISMISSAL, isWaitingForShareDismissal)
+        super.onSaveInstanceState(outState)
+    }
+
     companion object {
+        private const val KEY_WAITING_FOR_SHARE_DISMISSAL = "KEY_WAITING_FOR_SHARE_DISMISSAL"
         const val EXTRA_IS_EXPORT_VIA_FILE = "is_export_via_file"
         const val EXTRA_WALLET_ID = "wallet_id"
         const val EXTRA_GROUP_ID = "group_id"

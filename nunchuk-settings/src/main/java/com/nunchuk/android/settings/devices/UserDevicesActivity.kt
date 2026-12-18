@@ -62,6 +62,14 @@ class UserDevicesActivity : BaseActivity<ActivityUserDevicesBinding>() {
         setupViews()
         setupDate()
         observeEvent()
+        supportFragmentManager.setFragmentResultListener(ModifyUserDeviceBottomSheet.REQUEST_KEY, this) { _, bundle ->
+            val device = ModifyUserDeviceBottomSheet.deviceFrom(bundle) ?: return@setFragmentResultListener
+            when (ModifyUserDeviceBottomSheet.optionFrom(bundle)) {
+                ModifyDeviceOption.MarkCompromise -> showConfirmDialogCompromise(device)
+                ModifyDeviceOption.SignOut -> showConfirmDialogSignOut(device)
+                null -> Unit
+            }
+        }
         MatrixEvenBus.instance.subscribe(matrixEventListener)
     }
 
@@ -127,17 +135,10 @@ class UserDevicesActivity : BaseActivity<ActivityUserDevicesBinding>() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.signOutAll.setOnClickListener { signOutAllDevices(viewModel.getCurrentDeviceList()) }
         adapter = UserDevicesAdapter { device ->
-            val bottomSheet = ModifyUserDeviceBottomSheet.show(
+            ModifyUserDeviceBottomSheet.show(
                 fragmentManager = supportFragmentManager,
-                deviceName = device.name.orEmpty()
+                device = device
             )
-            bottomSheet.listener = { option ->
-                when (option) {
-                    ModifyDeviceOption.MarkCompromise -> showConfirmDialogCompromise(device)
-                    ModifyDeviceOption.SignOut -> showConfirmDialogSignOut(device)
-                }
-            }
-
         }
         binding.rcUserDevices.layoutManager =
             LinearLayoutManager(this, RecyclerView.VERTICAL, false)

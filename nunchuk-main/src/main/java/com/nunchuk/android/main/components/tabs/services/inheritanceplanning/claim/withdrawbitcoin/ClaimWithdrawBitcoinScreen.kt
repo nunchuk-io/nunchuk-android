@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -173,8 +174,8 @@ private fun ClaimWithdrawBitcoinContent(
     onSweepOptionSelected: (Int) -> Unit = {},
     onViewReleaseSchedule: () -> Unit = {},
 ) {
-    val selectOption = remember { mutableIntStateOf(0) }
-    var customAmountValue by remember { mutableStateOf(TextFieldValue()) }
+    val selectOption = rememberSaveable { mutableIntStateOf(0) }
+    var customAmountValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
 
     NcScaffold(
         modifier = modifier

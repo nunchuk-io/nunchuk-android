@@ -27,12 +27,14 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import androidx.fragment.app.viewModels
 import com.nunchuk.android.contact.R
 import com.nunchuk.android.contact.components.add.AddContactsEvent.*
 import com.nunchuk.android.contact.databinding.BottomSheetAddContactsBinding
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.core.util.showOrHideLoading
+import com.nunchuk.android.nav.ContactNavigator
 import com.nunchuk.android.utils.EmailValidator
 import com.nunchuk.android.widget.NCToastMessage
 import com.nunchuk.android.widget.util.setOnEnterOrSpaceListener
@@ -41,7 +43,9 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class AddContactsBottomSheet : BaseBottomSheet<BottomSheetAddContactsBinding>() {
 
-    var listener: () -> Unit = {}
+    private fun listener() {
+        setFragmentResult(ContactNavigator.ADD_CONTACTS_DISMISSED_KEY, Bundle())
+    }
 
     private val viewModel: AddContactsViewModel by viewModels()
 

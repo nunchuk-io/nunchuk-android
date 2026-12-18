@@ -31,6 +31,7 @@ import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.util.getFileFromUri
 import com.nunchuk.android.core.util.orUnknownError
 import com.nunchuk.android.domain.di.IoDispatcher
+import com.nunchuk.android.main.membership.authentication.WalletAuthenticationEvent
 import com.nunchuk.android.model.CoinsGroup
 import com.nunchuk.android.model.ScriptNode
 import com.nunchuk.android.model.Transaction
@@ -78,6 +79,27 @@ internal class DummyTransactionDetailsViewModel @Inject constructor(
     private val walletId = args.walletId
     private val _state = MutableStateFlow(DummyTransactionState())
     val state = _state.asStateFlow()
+
+    /*
+     * Sheets and prompts the screen shows over its content. Kept here, not on the fragment, so an
+     * open sign sheet comes back after a configuration change and the signed PSBT it delivers
+     * still reaches the host. A non-null request shows that key type's sheet.
+     */
+    private val _openTrezorSuiteDeeplink = MutableStateFlow<String?>(null)
+    val openTrezorSuiteDeeplink = _openTrezorSuiteDeeplink.asStateFlow()
+    private val _hardwareSignRequest = MutableStateFlow<WalletAuthenticationEvent.RequestSignHardwareKey?>(null)
+    val hardwareSignRequest = _hardwareSignRequest.asStateFlow()
+
+    /**
+     * The airgap sign flow and the more menu open the same export/import bottom sheet, so remember
+     * which one did: the more menu never offers the NFC method because it has no target key.
+     */
+    var isAirgapSignFlowMenu = false
+
+    fun setOpenTrezorSuiteDeeplink(deeplink: String?) = _openTrezorSuiteDeeplink.update { deeplink }
+
+    fun setHardwareSignRequest(request: WalletAuthenticationEvent.RequestSignHardwareKey?) =
+        _hardwareSignRequest.update { request }
 
     private val _minscriptState = MutableStateFlow(TransactionMiniscriptUiState())
     val miniscriptState = _minscriptState.asStateFlow()

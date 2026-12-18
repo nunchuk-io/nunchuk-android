@@ -26,8 +26,15 @@ class MembershipViewModel @Inject constructor(
     private val getGroupUseCase: GetGroupUseCase,
     private val getWalletDetail2UseCase: GetWalletDetail2UseCase,
     private val getSupportedSignersUseCase: GetSupportedSignersUseCase,
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+    /** Local id of the wallet an on-chain replace/change-timelock flow replaces; empty otherwise. */
+    var onChainReplaceWalletId: String
+        get() = savedStateHandle.get<String>(KEY_ON_CHAIN_REPLACE_WALLET_ID).orEmpty()
+        set(value) {
+            savedStateHandle[KEY_ON_CHAIN_REPLACE_WALLET_ID] = value
+        }
+
     private val groupId = savedStateHandle.get<String>(MembershipFragment.EXTRA_GROUP_ID).orEmpty()
     private val walletId =
         savedStateHandle.get<String>(MembershipActivity.EXTRA_KEY_WALLET_ID).orEmpty()
@@ -75,3 +82,5 @@ data class MembershipState(
     val groupWalletType: GroupWalletType? = null,
     val supportedTypes: List<SupportedSigner> = emptyList()
 )
+
+private const val KEY_ON_CHAIN_REPLACE_WALLET_ID = "MembershipViewModel.KEY_ON_CHAIN_REPLACE_WALLET_ID"

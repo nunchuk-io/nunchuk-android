@@ -168,9 +168,11 @@ class RoomDetailFragment : BaseCameraFragment<FragmentRoomDetailBinding>(),
         savedInstanceState?.let {
             currentCaptureUri = it.parcelable(KEY_CURRENT_PHOTO_PATH)
             currentAction = it.getInt(KEY_CURRENT_ACTION)
+            handleRoomAction = it.getBoolean(KEY_HANDLED_ROOM_ACTION)
         }
 
         setupViews()
+        setupSelectMessageResultListener()
         observeEvent()
         viewModel.checkShowBannerNewChat()
     }
@@ -178,6 +180,7 @@ class RoomDetailFragment : BaseCameraFragment<FragmentRoomDetailBinding>(),
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putParcelable(KEY_CURRENT_PHOTO_PATH, currentCaptureUri)
         outState.putInt(KEY_CURRENT_ACTION, currentAction)
+        outState.putBoolean(KEY_HANDLED_ROOM_ACTION, handleRoomAction)
         super.onSaveInstanceState(outState)
     }
 
@@ -474,26 +477,36 @@ class RoomDetailFragment : BaseCameraFragment<FragmentRoomDetailBinding>(),
     }
 
     private fun showSelectMessageBottomSheet(message: Message, position: Int) {
-        val bottomSheet = EditPhotoUserBottomSheet.show(
-            fragmentManager = this.childFragmentManager
+        EditPhotoUserBottomSheet.show(
+            fragmentManager = this.childFragmentManager,
+            messageContent = message.content,
+            position = position,
         )
-        bottomSheet.listener = {
-            when (it) {
+    }
+
+    private fun setupSelectMessageResultListener() {
+        childFragmentManager.setFragmentResultListener(
+            EditPhotoUserBottomSheet.REQUEST_KEY,
+            viewLifecycleOwner
+        ) { _, bundle ->
+            when (EditPhotoUserBottomSheet.optionFrom(bundle)) {
                 SelectMessageOption.Select -> {
                     viewModel.applySelected(true)
                     adapter.updateSelectedPosition(
-                        selectedPosition = position,
+                        selectedPosition = bundle.getInt(EditPhotoUserBottomSheet.EXTRA_POSITION),
                     )
                 }
 
                 SelectMessageOption.Copy -> {
-                    copyMessageText(message.content)
+                    copyMessageText(bundle.getString(EditPhotoUserBottomSheet.EXTRA_MESSAGE_CONTENT).orEmpty())
                     viewModel.applySelected(true)
                 }
 
                 SelectMessageOption.Dismiss -> {
                     viewModel.applySelected(true)
                 }
+
+                null -> Unit
             }
         }
     }
@@ -570,6 +583,7 @@ class RoomDetailFragment : BaseCameraFragment<FragmentRoomDetailBinding>(),
     companion object {
         private const val KEY_CURRENT_PHOTO_PATH = "_a"
         private const val KEY_CURRENT_ACTION = "_b"
+        private const val KEY_HANDLED_ROOM_ACTION = "_c"
     }
 }
 

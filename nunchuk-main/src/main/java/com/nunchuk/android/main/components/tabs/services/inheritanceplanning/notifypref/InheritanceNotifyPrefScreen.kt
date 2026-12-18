@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -96,7 +97,7 @@ fun InheritanceNotifyPrefScreen(
     val remainTime by viewModel.remainTime.collectAsStateWithLifecycle()
     val inheritanceState by inheritanceViewModel.state.collectAsStateWithLifecycle()
 
-    var inputText by remember { mutableStateOf("") }
+    var inputText by rememberSaveable { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
     var isEmptyError by remember { mutableStateOf(false) }
 

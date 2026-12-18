@@ -148,6 +148,28 @@ internal class SignerInfoViewModel @Inject constructor(
     private val _event = MutableSharedFlow<SignerInfoEvent>()
     val event = _event.asSharedFlow()
 
+    /*
+     * Sheets and prompts the screen shows over its content. Kept here, not on the activity, so
+     * an open sheet (and the health check it is running) comes back after a configuration change.
+     * A non-null signer shows that key type's health-check sheet; only one can be up at a time.
+     */
+    private val _openTrezorSuiteDeeplink = MutableStateFlow<String?>(null)
+    val openTrezorSuiteDeeplink = _openTrezorSuiteDeeplink.asStateFlow()
+    private val _ledgerHealthCheckSigner = MutableStateFlow<SingleSigner?>(null)
+    val ledgerHealthCheckSigner = _ledgerHealthCheckSigner.asStateFlow()
+    private val _bitBoxHealthCheckSigner = MutableStateFlow<SingleSigner?>(null)
+    val bitBoxHealthCheckSigner = _bitBoxHealthCheckSigner.asStateFlow()
+    private val _showWallets = MutableStateFlow(false)
+    val showWallets = _showWallets.asStateFlow()
+
+    fun setOpenTrezorSuiteDeeplink(deeplink: String?) = _openTrezorSuiteDeeplink.update { deeplink }
+
+    fun setLedgerHealthCheckSigner(signer: SingleSigner?) = _ledgerHealthCheckSigner.update { signer }
+
+    fun setBitBoxHealthCheckSigner(signer: SingleSigner?) = _bitBoxHealthCheckSigner.update { signer }
+
+    fun setShowWallets(show: Boolean) = _showWallets.update { show }
+
     private var lastHandledTrezorCallback: String = ""
 
     private fun getState() = _state.value

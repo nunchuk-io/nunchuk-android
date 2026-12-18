@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -43,7 +44,7 @@ fun NcTimeZoneSelectDialog(
     onDismissRequest: () -> Unit,
     onTimeZoneSelected: (SimpleTimeZone) -> Unit,
 ) {
-    var search by remember { mutableStateOf(TextFieldValue("")) }
+    var search by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     var timeZones by remember { mutableStateOf<List<SimpleTimeZone>>(emptyList()) }
     var filteredTimeZones by remember { mutableStateOf<List<SimpleTimeZone>>(emptyList()) }
 

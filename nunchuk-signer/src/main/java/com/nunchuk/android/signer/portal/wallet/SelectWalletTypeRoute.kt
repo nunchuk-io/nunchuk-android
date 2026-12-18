@@ -59,7 +59,7 @@ fun SelectWalletTypeScreen(
 ) {
     var isSingleSig by rememberSaveable { mutableStateOf(true) }
     var isCustomize by rememberSaveable { mutableStateOf(false) }
-    var addressType by remember { mutableStateOf(AddressType.NATIVE_SEGWIT) }
+    var addressType by rememberSaveable { mutableStateOf(AddressType.NATIVE_SEGWIT) }
     NcScaffold(
         modifier = modifier.navigationBarsPadding(),
         topBar = {

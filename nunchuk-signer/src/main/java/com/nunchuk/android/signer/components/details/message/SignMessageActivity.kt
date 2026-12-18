@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -121,6 +122,14 @@ class SignMessageActivity : BaseComposeNfcActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Keep an open Trezor / Ledger / BitBox prompt across recreation (rotation, fold, resize).
+        savedInstanceState?.let { saved ->
+            openTrezorSuiteDeeplink = saved.getString(KEY_TREZOR_DEEPLINK)
+            ledgerSignMessage = saved.getString(KEY_LEDGER_MESSAGE)
+            val bitBoxMessage = saved.getString(KEY_BITBOX_MESSAGE)
+            val bitBoxPath = saved.getString(KEY_BITBOX_PATH)
+            if (bitBoxMessage != null && bitBoxPath != null) bitBoxSignMessage = bitBoxMessage to bitBoxPath
+        }
         enableEdgeToEdge()
         observeEvents()
         setContent {
@@ -189,6 +198,14 @@ class SignMessageActivity : BaseComposeNfcActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_TREZOR_DEEPLINK, openTrezorSuiteDeeplink)
+        outState.putString(KEY_LEDGER_MESSAGE, ledgerSignMessage)
+        outState.putString(KEY_BITBOX_MESSAGE, bitBoxSignMessage?.first)
+        outState.putString(KEY_BITBOX_PATH, bitBoxSignMessage?.second)
     }
 
     override fun shareFile() {
@@ -306,10 +323,10 @@ private fun SignMessageContent(
     onResetSignature: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
-    var message by remember {
+    var message by rememberSaveable {
         mutableStateOf("")
     }
-    var path by remember(defaultPath) {
+    var path by rememberSaveable(defaultPath) {
         mutableStateOf(defaultPath)
     }
 
@@ -509,3 +526,8 @@ fun SignMessageContentPreview() {
         )
     )
 }
+
+private const val KEY_TREZOR_DEEPLINK = "sign_message_trezor_deeplink"
+private const val KEY_LEDGER_MESSAGE = "sign_message_ledger_message"
+private const val KEY_BITBOX_MESSAGE = "sign_message_bitbox_message"
+private const val KEY_BITBOX_PATH = "sign_message_bitbox_path"

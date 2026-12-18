@@ -97,6 +97,37 @@ internal class AccountFragment : BaseCameraFragment<FragmentAccountBinding>() {
         setupViews()
         setupData()
         observeEvent()
+        setupSheetResultListeners()
+    }
+
+    private fun setupSheetResultListeners() {
+        childFragmentManager.setFragmentResultListener(EditPhotoUserBottomSheet.REQUEST_KEY, viewLifecycleOwner) { _, bundle ->
+            when (EditPhotoUserBottomSheet.optionFrom(bundle)) {
+                EditPhotoOption.SelectAlbum -> {
+                    openAlbum()
+                }
+
+                EditPhotoOption.TakePhoto -> {
+                    requestCameraPermissionOrExecuteAction()
+                }
+
+                EditPhotoOption.RemovePhoto -> {
+                    removePhoto()
+                }
+
+                null -> Unit
+            }
+        }
+        childFragmentManager.setFragmentResultListener(EditNameUserBottomSheet.REQUEST_KEY, viewLifecycleOwner) { _, bundle ->
+            val option = EditNameUserBottomSheet.optionFrom(bundle)
+            if (option is EditNameUserOption.Save) {
+                val avatarUrl = viewModel.getCurrentAccountInfo().avatarUrl
+                viewModel.updateUserProfile(
+                    name = option.name,
+                    avatarUrl = if (avatarUrl?.isNotEmpty().orFalse()) avatarUrl else null
+                )
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -179,25 +210,10 @@ internal class AccountFragment : BaseCameraFragment<FragmentAccountBinding>() {
     }
 
     private fun changeAvatar() {
-        val bottomSheet = EditPhotoUserBottomSheet.show(
+        EditPhotoUserBottomSheet.show(
             fragmentManager = childFragmentManager,
             viewModel.getCurrentAccountInfo().avatarUrl.isNullOrEmpty().not()
         )
-        bottomSheet.listener = {
-            when (it) {
-                EditPhotoOption.SelectAlbum -> {
-                    openAlbum()
-                }
-
-                EditPhotoOption.TakePhoto -> {
-                    requestCameraPermissionOrExecuteAction()
-                }
-
-                EditPhotoOption.RemovePhoto -> {
-                    removePhoto()
-                }
-            }
-        }
     }
 
     override fun onCameraPermissionGranted(fromUser: Boolean) {
@@ -212,20 +228,10 @@ internal class AccountFragment : BaseCameraFragment<FragmentAccountBinding>() {
     }
 
     private fun editName() {
-        val bottomSheet = EditNameUserBottomSheet.show(
+        EditNameUserBottomSheet.show(
             name = viewModel.getCurrentAccountInfo().name,
             fragmentManager = childFragmentManager
         )
-
-        bottomSheet.listener = {
-            if (it is EditNameUserOption.Save) {
-                val avatarUrl = viewModel.getCurrentAccountInfo().avatarUrl
-                viewModel.updateUserProfile(
-                    name = it.name,
-                    avatarUrl = if (avatarUrl?.isNotEmpty().orFalse()) avatarUrl else null
-                )
-            }
-        }
     }
 
     private fun handleEvent(event: AccountEvent) {

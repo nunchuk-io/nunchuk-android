@@ -112,7 +112,7 @@ private fun ClaimTransactionScreen(
     val hardwareSignRequest by viewModel.hardwareSignRequest.collectAsStateWithLifecycle()
     val trezorSuiteDeeplink by viewModel.trezorSuiteDeeplink.collectAsStateWithLifecycle()
     var exportImportMethod by remember { mutableStateOf<SigningMethod.ExportImport?>(null) }
-    var showSigningOptions by remember { mutableStateOf(false) }
+    var showSigningOptions by rememberSaveable { mutableStateOf(false) }
     /** Keep the pending filename across recreation while storage permission is requested (Android 9 and below). */
     var pendingFileName by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }

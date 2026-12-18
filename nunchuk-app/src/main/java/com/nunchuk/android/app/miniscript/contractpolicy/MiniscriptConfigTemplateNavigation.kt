@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -204,9 +205,9 @@ fun MiniscriptConfigTemplateScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onContinueClick: (m: Int, n: Int, newM: Int, newN: Int, timelockData: TimelockData, reuseSigner: Boolean) -> Unit = { _, _, _, _, _, _ -> }
 ) {
-    var showEditPolicyBottomSheet by remember { mutableStateOf(false) }
-    var showEditTimelockBottomSheet by remember { mutableStateOf(false) }
-    var timelockData by remember {
+    var showEditPolicyBottomSheet by rememberSaveable { mutableStateOf(false) }
+    var showEditTimelockBottomSheet by rememberSaveable { mutableStateOf(false) }
+    var timelockData by rememberSaveable {
         mutableStateOf(
             TimelockData(
                 timelockType = MiniscriptTimelockType.ABSOLUTE,
@@ -295,15 +296,18 @@ fun MiniscriptConfigTemplateScreen(
         }
     }
 
-    var m by remember { mutableIntStateOf(2) }
-    var n by remember { mutableIntStateOf(3) }
-    var newM by remember { mutableIntStateOf(3) }
-    var newN by remember { mutableIntStateOf(3) }
+    var m by rememberSaveable { mutableIntStateOf(2) }
+    var n by rememberSaveable { mutableIntStateOf(3) }
+    var newM by rememberSaveable { mutableIntStateOf(3) }
+    var newN by rememberSaveable { mutableIntStateOf(3) }
 
-    var editingInitialPolicy by remember { mutableStateOf(true) }
+    var editingInitialPolicy by rememberSaveable { mutableStateOf(true) }
 
-    // Set default values based on multisignType
+    // Set default values based on multisignType, once per type: values restored after recreation stay.
+    var defaultsAppliedFor by rememberSaveable { mutableStateOf<MultisignType?>(null) }
     LaunchedEffect(multisignType) {
+        if (defaultsAppliedFor == multisignType) return@LaunchedEffect
+        defaultsAppliedFor = multisignType
         when (multisignType) {
             MultisignType.FLEXIBLE -> {
                 m = 2
@@ -345,7 +349,7 @@ fun MiniscriptConfigTemplateScreen(
         else -> ""
     }
 
-    val reuseSigner = remember { mutableStateOf(false) }
+    val reuseSigner = rememberSaveable { mutableStateOf(false) }
 
     NunchukTheme {
         Scaffold(

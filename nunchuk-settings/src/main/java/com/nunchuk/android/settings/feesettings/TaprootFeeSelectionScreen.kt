@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,14 +49,14 @@ fun TaprootFeeSelectionContent(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackState = remember { SnackbarHostState() }
-    var automaticFeeEnabled by remember(state.automaticFee) {
+    var automaticFeeEnabled by rememberSaveable(state.automaticFee) {
         mutableStateOf(state.automaticFee)
     }
 
-    var taprootPercentage by remember(state.taprootPercentage) {
+    var taprootPercentage by rememberSaveable(state.taprootPercentage) {
         mutableStateOf(state.taprootPercentage)
     }
-    var taprootAmount by remember(state.taprootAmount) {
+    var taprootAmount by rememberSaveable(state.taprootAmount) {
         mutableStateOf(state.taprootAmount)
     }
 

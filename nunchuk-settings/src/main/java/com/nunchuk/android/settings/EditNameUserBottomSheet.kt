@@ -25,12 +25,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.settings.databinding.BottomSheetEditNameBinding
 
 class EditNameUserBottomSheet : BaseBottomSheet<BottomSheetEditNameBinding>() {
-
-    var listener: (EditNameUserOption) -> Unit = {}
 
     private val userName: String
         get() = arguments?.getString(ARG_NAME).orEmpty()
@@ -64,13 +63,18 @@ class EditNameUserBottomSheet : BaseBottomSheet<BottomSheetEditNameBinding>() {
     }
 
     private fun save() {
-        listener(EditNameUserOption.Save(binding.edtName.text.toString().trim()))
+        setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_NAME to binding.edtName.text.toString().trim()))
         dismiss()
     }
 
     companion object {
         private const val TAG = "EditNameUserBottomSheet"
         const val ARG_NAME = "ARG_NAME"
+        const val REQUEST_KEY = "EditNameUserBottomSheet"
+        private const val EXTRA_NAME = "EXTRA_NAME"
+
+        fun optionFrom(bundle: Bundle): EditNameUserOption? =
+            bundle.getString(EXTRA_NAME)?.let(EditNameUserOption::Save)
         fun show(name: String, fragmentManager: FragmentManager) = EditNameUserBottomSheet().apply {
             arguments = bundleOf(
                 ARG_NAME to name

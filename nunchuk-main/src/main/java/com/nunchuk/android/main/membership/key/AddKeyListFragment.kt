@@ -151,7 +151,11 @@ class AddKeyListFragment : MembershipFragment(), BottomSheetOptionListener {
 
     private val viewModel by activityViewModels<AddKeyListViewModel>()
 
-    private var selectedSignerTag: SignerTag? = null
+    private var selectedSignerTag: SignerTag?
+        get() = viewModel.selectedSignerTag
+        set(value) {
+            viewModel.selectedSignerTag = value
+        }
 
     private val membershipGroupId: String get() = (activity as MembershipActivity).groupId
     private val membershipWalletId: String get() = (activity as MembershipActivity).walletId
@@ -261,7 +265,11 @@ class AddKeyListFragment : MembershipFragment(), BottomSheetOptionListener {
         }
 
     /** Set while a key type picked for a new key runs its branch; see [keyTypePickerLauncher]. */
-    private var skipExistingKeyOffer = false
+    private var skipExistingKeyOffer: Boolean
+        get() = viewModel.skipExistingKeyOffer
+        set(value) {
+            viewModel.skipExistingKeyOffer = value
+        }
 
     /**
      * The off-chain inheritance key type picker, preceded by the inheritance intro and the

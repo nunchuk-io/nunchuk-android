@@ -44,7 +44,13 @@ class InheritanceNoteViewModel @Inject constructor(
     private val _state = MutableStateFlow(InheritanceNoteState())
     val state = _state.asStateFlow()
 
+    // The ViewModel outlives activity recreation (rotation, fold, resize); run init only once so
+    // it does not refetch, re-post or overwrite what the user already changed.
+    private var initialized = false
+
     fun init(param: InheritancePlanningParam.SetupOrReview, isUpdateRequest: Boolean) {
+        if (initialized) return
+        initialized = true
         _state.update {
             it.copy(
                 beneficiaryAllocations = param.beneficiaryAllocations,

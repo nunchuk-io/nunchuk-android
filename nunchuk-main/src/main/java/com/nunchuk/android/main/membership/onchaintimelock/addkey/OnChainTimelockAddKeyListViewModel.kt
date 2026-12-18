@@ -137,6 +137,19 @@ class OnChainTimelockAddKeyListViewModel @Inject constructor(
     private val draftKeySlotHolder: DraftKeySlotHolder,
     private val satochipAccountReader: SatochipAccountReader,
 ) : ViewModel() {
+
+    /** Tag of the key type being added; outlives the host recreating while the device flow is open. */
+    var selectedSignerTag: SignerTag?
+        get() = savedStateHandle.get<SignerTag>(KEY_SELECTED_SIGNER_TAG)
+        set(value) {
+            savedStateHandle[KEY_SELECTED_SIGNER_TAG] = value
+        }
+
+    /** The card whose key is being added (not Parcelable; kept here so it survives the host recreating). */
+    var currentKeyData: AddKeyOnChainData? = null
+
+    /** Draft-slot options of the card being added, see [currentKeyData]. */
+    var currentDraftOptions: DraftAddOptions? = null
     private val _state = MutableStateFlow(AddKeyListState())
     val state = _state.asStateFlow()
     private val _event = MutableSharedFlow<AddKeyListEvent>()
@@ -1769,3 +1782,5 @@ data class AddKeyListState(
             }
         }
 }
+
+private const val KEY_SELECTED_SIGNER_TAG = "OnChainTimelockAddKeyListViewModel.KEY_SELECTED_SIGNER_TAG"

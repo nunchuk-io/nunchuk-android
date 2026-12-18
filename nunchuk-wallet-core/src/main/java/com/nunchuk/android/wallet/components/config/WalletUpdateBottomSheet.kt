@@ -25,15 +25,15 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.wallet.core.databinding.DialogUpdateWalletBottomSheetBinding
 import com.nunchuk.android.widget.util.addTextChangedCallback
 
 class WalletUpdateBottomSheet : BaseBottomSheet<DialogUpdateWalletBottomSheetBinding>() {
-
-    private lateinit var listener: (String) -> Unit
 
     private val args: WalletUpdateBottomSheetArgs by lazy {
         WalletUpdateBottomSheetArgs.deserializeFrom(
@@ -70,7 +70,7 @@ class WalletUpdateBottomSheet : BaseBottomSheet<DialogUpdateWalletBottomSheetBin
     private fun onSaveClicked() {
         val newWalletName = binding.editWalletName.text?.trim()?.toString().orEmpty()
         if (newWalletName != args.walletName) {
-            listener(newWalletName)
+            setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_WALLET_NAME to newWalletName))
         }
         dismiss()
     }
@@ -79,12 +79,10 @@ class WalletUpdateBottomSheet : BaseBottomSheet<DialogUpdateWalletBottomSheetBin
         dismiss()
     }
 
-    fun setListener(listener: (String) -> Unit) {
-        this.listener = listener
-    }
-
     companion object {
         private const val TAG = "UpdateSignerBottomSheet"
+        const val REQUEST_KEY = "WalletUpdateBottomSheet"
+        const val EXTRA_WALLET_NAME = "EXTRA_WALLET_NAME"
 
         private fun newInstance(signerName: String) = WalletUpdateBottomSheet().apply {
             arguments = WalletUpdateBottomSheetArgs(signerName).buildBundle()

@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -46,6 +47,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.fragment.navArgs
+import com.nunchuk.android.compose.CalendarSaver
 import com.nunchuk.android.compose.HighlightMessageType
 import com.nunchuk.android.compose.NcDatePickerDialog
 import com.nunchuk.android.compose.NcHighlightText
@@ -209,14 +211,14 @@ private fun OnChainSetUpTimelockContent(
     onConfirmBlockBasedTimelock: () -> Unit = {},
     onDismissBlockBasedTimelockDialog: () -> Unit = {},
 ) {
-    var selectedTimeZone by remember {
+    var selectedTimeZone by rememberSaveable {
         mutableStateOf(
             timelockExtra?.timezone?.toTimeZoneDetail()
                 ?: JavaTimeZone.getDefault().id.toTimeZoneDetail() ?: TimeZoneDetail()
         )
     }
 
-    var selectedDate by remember {
+    var selectedDate by rememberSaveable(stateSaver = CalendarSaver) {
         mutableStateOf(
             if (timelockExtra != null && timelockExtra.value > 0) {
                 Calendar.getInstance(JavaTimeZone.getTimeZone(selectedTimeZone.id)).apply {

@@ -26,12 +26,11 @@ import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.settings.databinding.BottomSheetEditUserPhotoBinding
 
 internal class EditPhotoUserBottomSheet : BaseBottomSheet<BottomSheetEditUserPhotoBinding>() {
-
-    lateinit var listener: (EditPhotoOption) -> Unit
 
     override fun initializeBinding(inflater: LayoutInflater, container: ViewGroup?): BottomSheetEditUserPhotoBinding {
         return BottomSheetEditUserPhotoBinding.inflate(inflater, container, false)
@@ -51,13 +50,30 @@ internal class EditPhotoUserBottomSheet : BaseBottomSheet<BottomSheetEditUserPho
     }
 
     private fun onSaveClicked(option: EditPhotoOption) {
-        listener(option)
+        val optionKey = when (option) {
+            EditPhotoOption.SelectAlbum -> OPTION_SELECT_ALBUM
+            EditPhotoOption.TakePhoto -> OPTION_TAKE_PHOTO
+            EditPhotoOption.RemovePhoto -> OPTION_REMOVE_PHOTO
+        }
+        setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_OPTION to optionKey))
         dismiss()
     }
 
     companion object {
         private const val TAG = "WalletUpdateBottomSheet"
         private const val EXTRA_HAS_AVATAR = "_a"
+        const val REQUEST_KEY = "EditPhotoUserBottomSheet"
+        private const val EXTRA_OPTION = "EXTRA_OPTION"
+        private const val OPTION_SELECT_ALBUM = "SELECT_ALBUM"
+        private const val OPTION_TAKE_PHOTO = "TAKE_PHOTO"
+        private const val OPTION_REMOVE_PHOTO = "REMOVE_PHOTO"
+
+        fun optionFrom(bundle: Bundle): EditPhotoOption? = when (bundle.getString(EXTRA_OPTION)) {
+            OPTION_SELECT_ALBUM -> EditPhotoOption.SelectAlbum
+            OPTION_TAKE_PHOTO -> EditPhotoOption.TakePhoto
+            OPTION_REMOVE_PHOTO -> EditPhotoOption.RemovePhoto
+            else -> null
+        }
 
         fun show(fragmentManager: FragmentManager, hasAvatar: Boolean): EditPhotoUserBottomSheet {
             return EditPhotoUserBottomSheet().apply {

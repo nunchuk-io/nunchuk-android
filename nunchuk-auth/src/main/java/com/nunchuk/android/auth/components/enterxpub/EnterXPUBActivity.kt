@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -87,7 +88,7 @@ class EnterXPUBActivity : BaseComposeActivity() {
         onContinueClick: (data: String) -> Unit = { }
     ) {
         val focusRequester = remember { FocusRequester() }
-        var inputXPUB by remember { mutableStateOf("") }
+        var inputXPUB by rememberSaveable { mutableStateOf("") }
 
         LaunchedEffect(Unit) {
             delay(100)

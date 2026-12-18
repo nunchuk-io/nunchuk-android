@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -65,7 +66,7 @@ fun SelectSetupSeedPhraseScreen(
     openSelectNumberOfWords: (SeedPhraseType) -> Unit = {},
     openSetPassphraseScreen: (String, Int) -> Unit = { _, _ -> },
 ) {
-    var selectedType by remember { mutableStateOf(SeedPhraseType.ON_PORTAL) }
+    var selectedType by rememberSaveable { mutableStateOf(SeedPhraseType.ON_PORTAL) }
     val context = LocalContext.current
 
     val importSeedLauncher = rememberLauncherForActivityResult(

@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -63,7 +64,7 @@ fun SetAliasScreen(
     onSaveAlias: (String) -> Unit = {},
     onRemoveAlias: () -> Unit = {},
 ) {
-    var alias by remember(uiState.alias) { mutableStateOf(uiState.alias) }
+    var alias by rememberSaveable(uiState.alias) { mutableStateOf(uiState.alias) }
     var showRemoveAliasDialog by remember { mutableStateOf(false) }
     NunchukTheme {
         Scaffold(

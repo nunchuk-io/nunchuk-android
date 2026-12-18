@@ -24,8 +24,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -77,15 +75,11 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
 
     private val viewModel: UnusedAddressViewModel by viewModels()
 
-    private var currentPage = 0
-    private var openTrezorSuiteDeeplink: String? by mutableStateOf(null)
-
-    /**
-     * Address being shown on an in-app hardware device; non-null while that key type's verify
-     * sheet is up. One field each because the sheets drive their own transport.
-     */
-    private var ledgerVerifyAddress: String? by mutableStateOf(null)
-    private var bitBoxVerifyAddress: String? by mutableStateOf(null)
+    private var currentPage: Int
+        get() = viewModel.currentPage
+        set(value) {
+            viewModel.currentPage = value
+        }
 
     @Inject
     lateinit var trezorCallbackHolder: TrezorCallbackHolder
@@ -99,6 +93,10 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
 
             setContent {
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                // Held by the ViewModel so an open verify sheet survives a configuration change.
+                val openTrezorSuiteDeeplink by viewModel.openTrezorSuiteDeeplink.collectAsStateWithLifecycle()
+                val ledgerVerifyAddress by viewModel.ledgerVerifyAddress.collectAsStateWithLifecycle()
+                val bitBoxVerifyAddress by viewModel.bitBoxVerifyAddress.collectAsStateWithLifecycle()
 
                 NunchukTheme {
                     UnusedAddressContent(
@@ -122,10 +120,10 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
                             isPositiveButtonWrapContent = true,
                             onPositiveClick = {
                                 openTrezorSuiteDeeplink?.let(requireActivity()::openTrezorSuiteLink)
-                                openTrezorSuiteDeeplink = null
+                                viewModel.setOpenTrezorSuiteDeeplink(null)
                             },
                             onDismiss = {
-                                openTrezorSuiteDeeplink = null
+                                viewModel.setOpenTrezorSuiteDeeplink(null)
                             }
                         )
                     }
@@ -134,7 +132,7 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
                         LedgerVerifyAddressSheet(
                             walletId = args.walletId,
                             address = address,
-                            onDismiss = { ledgerVerifyAddress = null },
+                            onDismiss = { viewModel.setLedgerVerifyAddress(null) },
                             onResult = ::showAddressVerificationResult,
                         )
                     }
@@ -143,7 +141,7 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
                         BitBoxVerifyAddressSheet(
                             walletId = args.walletId,
                             address = address,
-                            onDismiss = { bitBoxVerifyAddress = null },
+                            onDismiss = { viewModel.setBitBoxVerifyAddress(null) },
                             onResult = ::showAddressVerificationResult,
                         )
                     }
@@ -175,7 +173,7 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
                 }
 
                 is UnusedAddressEvent.ShowOpenTrezorSuiteConfirmationEvent -> {
-                    openTrezorSuiteDeeplink = event.deeplink
+                    viewModel.setOpenTrezorSuiteDeeplink(event.deeplink)
                 }
 
                 is UnusedAddressEvent.VerifyAddressErrorEvent -> {
@@ -327,8 +325,8 @@ internal class UnusedAddressFragment : BaseFragment<ViewBinding>(),
                         when (option.id) {
                             SignerTag.TREZOR.name -> verifyAddressByTrezor(address)
                             // The sheet resolves the address index itself, on the device session.
-                            SignerTag.LEDGER.name -> ledgerVerifyAddress = address
-                            SignerTag.BITBOX.name -> bitBoxVerifyAddress = address
+                            SignerTag.LEDGER.name -> viewModel.setLedgerVerifyAddress(address)
+                            SignerTag.BITBOX.name -> viewModel.setBitBoxVerifyAddress(address)
                             else -> {
                                 val index = viewModel.getAddressIndex(address)
                                 if (index != -1) {

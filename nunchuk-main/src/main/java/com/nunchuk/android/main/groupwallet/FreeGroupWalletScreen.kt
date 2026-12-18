@@ -264,10 +264,10 @@ fun FreeGroupWalletScreen(
     var duplicateSignerData by rememberSaveable { mutableStateOf<DuplicateSignerData?>(null) }
 
     // Timelock change (replace flow) state
-    var showTimelockBottomSheet by remember { mutableStateOf(false) }
-    var selectedTimelockNode by remember { mutableStateOf<ScriptNode?>(null) }
+    var showTimelockBottomSheet by rememberSaveable { mutableStateOf(false) }
+    var selectedTimelockNode by rememberSaveable { mutableStateOf<ScriptNode?>(null) }
     var showRemoveTimelockConfirmation by rememberSaveable { mutableStateOf(false) }
-    var timelockNodeToRemove by remember { mutableStateOf<ScriptNode?>(null) }
+    var timelockNodeToRemove by rememberSaveable { mutableStateOf<ScriptNode?>(null) }
 
     val isInReplace = state.isInReplaceMode
     val isButtonEnabled = if (state.group != null) {

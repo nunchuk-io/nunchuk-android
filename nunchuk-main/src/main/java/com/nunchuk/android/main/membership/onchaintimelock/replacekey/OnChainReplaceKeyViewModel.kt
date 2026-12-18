@@ -123,6 +123,16 @@ class OnChainReplaceKeysViewModel @Inject constructor(
     private val satochipAccountReader: SatochipAccountReader,
     private val onChainVerifyKeyResolver: OnChainVerifyKeyResolver,
 ) : ViewModel() {
+
+    /** Tag of the key type being added; outlives the host recreating while the device flow is open. */
+    var selectedSignerTag: SignerTag?
+        get() = savedStateHandle.get<SignerTag>(KEY_SELECTED_SIGNER_TAG)
+        set(value) {
+            savedStateHandle[KEY_SELECTED_SIGNER_TAG] = value
+        }
+
+    /** The card whose key is being replaced (not Parcelable; kept here so it survives the host recreating). */
+    var currentKeyData: AddReplaceKeyOnChainData? = null
     private val args = ReplaceKeysFragmentArgs.fromSavedStateHandle(savedStateHandle)
     private val _uiState =
         MutableStateFlow(OnChainReplaceKeysUiState())
@@ -1355,3 +1365,5 @@ data class OnChainReplaceKeysUiState(
     val isRefreshing: Boolean = false,
     val missingBackupKeys: List<AddReplaceKeyOnChainData> = emptyList()
 )
+
+private const val KEY_SELECTED_SIGNER_TAG = "OnChainReplaceKeyViewModel.KEY_SELECTED_SIGNER_TAG"

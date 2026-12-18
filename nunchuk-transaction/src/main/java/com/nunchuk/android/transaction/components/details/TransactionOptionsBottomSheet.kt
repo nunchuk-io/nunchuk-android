@@ -23,8 +23,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.arch.args.FragmentArgs
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.core.util.getBooleanValue
@@ -53,7 +55,9 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class TransactionOptionsBottomSheet : BaseBottomSheet<DialogTransactionSignBottomSheetBinding>() {
 
-    private lateinit var listener: (TransactionOption) -> Unit
+    private fun listener(option: TransactionOption) {
+        setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_OPTION to option.name))
+    }
 
     private val args: TransactionOptionsArgs by lazy {
         TransactionOptionsArgs.deserializeFrom(
@@ -155,12 +159,10 @@ class TransactionOptionsBottomSheet : BaseBottomSheet<DialogTransactionSignBotto
         }
     }
 
-    fun setListener(listener: (TransactionOption) -> Unit) {
-        this.listener = listener
-    }
-
     companion object {
         private const val TAG = "TransactionOptionsBottomSheet"
+        const val REQUEST_KEY = "TransactionOptionsBottomSheet"
+        const val EXTRA_OPTION = "EXTRA_OPTION"
 
         fun show(
             fragmentManager: FragmentManager,

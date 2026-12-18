@@ -101,7 +101,11 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
 
     private val args: AddByzantineKeyListFragmentArgs by navArgs()
 
-    private var selectedSignerTag: SignerTag? = null
+    private var selectedSignerTag: SignerTag?
+        get() = viewModel.selectedSignerTag
+        set(value) {
+            viewModel.selectedSignerTag = value
+        }
 
 
     private val membershipWalletId: String get() = (activity as MembershipActivity).walletId
@@ -184,7 +188,11 @@ class AddByzantineKeyListFragment : MembershipFragment(), BottomSheetOptionListe
         }
 
     /** Set while a key type picked for a new key runs its branch; see [keyTypePickerLauncher]. */
-    private var skipExistingKeyOffer = false
+    private var skipExistingKeyOffer: Boolean
+        get() = viewModel.skipExistingKeyOffer
+        set(value) {
+            viewModel.skipExistingKeyOffer = value
+        }
 
     /** An existing key picked for the slot, from the key picker or from the reuse sheet. */
     private fun onExistingSignerSelected(signer: SignerModel) {

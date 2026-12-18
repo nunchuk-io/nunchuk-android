@@ -41,8 +41,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -99,14 +97,6 @@ class CheckSignMessageFragment : Fragment() {
     private val walletAuthenticationViewModel: WalletAuthenticationViewModel by activityViewModels()
     private val nfcViewModel: NfcViewModel by activityViewModels()
 
-    /**
-     * In-app hardware key + dummy tx PSBT the user tapped "Sign" for; non-null shows that key
-     * type's sheet.
-     */
-    private var hardwareSignRequest: WalletAuthenticationEvent.RequestSignHardwareKey? by mutableStateOf(
-        null
-    )
-
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?,
     ): View {
@@ -114,6 +104,9 @@ class CheckSignMessageFragment : Fragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 
             setContent {
+                // Held by the ViewModel so an open sign sheet survives a configuration change.
+                val hardwareSignRequest by walletAuthenticationViewModel.checkSignMessageHardwareSignRequest
+                    .collectAsStateWithLifecycle()
                 CheckSignMessageScreen(walletAuthenticationViewModel)
                 NunchukTheme {
                     SatochipNfcDialogs(
@@ -126,7 +119,7 @@ class CheckSignMessageFragment : Fragment() {
                 // from the PSBT they hand back. This flow always has a local wallet, so the policy
                 // is looked up by id — unlike the sign-in dummy tx, which has none.
                 hardwareSignRequest?.let { request ->
-                    val onDismiss = { hardwareSignRequest = null }
+                    val onDismiss = { walletAuthenticationViewModel.setCheckSignMessageHardwareSignRequest(null) }
                     val onSignSuccess = { signedPsbt: String ->
                         walletAuthenticationViewModel.handleHardwareSignedPsbt(signedPsbt)
                     }
@@ -212,7 +205,7 @@ class CheckSignMessageFragment : Fragment() {
                             )
                         }
                         is WalletAuthenticationEvent.RequestSignHardwareKey -> {
-                            hardwareSignRequest = event
+                            walletAuthenticationViewModel.setCheckSignMessageHardwareSignRequest(event)
                         }
                         is WalletAuthenticationEvent.ForceSyncSuccess,
                         is WalletAuthenticationEvent.Loading,

@@ -19,6 +19,8 @@
 
 package com.nunchuk.android.main.components.tabs.services.inheritanceplanning.releaseschedulestageedit
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.releasescheduledetail.ReleaseInstallmentFrequency
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.releasescheduledetail.ReleaseScheduleDate
 import com.nunchuk.android.main.components.tabs.services.inheritanceplanning.releasescheduledetail.ReleaseScheduleStage
@@ -69,6 +71,7 @@ internal fun firstWithdrawalDateValidationError(
     return null
 }
 
+@Parcelize
 internal data class ReleaseScheduleStageDraft(
     val stageId: Int,
     val stageNumber: Int,
@@ -79,7 +82,7 @@ internal data class ReleaseScheduleStageDraft(
     val timeZoneId: String,
     val firstWithdrawalDate: ReleaseScheduleDate,
     val firstWithdrawalTime: ReleaseScheduleTime,
-) {
+) : Parcelable {
     val amountPerReleaseValue: Int
         get() = amountPerReleasePercent.toIntOrNull() ?: 0
 

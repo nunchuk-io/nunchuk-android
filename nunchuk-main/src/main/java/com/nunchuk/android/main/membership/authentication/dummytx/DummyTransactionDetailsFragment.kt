@@ -29,8 +29,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
@@ -114,20 +112,11 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
     private val viewModel: DummyTransactionDetailsViewModel by viewModels()
     private val walletAuthenticationViewModel: WalletAuthenticationViewModel by activityViewModels()
     private val nfcViewModel: NfcViewModel by activityViewModels()
-    private var openTrezorSuiteDeeplink: String? by mutableStateOf(null)
-
-    /**
-     * In-app hardware key + dummy tx PSBT the user tapped "Sign" for; non-null shows that key
-     * type's sheet.
-     */
-    private var hardwareSignRequest: WalletAuthenticationEvent.RequestSignHardwareKey? by mutableStateOf(
-        null
-    )
-    /**
-     * The airgap sign flow and the more menu open the same export/import bottom sheet, so remember
-     * which one did: the more menu never offers the NFC method because it has no target key.
-     */
-    private var isAirgapSignFlowMenu = false
+    private var isAirgapSignFlowMenu: Boolean
+        get() = viewModel.isAirgapSignFlowMenu
+        set(value) {
+            viewModel.isAirgapSignFlowMenu = value
+        }
 
     private val importFileLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -155,6 +144,9 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
             setContent {
                 val walletAuthenticationUiState by walletAuthenticationViewModel.state.collectAsStateWithLifecycle()
                 val miniscriptUiState by viewModel.miniscriptState.collectAsStateWithLifecycle()
+                // Held by the ViewModel so an open sign sheet survives a configuration change.
+                val openTrezorSuiteDeeplink by viewModel.openTrezorSuiteDeeplink.collectAsStateWithLifecycle()
+                val hardwareSignRequest by viewModel.hardwareSignRequest.collectAsStateWithLifecycle()
 
                 val transaction = walletAuthenticationUiState.transaction
                 if (transaction != null) {
@@ -195,10 +187,10 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                                 isPositiveButtonWrapContent = true,
                                 onPositiveClick = {
                                     openTrezorSuiteDeeplink?.let(requireActivity()::openTrezorSuiteLink)
-                                    openTrezorSuiteDeeplink = null
+                                    viewModel.setOpenTrezorSuiteDeeplink(null)
                                 },
                                 onDismiss = {
-                                    openTrezorSuiteDeeplink = null
+                                    viewModel.setOpenTrezorSuiteDeeplink(null)
                                 }
                             )
                         }
@@ -208,7 +200,7 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                         // has no local wallet to look the policy up by id, so the event carries
                         // the wallet parsed from the BSMS instead.
                         hardwareSignRequest?.let { request ->
-                            val onDismiss = { hardwareSignRequest = null }
+                            val onDismiss = { viewModel.setHardwareSignRequest(null) }
                             val onSignSuccess = { signedPsbt: String ->
                                 walletAuthenticationViewModel.handleHardwareSignedPsbt(signedPsbt)
                             }
@@ -368,7 +360,7 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                         WalletAuthenticationEvent.CanNotSignDummyTx -> showError(getString(R.string.nc_can_not_sign_please_try_again))
                         WalletAuthenticationEvent.CanNotSignHardwareKey -> showError(getString(R.string.nc_use_desktop_app_to_sign))
                         is WalletAuthenticationEvent.ShowOpenTrezorSuiteConfirmation -> {
-                            openTrezorSuiteDeeplink = event.deeplink
+                            viewModel.setOpenTrezorSuiteDeeplink(event.deeplink)
                         }
                         is WalletAuthenticationEvent.UploadSignatureSuccess -> openGroupDashboard()
 
@@ -391,7 +383,7 @@ class DummyTransactionDetailsFragment : BaseShareSaveFileFragment<ViewBinding>()
                         }
 
                         is WalletAuthenticationEvent.RequestSignHardwareKey -> {
-                            hardwareSignRequest = event
+                            viewModel.setHardwareSignRequest(event)
                         }
 
                         is WalletAuthenticationEvent.NoInternetConnectionToSign -> showWarning(

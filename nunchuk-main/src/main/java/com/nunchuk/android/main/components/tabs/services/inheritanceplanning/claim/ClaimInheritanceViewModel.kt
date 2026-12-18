@@ -722,11 +722,10 @@ class ClaimInheritanceViewModel @Inject constructor(
     }
 
     fun addSignature(signature: String) {
-        val currentData = _claimData.value
+        // The verify screen reports its signed message again when it is recreated (rotation, fold),
+        // so ignore a signature that is already in the claim.
         _claimData.update {
-            it.copy(
-                signatures = currentData.signatures + signature
-            )
+            if (signature in it.signatures) it else it.copy(signatures = it.signatures + signature)
         }
     }
 

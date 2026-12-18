@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,8 +60,8 @@ fun CustomExplorerContent(
     uiState: CustomExplorerUiState = CustomExplorerUiState(),
     onSave: (String, Boolean) -> Unit = { _, _ -> },
 ) {
-    var isCustomSelected by remember(uiState.isCustomSelected) { mutableStateOf(uiState.isCustomSelected) }
-    var customText by remember(uiState.customUrl) { mutableStateOf(uiState.customUrl) }
+    var isCustomSelected by rememberSaveable(uiState.isCustomSelected) { mutableStateOf(uiState.isCustomSelected) }
+    var customText by rememberSaveable(uiState.customUrl) { mutableStateOf(uiState.customUrl) }
     val snackState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current

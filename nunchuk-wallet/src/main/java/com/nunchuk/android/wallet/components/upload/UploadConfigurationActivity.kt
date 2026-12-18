@@ -58,10 +58,16 @@ class UploadConfigurationActivity : BaseWalletConfigActivity<ActivityWalletUploa
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isColdCardExportFlow = savedInstanceState?.getBoolean(KEY_COLDCARD_EXPORT_FLOW) ?: false
 
         setLightStatusBar()
         setupViews()
         sharedViewModel.init(args.walletId)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_COLDCARD_EXPORT_FLOW, isColdCardExportFlow)
+        super.onSaveInstanceState(outState)
     }
 
     private fun setupViews() {
@@ -250,6 +256,8 @@ class UploadConfigurationActivity : BaseWalletConfigActivity<ActivityWalletUploa
     }
 
     companion object {
+        private const val KEY_COLDCARD_EXPORT_FLOW = "KEY_COLDCARD_EXPORT_FLOW"
+
         fun start(
             activityContext: Context,
             args: UploadConfigurationArgs

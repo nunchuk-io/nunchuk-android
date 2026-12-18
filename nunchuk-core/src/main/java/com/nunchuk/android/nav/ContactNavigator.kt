@@ -21,9 +21,19 @@ package com.nunchuk.android.nav
 
 import androidx.fragment.app.FragmentManager
 
+/**
+ * The sheets report their dismissal as a fragment result on [fragmentManager] (keys below), so a
+ * host that needs to refresh registers a listener for it in onCreate/onViewCreated. A callback
+ * would be lost when the sheet is restored after a configuration change.
+ */
 interface ContactNavigator {
-    fun openAddContactsScreen(fragmentManager: FragmentManager, onDismiss: () -> Unit = {})
+    fun openAddContactsScreen(fragmentManager: FragmentManager)
 
-    fun openPendingContactsScreen(fragmentManager: FragmentManager, onDismiss: () -> Unit = {})
+    fun openPendingContactsScreen(fragmentManager: FragmentManager)
+
+    companion object {
+        const val ADD_CONTACTS_DISMISSED_KEY = "AddContactsBottomSheet.dismissed"
+        const val PENDING_CONTACTS_DISMISSED_KEY = "PendingContactsBottomSheet.dismissed"
+    }
 }
 

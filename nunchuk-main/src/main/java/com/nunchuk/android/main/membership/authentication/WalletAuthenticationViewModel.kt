@@ -154,6 +154,18 @@ class WalletAuthenticationViewModel @Inject constructor(
     private val _event = MutableSharedFlow<WalletAuthenticationEvent>()
     val event = _event.asSharedFlow()
 
+    /**
+     * In-app hardware key + dummy tx PSBT the user tapped "Sign" for on the check-sign-message
+     * screen; non-null shows that key type's sheet. Kept here, not on the fragment (which has no
+     * ViewModel of its own), so the sheet and its sign survive a configuration change.
+     */
+    private val _checkSignMessageHardwareSignRequest =
+        MutableStateFlow<WalletAuthenticationEvent.RequestSignHardwareKey?>(null)
+    val checkSignMessageHardwareSignRequest = _checkSignMessageHardwareSignRequest.asStateFlow()
+
+    fun setCheckSignMessageHardwareSignRequest(request: WalletAuthenticationEvent.RequestSignHardwareKey?) =
+        _checkSignMessageHardwareSignRequest.update { request }
+
     private val _state =
         MutableStateFlow(WalletAuthenticationState(pendingSignature = args.requiredSignatures))
     val state = _state.asStateFlow()

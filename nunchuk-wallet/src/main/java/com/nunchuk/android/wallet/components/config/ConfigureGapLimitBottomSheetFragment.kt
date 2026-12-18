@@ -26,6 +26,7 @@ import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import androidx.fragment.app.viewModels
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.core.constants.Constants.MAIN_NET_HOST
@@ -40,8 +41,6 @@ class ConfigureGapLimitBottomSheetFragment :
     BaseBottomSheet<BottomSheetConfigureGapLimitBinding>() {
 
     private val viewModel by viewModels<ConfigureGapLimitViewModel>()
-
-    var listener: (Int) -> Unit = {}
 
     private val gapLimit: Int
         get() = arguments?.getInt(ARG_GAP_LIMIT) ?: 0
@@ -89,7 +88,7 @@ class ConfigureGapLimitBottomSheetFragment :
                 null
             }
             if (limit != null && (limit <= maxGapLimit)) {
-                listener(limit)
+                setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_GAP_LIMIT to limit))
                 dismiss()
             } else {
                 binding.errorText.isVisible = true
@@ -108,6 +107,8 @@ class ConfigureGapLimitBottomSheetFragment :
         const val LIMIT_GAP_USER_SERVER = 2000
 
         private const val ARG_GAP_LIMIT = "ARG_GAP_LIMIT"
+        const val REQUEST_KEY = "ConfigureGapLimitBottomSheetFragment"
+        const val EXTRA_GAP_LIMIT = "EXTRA_GAP_LIMIT"
         fun show(gapLimit: Int, fragmentManager: FragmentManager) =
             ConfigureGapLimitBottomSheetFragment().apply {
                 arguments = bundleOf(

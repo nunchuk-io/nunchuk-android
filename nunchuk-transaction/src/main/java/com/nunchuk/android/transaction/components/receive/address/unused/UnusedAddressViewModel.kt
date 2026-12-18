@@ -71,6 +71,25 @@ internal class UnusedAddressViewModel @Inject constructor(
     private val _event = MutableSharedFlow<UnusedAddressEvent>()
     val event: SharedFlow<UnusedAddressEvent> = _event.asSharedFlow()
 
+    /*
+     * Screen-level selection and the sheets shown over it. Kept here, not on the fragment, so the
+     * page in view and an open verify sheet (with its device session) survive a configuration
+     * change. A non-null address shows that key type's verify sheet.
+     */
+    var currentPage = 0
+    private val _openTrezorSuiteDeeplink = MutableStateFlow<String?>(null)
+    val openTrezorSuiteDeeplink = _openTrezorSuiteDeeplink.asStateFlow()
+    private val _ledgerVerifyAddress = MutableStateFlow<String?>(null)
+    val ledgerVerifyAddress = _ledgerVerifyAddress.asStateFlow()
+    private val _bitBoxVerifyAddress = MutableStateFlow<String?>(null)
+    val bitBoxVerifyAddress = _bitBoxVerifyAddress.asStateFlow()
+
+    fun setOpenTrezorSuiteDeeplink(deeplink: String?) = _openTrezorSuiteDeeplink.update { deeplink }
+
+    fun setLedgerVerifyAddress(address: String?) = _ledgerVerifyAddress.update { address }
+
+    fun setBitBoxVerifyAddress(address: String?) = _bitBoxVerifyAddress.update { address }
+
     private lateinit var walletId: String
     private var lastHandledTrezorCallback: String = ""
 

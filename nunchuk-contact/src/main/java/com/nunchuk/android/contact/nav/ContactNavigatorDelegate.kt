@@ -26,14 +26,12 @@ import com.nunchuk.android.nav.ContactNavigator
 
 interface ContactNavigatorDelegate : ContactNavigator {
 
-    override fun openAddContactsScreen(fragmentManager: FragmentManager, onDismiss: () -> Unit) {
-        val bottomSheet = AddContactsBottomSheet.show(fragmentManager)
-        bottomSheet.listener = onDismiss
+    override fun openAddContactsScreen(fragmentManager: FragmentManager) {
+        AddContactsBottomSheet.show(fragmentManager)
     }
 
-    override fun openPendingContactsScreen(fragmentManager: FragmentManager, onDismiss: () -> Unit) {
-        val bottomSheet = PendingContactsBottomSheet.show(fragmentManager)
-        bottomSheet.listener = onDismiss
+    override fun openPendingContactsScreen(fragmentManager: FragmentManager) {
+        PendingContactsBottomSheet.show(fragmentManager)
     }
 
 }

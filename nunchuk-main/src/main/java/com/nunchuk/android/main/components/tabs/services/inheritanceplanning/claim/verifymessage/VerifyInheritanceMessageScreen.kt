@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -143,7 +144,7 @@ fun VerifyInheritanceMessageScreen(
     val nfcViewModel = hiltViewModel<NfcViewModel>(viewModelStoreOwner = activity)
     val coroutineScope = rememberCoroutineScope()
     var showSigningOptionsSheet by remember { mutableStateOf(false) }
-    var showLedgerSheet by remember { mutableStateOf(false) }
+    var showLedgerSheet by rememberSaveable { mutableStateOf(false) }
 
     val exportImport = method as? SigningMethod.ExportImport
     val signingCallbacks = ExportImportCallbacks(

@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.colorResource
@@ -100,7 +101,7 @@ fun SelectTimeZoneContent(
     onTimeZoneClicked: (zone: TimeZoneDetail) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var search by remember { mutableStateOf(TextFieldValue("")) }
+    var search by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
 
     Column(modifier = modifier) {
         // Search field

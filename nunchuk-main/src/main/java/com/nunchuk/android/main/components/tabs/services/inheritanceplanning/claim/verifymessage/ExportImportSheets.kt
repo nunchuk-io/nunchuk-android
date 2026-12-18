@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import com.nunchuk.android.compose.NcSelectableBottomSheetWithIcon
 import com.nunchuk.android.compose.SelectableItem
@@ -78,8 +79,8 @@ fun ExportImportSheets(
     onDismissOptions: () -> Unit,
     callbacks: ExportImportCallbacks,
 ) {
-    var showExportOptionsSheet by remember { mutableStateOf(false) }
-    var showImportOptionsSheet by remember { mutableStateOf(false) }
+    var showExportOptionsSheet by rememberSaveable { mutableStateOf(false) }
+    var showImportOptionsSheet by rememberSaveable { mutableStateOf(false) }
     var saveShareFileRoute by remember { mutableStateOf<ExportRoute.File?>(null) }
 
     val optionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

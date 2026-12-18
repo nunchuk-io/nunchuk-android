@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -60,7 +61,7 @@ internal fun InheritanceChangeTimezoneScreen(
     onBackClicked: () -> Unit = {},
     onSaveClicked: (String) -> Unit = {},
 ) {
-    var selectedTimeZone by remember(selectedZoneId) {
+    var selectedTimeZone by rememberSaveable(selectedZoneId) {
         mutableStateOf(
             selectedZoneId.toTimeZoneDetail()
                 ?: TimeZone.getDefault().id.toTimeZoneDetail()

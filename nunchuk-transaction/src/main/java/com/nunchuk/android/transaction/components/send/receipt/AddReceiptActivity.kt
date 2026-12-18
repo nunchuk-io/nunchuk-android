@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -121,8 +122,10 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
         }
     }
 
-    private var selectAddressType = mutableStateOf(SelectAddressType.NONE.ordinal)
-    private var selectAddressName = mutableStateOf("")
+    // Survives recreation (rotation, fold, resize) together with the restored NavHost back stack.
+    private val flowState: AddReceiptFlowState by viewModels()
+    private val selectAddressType get() = flowState.selectAddressType
+    private val selectAddressName get() = flowState.selectAddressName
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -195,10 +198,10 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
         enableEdgeToEdge()
         setContent {
             val navController = rememberNavController()
-            var draftTx by remember { mutableStateOf<TaprootDraftTransaction?>(null) }
-            var dummySigningPaths by remember { mutableStateOf(emptyList<Pair<SigningPath, Amount>>()) }
-            var selectingPaths by remember { mutableStateOf<List<SigningPath>>(emptyList()) }
-            var timelockCoin by remember { mutableStateOf<TimelockCoin?>(null) }
+            var draftTx by flowState.draftTx
+            var dummySigningPaths by flowState.dummySigningPaths
+            var selectingPaths by flowState.selectingPaths
+            var timelockCoin by flowState.timelockCoin
             val state by viewModel.state.collectAsStateWithLifecycle()
 
             LaunchedEffect(Unit) {
@@ -234,7 +237,10 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
             if (args.type == AddReceiptType.SELECT_PATH) {
                 LaunchedEffect(state.wallet) {
                     val wallet = state.wallet
-                    if (wallet.id.isNotEmpty()) {
+                    // Once per flow: after recreation the restored back stack already holds the
+                    // user's step, and re-running would pop it and re-check the policy.
+                    if (wallet.id.isNotEmpty() && !flowState.signingPolicyChecked) {
+                        flowState.signingPolicyChecked = true
                         if (wallet.addressType.isTaproot() && !state.isValueKeySetDisable) {
                             navController.navigate(ChooseSigningPath) {
                                 popUpTo<ChooseSigningPolicy> {
@@ -930,4 +936,15 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
             activityContext.startActivity(intent)
         }
     }
+}
+
+/** Flow state of [AddReceiptActivity] that must outlive activity recreation. */
+class AddReceiptFlowState : ViewModel() {
+    val selectAddressType = mutableStateOf(SelectAddressType.NONE.ordinal)
+    val selectAddressName = mutableStateOf("")
+    val draftTx = mutableStateOf<TaprootDraftTransaction?>(null)
+    val dummySigningPaths = mutableStateOf(emptyList<Pair<SigningPath, Amount>>())
+    val selectingPaths = mutableStateOf<List<SigningPath>>(emptyList())
+    val timelockCoin = mutableStateOf<TimelockCoin?>(null)
+    var signingPolicyChecked = false
 }

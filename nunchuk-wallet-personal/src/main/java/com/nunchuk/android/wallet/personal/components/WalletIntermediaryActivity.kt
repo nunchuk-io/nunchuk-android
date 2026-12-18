@@ -123,8 +123,11 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isRecoverGroupWalletViaScanQrCode =
+            savedInstanceState?.getBoolean(KEY_RECOVER_GROUP_WALLET_VIA_QR) ?: false
 
         observer()
+        setupSheetResultListeners()
 
         enableEdgeToEdge()
         setContent {
@@ -332,7 +335,7 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
     }
 
     private fun showInputGroupWalletLinkDialog() {
-        val dialog = CommonInputBottomSheet.show(
+        CommonInputBottomSheet.show(
             CommonInputBottomSheet.Args(
                 title = getString(R.string.nc_enter_wallet_link),
                 desc = "",
@@ -341,9 +344,21 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
             ),
             supportFragmentManager,
         )
-        dialog.listener = { input ->
+    }
+
+    private fun setupSheetResultListeners() {
+        supportFragmentManager.setFragmentResultListener(CommonInputBottomSheet.REQUEST_KEY, this) { _, bundle ->
+            val input = bundle.getString(CommonInputBottomSheet.EXTRA_INPUT).orEmpty()
             if (input.isNotEmpty()) viewModel.handleInputWalletLink(input)
         }
+        supportFragmentManager.setFragmentResultListener(RecoverWalletActionBottomSheet.REQUEST_KEY, this) { _, bundle ->
+            RecoverWalletActionBottomSheet.optionFrom(bundle)?.let(::onRecoverWalletOptionSelected)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_RECOVER_GROUP_WALLET_VIA_QR, isRecoverGroupWalletViaScanQrCode)
+        super.onSaveInstanceState(outState)
     }
 
     private fun openCreateNewWalletScreen(isMiniscript: Boolean = false) {
@@ -357,41 +372,42 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
     }
 
     private fun openRecoverWalletScreen() {
-        val sheet = RecoverWalletActionBottomSheet.show(supportFragmentManager)
-        sheet.listener = { option ->
-            when (option) {
-                RecoverWalletOption.QrCode -> {
-                    isRecoverGroupWalletViaScanQrCode = false
-                    requestCameraPermissionOrExecuteAction()
-                }
+        RecoverWalletActionBottomSheet.show(supportFragmentManager)
+    }
 
-                RecoverWalletOption.BSMSFile -> launchFileChooser(isGroupWallet = false)
-                RecoverWalletOption.ColdCard -> showOptionImportFromColdCard()
-                RecoverWalletOption.HotWallet -> navigator.openRecoverSeedScreen(
-                    activityContext = this,
-                    recoverWalletMode = RecoverWalletMode.HOT_WALLET,
-                    quickWalletParam = quickWalletParam,
-                )
-
-                RecoverWalletOption.LiquidWallet -> navigator.openRecoverSeedScreen(
-                    activityContext = this,
-                    recoverWalletMode = RecoverWalletMode.LIQUID_WALLET,
-                    quickWalletParam = quickWalletParam,
-                )
-
-                RecoverWalletOption.PortalWallet -> navigator.openPortalScreen(
-                    activity = this,
-                    args = PortalDeviceArgs(
-                        type = PortalDeviceFlow.RECOVER,
-                        quickWalletParam = quickWalletParam,
-                    ),
-                )
-
-                RecoverWalletOption.GroupWallet -> checkRunOutGroupWallet {
-                    showRecoveryFormatGroupWallet()
-                }
+    private fun onRecoverWalletOptionSelected(option: RecoverWalletOption) {
+        when (option) {
+            RecoverWalletOption.QrCode -> {
+                isRecoverGroupWalletViaScanQrCode = false
+                requestCameraPermissionOrExecuteAction()
             }
-        }
+
+            RecoverWalletOption.BSMSFile -> launchFileChooser(isGroupWallet = false)
+            RecoverWalletOption.ColdCard -> showOptionImportFromColdCard()
+            RecoverWalletOption.HotWallet -> navigator.openRecoverSeedScreen(
+                activityContext = this,
+                recoverWalletMode = RecoverWalletMode.HOT_WALLET,
+                quickWalletParam = quickWalletParam,
+            )
+
+            RecoverWalletOption.LiquidWallet -> navigator.openRecoverSeedScreen(
+                activityContext = this,
+                recoverWalletMode = RecoverWalletMode.LIQUID_WALLET,
+                quickWalletParam = quickWalletParam,
+            )
+
+            RecoverWalletOption.PortalWallet -> navigator.openPortalScreen(
+                activity = this,
+                args = PortalDeviceArgs(
+                    type = PortalDeviceFlow.RECOVER,
+                    quickWalletParam = quickWalletParam,
+                ),
+            )
+
+            RecoverWalletOption.GroupWallet -> checkRunOutGroupWallet {
+                showRecoveryFormatGroupWallet()
+            }
+            }
     }
 
     private fun openScanQRCodeScreen() {
@@ -553,6 +569,7 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
     }
 
     companion object {
+        private const val KEY_RECOVER_GROUP_WALLET_VIA_QR = "KEY_RECOVER_GROUP_WALLET_VIA_QR"
         const val EXTRA_IS_HIDE_ADD_KEY_DIALOG = "EXTRA_IS_HIDE_ADD_KEY_DIALOG"
         const val EXTRA_QUICK_WALLET_PARAM = "EXTRA_QUICK_WALLET_PARAM"
 

@@ -23,10 +23,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -203,8 +203,10 @@ class BitBoxSheetViewModel @Inject constructor(
     private val _state = MutableStateFlow(BitBoxSheetUiState())
     val state = _state.asStateFlow()
 
-    private val _event = MutableSharedFlow<BitBoxSheetEvent>()
-    val event = _event.asSharedFlow()
+    // Buffered, not a SharedFlow: a result (e.g. the signed PSBT) that lands while the sheet is
+    // being recreated after a configuration change is delivered once it collects again.
+    private val _event = Channel<BitBoxSheetEvent>(Channel.BUFFERED)
+    val event = _event.receiveAsFlow()
 
     /** The running device conversation, cancelled when the sheet goes away mid-flow. */
     private var actionJob: Job? = null
@@ -378,7 +380,7 @@ class BitBoxSheetViewModel @Inject constructor(
                 val error = outcome.exceptionOrNull()
                 if (error == null) {
                     _state.update { it.copy(isBusy = false) }
-                    _event.emit(outcome.getOrThrow())
+                    _event.send(outcome.getOrThrow())
                     return@launch
                 }
                 // runCatching catches CancellationException too, and a cancelled sequence is the
@@ -541,12 +543,12 @@ class BitBoxSheetViewModel @Inject constructor(
             // happened, so just release the button.
             e is BitBoxCommandException && e.code.isUserCancellation() -> Unit
 
-            e is BitBoxWrongDeviceException -> _event.emit(BitBoxSheetEvent.WrongDevice)
+            e is BitBoxWrongDeviceException -> _event.send(BitBoxSheetEvent.WrongDevice)
 
             // Nunchuk can't set the device up any more; the add-key flow sends this to a hand-off
             // screen, which a sheet has no room for.
             e is BitBoxCommandException && e.code == BitBoxErrorCode.DEVICE_UNINITIALIZED ->
-                _event.emit(
+                _event.send(
                     BitBoxSheetEvent.Error(UiText.resource(R.string.nc_bitbox_not_set_up))
                 )
 
@@ -554,20 +556,20 @@ class BitBoxSheetViewModel @Inject constructor(
             // name the version and say which way to go rather than repeating the firmware's own
             // wording, which is written for a developer reading a log.
             e is BitBoxCommandException && e.code == BitBoxErrorCode.UNSUPPORTED_FIRMWARE ->
-                _event.emit(
+                _event.send(
                     BitBoxSheetEvent.Error(
                         firmwareMessage(tooNew = lastFirmwareVersion.isBitBoxFirmwareTooNew())
                     )
                 )
 
-            e is BitBoxCommandException && e.code == BitBoxErrorCode.ATTESTATION -> _event.emit(
+            e is BitBoxCommandException && e.code == BitBoxErrorCode.ATTESTATION -> _event.send(
                 BitBoxSheetEvent.Error(UiText.resource(R.string.nc_bitbox_attestation_error))
             )
 
             // §6's operation errors: the message alone rarely says which device state was wrong,
             // so the firmware's own error number goes with it.
             e is BitBoxCommandException && e.code.isOperationError() && e.deviceCode != 0 ->
-                _event.emit(
+                _event.send(
                     BitBoxSheetEvent.Error(
                         UiText.resource(
                             R.string.nc_bitbox_device_error,
@@ -577,9 +579,9 @@ class BitBoxSheetViewModel @Inject constructor(
                     )
                 )
 
-            e is BitBoxUiTextException -> _event.emit(BitBoxSheetEvent.Error(e.text))
+            e is BitBoxUiTextException -> _event.send(BitBoxSheetEvent.Error(e.text))
 
-            else -> _event.emit(BitBoxSheetEvent.Error(UiText.Dynamic(e.message.orUnknownError())))
+            else -> _event.send(BitBoxSheetEvent.Error(UiText.Dynamic(e.message.orUnknownError())))
         }
     }
 
@@ -605,6 +607,8 @@ class BitBoxSheetViewModel @Inject constructor(
         actionJob = null
         controller.close()
         _state.update { BitBoxSheetUiState() }
+        // A finished attempt's leftovers must not reach the next sheet.
+        while (_event.tryReceive().isSuccess) Unit
     }
 
     /**
@@ -633,7 +637,7 @@ class BitBoxSheetViewModel @Inject constructor(
         // Everything routed through here ends the attempt (denied permission, Bluetooth off,
         // scan-time error), so release the button for a retry.
         _state.update { it.copy(isBusy = false) }
-        _event.emit(event)
+        _event.send(event)
     }
 
     override fun onCleared() {

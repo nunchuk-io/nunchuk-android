@@ -25,8 +25,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.contact.databinding.BottomSheetPendingContactsBinding
 import com.nunchuk.android.core.base.BaseBottomSheet
+import com.nunchuk.android.nav.ContactNavigator
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -34,7 +36,9 @@ class PendingContactsBottomSheet : BaseBottomSheet<BottomSheetPendingContactsBin
 
     private lateinit var pagerAdapter: PendingContactsPagerAdapter
 
-    var listener: () -> Unit = {}
+    private fun listener() {
+        setFragmentResult(ContactNavigator.PENDING_CONTACTS_DISMISSED_KEY, Bundle())
+    }
 
     override fun initializeBinding(inflater: LayoutInflater, container: ViewGroup?): BottomSheetPendingContactsBinding {
         return BottomSheetPendingContactsBinding.inflate(inflater, container, false)

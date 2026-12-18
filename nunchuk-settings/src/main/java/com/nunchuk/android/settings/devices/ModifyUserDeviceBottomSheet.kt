@@ -23,16 +23,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.arch.args.FragmentArgs
 import com.nunchuk.android.core.base.BaseBottomSheet
+import com.nunchuk.android.core.profile.UserDeviceResponse
 import com.nunchuk.android.core.util.getHtmlText
 import com.nunchuk.android.settings.R
 import com.nunchuk.android.settings.databinding.BottomSheetModifyUserDeviceBinding
+import com.nunchuk.android.utils.serializable
 
 internal class ModifyUserDeviceBottomSheet : BaseBottomSheet<BottomSheetModifyUserDeviceBinding>() {
-
-    lateinit var listener: (ModifyDeviceOption) -> Unit
 
     private val args: ModifyUserDeviceBottomSheetArgs by lazy { ModifyUserDeviceBottomSheetArgs.deserializeFrom(arguments) }
 
@@ -55,20 +57,42 @@ internal class ModifyUserDeviceBottomSheet : BaseBottomSheet<BottomSheetModifyUs
     }
 
     private fun onSaveClicked(option: ModifyDeviceOption) {
-        listener(option)
+        val optionKey = when (option) {
+            ModifyDeviceOption.SignOut -> OPTION_SIGN_OUT
+            ModifyDeviceOption.MarkCompromise -> OPTION_MARK_COMPROMISE
+        }
+        setFragmentResult(
+            REQUEST_KEY,
+            bundleOf(EXTRA_OPTION to optionKey, EXTRA_DEVICE to requireArguments().serializable<UserDeviceResponse>(EXTRA_DEVICE))
+        )
         dismiss()
     }
 
     companion object {
         private const val TAG = "ModifyUserDeviceBottomSheet.kt"
+        const val REQUEST_KEY = "ModifyUserDeviceBottomSheet"
+        private const val EXTRA_OPTION = "EXTRA_OPTION"
+        private const val EXTRA_DEVICE = "EXTRA_DEVICE"
+        private const val OPTION_SIGN_OUT = "SIGN_OUT"
+        private const val OPTION_MARK_COMPROMISE = "MARK_COMPROMISE"
 
-        private fun newInstance(deviceName: String) = ModifyUserDeviceBottomSheet().apply {
-            arguments = ModifyUserDeviceBottomSheetArgs(deviceName).buildBundle()
+        private fun newInstance(device: UserDeviceResponse) = ModifyUserDeviceBottomSheet().apply {
+            arguments = ModifyUserDeviceBottomSheetArgs(device.name.orEmpty()).buildBundle().apply {
+                putSerializable(EXTRA_DEVICE, device)
+            }
         }
 
-        fun show(fragmentManager: FragmentManager, deviceName: String): ModifyUserDeviceBottomSheet {
-            return newInstance(deviceName).apply { show(fragmentManager, TAG) }
+        fun show(fragmentManager: FragmentManager, device: UserDeviceResponse): ModifyUserDeviceBottomSheet {
+            return newInstance(device).apply { show(fragmentManager, TAG) }
         }
+
+        fun optionFrom(bundle: Bundle): ModifyDeviceOption? = when (bundle.getString(EXTRA_OPTION)) {
+            OPTION_SIGN_OUT -> ModifyDeviceOption.SignOut
+            OPTION_MARK_COMPROMISE -> ModifyDeviceOption.MarkCompromise
+            else -> null
+        }
+
+        fun deviceFrom(bundle: Bundle): UserDeviceResponse? = bundle.serializable(EXTRA_DEVICE)
 
     }
 }

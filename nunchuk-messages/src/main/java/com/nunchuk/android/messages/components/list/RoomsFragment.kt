@@ -39,6 +39,7 @@ import com.nunchuk.android.messages.components.list.RoomsEvent.LoadingEvent
 import com.nunchuk.android.messages.databinding.FragmentMessagesBinding
 import com.nunchuk.android.model.MembershipPlan
 import com.nunchuk.android.model.RoomWallet
+import com.nunchuk.android.nav.ContactNavigator
 import com.nunchuk.android.widget.NCWarningDialog
 import com.nunchuk.android.widget.util.setOnDebounceClickListener
 import dagger.hilt.android.AndroidEntryPoint
@@ -69,6 +70,9 @@ class RoomsFragment : BaseFragment<FragmentMessagesBinding>() {
         super.onViewCreated(view, savedInstanceState)
         setupViews()
         observeEvent()
+        childFragmentManager.setFragmentResultListener(ContactNavigator.ADD_CONTACTS_DISMISSED_KEY, viewLifecycleOwner) { _, _ ->
+            viewModel.listenRoomSummaries()
+        }
     }
 
     private fun setupViews() {
@@ -88,7 +92,7 @@ class RoomsFragment : BaseFragment<FragmentMessagesBinding>() {
         }
         setEmptyState()
         binding.viewStubEmptyState.btnAddContacts.setOnClickListener {
-            navigator.openAddContactsScreen(childFragmentManager, viewModel::listenRoomSummaries)
+            navigator.openAddContactsScreen(childFragmentManager)
         }
         binding.btnContactSupporter.setOnDebounceClickListener {
             viewModel.getOrCreateSupportRom()

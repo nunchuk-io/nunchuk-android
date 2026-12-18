@@ -80,7 +80,11 @@ class ReplaceKeysFragment : Fragment(), BottomSheetOptionListener {
     private val activityViewModel by activityViewModels<MembershipViewModel>()
 
     private val args by navArgs<ReplaceKeysFragmentArgs>()
-    private var selectedSignerTag: SignerTag? = null
+    private var selectedSignerTag: SignerTag?
+        get() = viewModel.selectedSignerTag
+        set(value) {
+            viewModel.selectedSignerTag = value
+        }
     private val addPortalLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val data = result.data

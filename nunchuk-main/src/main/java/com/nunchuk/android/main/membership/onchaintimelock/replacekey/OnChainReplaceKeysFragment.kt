@@ -147,8 +147,16 @@ class OnChainReplaceKeysFragment : Fragment() {
     private val viewModel: OnChainReplaceKeysViewModel by activityViewModels()
 
     private val args by navArgs<OnChainReplaceKeysFragmentArgs>()
-    private var selectedSignerTag: SignerTag? = null
-    private var currentKeyData: AddReplaceKeyOnChainData? = null
+    private var selectedSignerTag: SignerTag?
+        get() = viewModel.selectedSignerTag
+        set(value) {
+            viewModel.selectedSignerTag = value
+        }
+    private var currentKeyData: AddReplaceKeyOnChainData?
+        get() = viewModel.currentKeyData
+        set(value) {
+            viewModel.currentKeyData = value
+        }
 
     private val signerIntroLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()

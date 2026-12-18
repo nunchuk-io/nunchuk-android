@@ -20,10 +20,10 @@ import com.nunchuk.android.type.LedgerUserInteraction
 import com.nunchuk.android.usecase.GetRemoteSignerUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -178,8 +178,10 @@ class LedgerSheetViewModel @Inject constructor(
     private val _state = MutableStateFlow(LedgerSheetUiState())
     val state = _state.asStateFlow()
 
-    private val _event = MutableSharedFlow<LedgerSheetEvent>()
-    val event = _event.asSharedFlow()
+    // Buffered, not a SharedFlow: a result (e.g. the signed PSBT) that lands while the sheet is
+    // being recreated after a configuration change is delivered once it collects again.
+    private val _event = Channel<LedgerSheetEvent>(Channel.BUFFERED)
+    val event = _event.receiveAsFlow()
 
     /** Set while a health check is in flight; the signature arrives as a command result. */
     private var pendingHealthCheck: LedgerSheetAction.HealthCheck? = null
@@ -310,7 +312,7 @@ class LedgerSheetViewModel @Inject constructor(
                 expectedXfp = action.masterFingerprint,
             )
         }.onSuccess {
-            _event.emit(LedgerSheetEvent.SignTransactionSuccess)
+            _event.send(LedgerSheetEvent.SignTransactionSuccess)
         }.onFailure { e ->
             emitSignFailure(e)
         }
@@ -338,7 +340,7 @@ class LedgerSheetViewModel @Inject constructor(
 
     private fun signPsbt(sign: suspend () -> String) = viewModelScope.launch {
         runCatching { sign() }
-            .onSuccess { signedPsbt -> _event.emit(LedgerSheetEvent.SignPsbtSuccess(signedPsbt)) }
+            .onSuccess { signedPsbt -> _event.send(LedgerSheetEvent.SignPsbtSuccess(signedPsbt)) }
             .onFailure { e -> emitSignFailure(e) }
     }
 
@@ -352,7 +354,7 @@ class LedgerSheetViewModel @Inject constructor(
             )
         }.onSuccess { signature ->
             _state.update { it.copy(isBusy = false) }
-            _event.emit(LedgerSheetEvent.SignMessageSuccess(signature))
+            _event.send(LedgerSheetEvent.SignMessageSuccess(signature))
         }.onFailure { e ->
             emitSignFailure(e)
         }
@@ -367,7 +369,7 @@ class LedgerSheetViewModel @Inject constructor(
             )
         }.onSuccess { isMatch ->
             _state.update { it.copy(isBusy = false) }
-            _event.emit(LedgerSheetEvent.VerifyAddressResult(isMatch))
+            _event.send(LedgerSheetEvent.VerifyAddressResult(isMatch))
         }.onFailure { e ->
             emitSignFailure(e)
         }
@@ -378,7 +380,7 @@ class LedgerSheetViewModel @Inject constructor(
             ledgerWalletRegistrar.registerWallet(executor = executor, walletId = action.walletId)
         }.onSuccess {
             _state.update { it.copy(isBusy = false) }
-            _event.emit(LedgerSheetEvent.RegisterWalletSuccess)
+            _event.send(LedgerSheetEvent.RegisterWalletSuccess)
         }.onFailure { e ->
             emitSignFailure(e)
         }
@@ -388,8 +390,8 @@ class LedgerSheetViewModel @Inject constructor(
     private suspend fun emitSignFailure(e: Throwable) {
         _state.update { it.copy(isBusy = false) }
         when (e) {
-            is LedgerWrongDeviceException -> _event.emit(LedgerSheetEvent.WrongDevice)
-            else -> _event.emit(LedgerSheetEvent.Error(UiText.Dynamic(e.message.orUnknownError())))
+            is LedgerWrongDeviceException -> _event.send(LedgerSheetEvent.WrongDevice)
+            else -> _event.send(LedgerSheetEvent.Error(UiText.Dynamic(e.message.orUnknownError())))
         }
     }
 
@@ -438,7 +440,7 @@ class LedgerSheetViewModel @Inject constructor(
 
     private suspend fun emitHealthCheckResult(isSuccess: Boolean, errorMessage: String? = null) {
         _state.update { it.copy(isBusy = false) }
-        _event.emit(LedgerSheetEvent.HealthCheckResult(isSuccess, errorMessage))
+        _event.send(LedgerSheetEvent.HealthCheckResult(isSuccess, errorMessage))
     }
 
     /**
@@ -450,6 +452,8 @@ class LedgerSheetViewModel @Inject constructor(
         controller.close()
         pendingHealthCheck = null
         _state.update { LedgerSheetUiState() }
+        // A finished attempt's leftovers must not reach the next sheet.
+        while (_event.tryReceive().isSuccess) Unit
     }
 
     private fun setStatus(text: UiText) = _state.update { it.copy(statusText = text) }
@@ -458,7 +462,7 @@ class LedgerSheetViewModel @Inject constructor(
         // Everything routed through here ends the attempt (denied permission, Bluetooth off,
         // transport error), so release the button for a retry.
         _state.update { it.copy(isBusy = false) }
-        _event.emit(event)
+        _event.send(event)
     }
 
     private fun interactionText(interaction: LedgerUserInteraction): UiText = when (interaction) {

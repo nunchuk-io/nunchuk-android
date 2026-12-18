@@ -236,6 +236,27 @@ internal class TransactionDetailsViewModel @Inject constructor(
     private val timelockTransactionCache: LruCache<String, Long>,
     private val walletLockedBase: LruCache<String, MiniscriptTimelockBased>,
 ) : ViewModel() {
+
+    /**
+     * Sheets and prompts of the in-app hardware signers. Kept here, not on the activity, so a
+     * sheet that is up (and the sign it is running) comes back after a configuration change.
+     * Fingerprint non-null shows that key type's sign sheet; only one can be up at a time.
+     */
+    val ledgerSignFingerprint = savedStateHandle.getStateFlow<String?>(KEY_LEDGER_SIGN_FINGERPRINT, null)
+    val bitBoxSignFingerprint = savedStateHandle.getStateFlow<String?>(KEY_BITBOX_SIGN_FINGERPRINT, null)
+    val openTrezorSuiteDeeplink = savedStateHandle.getStateFlow<String?>(KEY_OPEN_TREZOR_SUITE_DEEPLINK, null)
+
+    fun setLedgerSignFingerprint(fingerprint: String?) {
+        savedStateHandle[KEY_LEDGER_SIGN_FINGERPRINT] = fingerprint
+    }
+
+    fun setBitBoxSignFingerprint(fingerprint: String?) {
+        savedStateHandle[KEY_BITBOX_SIGN_FINGERPRINT] = fingerprint
+    }
+
+    fun setOpenTrezorSuiteDeeplink(deeplink: String?) {
+        savedStateHandle[KEY_OPEN_TREZOR_SUITE_DEEPLINK] = deeplink
+    }
     private val _state = MutableStateFlow(TransactionDetailsState())
     val state = _state.asStateFlow()
 
@@ -1546,5 +1567,8 @@ internal class TransactionDetailsViewModel @Inject constructor(
         private const val INVALID_NUMBER_OF_SIGNED = -1
         private const val KEY_CURRENT_SIGNER = "current_signer"
         private const val KEY_NODE_ID = "node_id"
+        private const val KEY_LEDGER_SIGN_FINGERPRINT = "ledger_sign_fingerprint"
+        private const val KEY_BITBOX_SIGN_FINGERPRINT = "bitbox_sign_fingerprint"
+        private const val KEY_OPEN_TREZOR_SUITE_DEEPLINK = "open_trezor_suite_deeplink"
     }
 }

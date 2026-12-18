@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +38,8 @@ fun VerifyBackUpOptionContent(
     options: List<BackUpOption> = emptyList(),
 ) = NunchukTheme {
 
-    var selectedOption by remember { mutableStateOf(options.first()) }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    val selectedOption = options.getOrElse(selectedIndex) { options.first() }
 
     Scaffold(topBar = {
         NcTopAppBar(
@@ -67,7 +70,7 @@ fun VerifyBackUpOptionContent(
                         label = stringResource(id = item.labelId),
                         isRecommend = item.type == BackUpOptionType.BY_MYSELF
                     ) {
-                        selectedOption = item
+                        selectedIndex = options.indexOf(item)
                     }
                 }
             }

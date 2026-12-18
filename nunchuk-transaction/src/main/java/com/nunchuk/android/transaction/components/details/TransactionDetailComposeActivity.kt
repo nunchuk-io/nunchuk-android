@@ -11,9 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -110,15 +108,6 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
     BottomSheetOptionListener {
     private val viewModel: TransactionDetailsViewModel by viewModels()
     private var shouldReload: Boolean = true
-    private var openTrezorSuiteDeeplink: String? by mutableStateOf(null)
-
-    /**
-     * Fingerprint of the in-app hardware key the user tapped "Sign" for; non-null shows that key
-     * type's sign sheet. One field each because the sheets drive their own transport, and only
-     * one can be up at a time.
-     */
-    private var ledgerSignFingerprint: String? by mutableStateOf(null)
-    private var bitBoxSignFingerprint: String? by mutableStateOf(null)
 
     @Inject
     lateinit var trezorCallbackHolder: TrezorCallbackHolder
@@ -207,6 +196,10 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val miniscriptUiState by viewModel.miniscriptState.collectAsStateWithLifecycle()
+            // Held by the ViewModel so an open sign sheet survives a configuration change.
+            val openTrezorSuiteDeeplink by viewModel.openTrezorSuiteDeeplink.collectAsStateWithLifecycle()
+            val ledgerSignFingerprint by viewModel.ledgerSignFingerprint.collectAsStateWithLifecycle()
+            val bitBoxSignFingerprint by viewModel.bitBoxSignFingerprint.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
             NunchukTheme {
                 TransactionDetailView(
@@ -240,10 +233,10 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                                 signer.isColdCard -> showSignByMk4Options()
                                 viewModel.isTrezorSigner(signer) -> viewModel.requestSignTransactionByTrezor()
                                 viewModel.isLedgerSigner(signer) ->
-                                    ledgerSignFingerprint = signer.fingerPrint
+                                    viewModel.setLedgerSignFingerprint(signer.fingerPrint)
 
                                 viewModel.isBitBoxSigner(signer) ->
-                                    bitBoxSignFingerprint = signer.fingerPrint
+                                    viewModel.setBitBoxSignFingerprint(signer.fingerPrint)
 
                                 else -> showError(getString(R.string.nc_use_desktop_app_to_sign))
                             }
@@ -306,9 +299,9 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                         isPositiveButtonWrapContent = true,
                         onPositiveClick = {
                             openTrezorSuiteDeeplink?.let(::openTrezorSuiteLink)
-                            openTrezorSuiteDeeplink = null
+                            viewModel.setOpenTrezorSuiteDeeplink(null)
                         },
-                        onDismiss = { openTrezorSuiteDeeplink = null }
+                        onDismiss = { viewModel.setOpenTrezorSuiteDeeplink(null) }
                     )
                 }
 
@@ -326,7 +319,7 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                         walletId = args.walletId,
                         txId = args.txId,
                         masterFingerprint = fingerprint,
-                        onDismiss = { ledgerSignFingerprint = null },
+                        onDismiss = { viewModel.setLedgerSignFingerprint(null) },
                         onSignSuccess = viewModel::handleHardwareSignSuccess,
                     )
                 }
@@ -336,7 +329,7 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                         walletId = args.walletId,
                         txId = args.txId,
                         masterFingerprint = fingerprint,
-                        onDismiss = { bitBoxSignFingerprint = null },
+                        onDismiss = { viewModel.setBitBoxSignFingerprint(null) },
                         onSignSuccess = viewModel::handleHardwareSignSuccess,
                     )
                 }
@@ -361,6 +354,14 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
                 val memberId = result.getString(EXTRA_MEMBER_ID)
                 viewModel.requestSignatureTransaction(memberId.orEmpty())
             }
+        }
+        supportFragmentManager.setFragmentResultListener(
+            TransactionOptionsBottomSheet.REQUEST_KEY,
+            this
+        ) { _, result ->
+            result.getString(TransactionOptionsBottomSheet.EXTRA_OPTION)
+                ?.let(TransactionOption::valueOf)
+                ?.let(::onTransactionOptionSelected)
         }
     }
 
@@ -493,7 +494,7 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
 
             is TransactionDetailsEvent.SaveLocalFile -> showSaveFileState(event.isSuccess)
             is TransactionDetailsEvent.ShowOpenTrezorSuiteConfirmation -> {
-                openTrezorSuiteDeeplink = event.deeplink
+                viewModel.setOpenTrezorSuiteDeeplink(event.deeplink)
             }
         }
     }
@@ -573,34 +574,36 @@ class TransactionDetailComposeActivity : BaseComposePortalActivity(), InputBotto
             plan = viewModel.getWalletPlan(),
             txStatus = event.txStatus,
             isLiquid = viewModel.isLiquidWallet()
-        ).setListener {
-            when (it) {
-                CANCEL -> handleCancelTransaction()
-                EXPORT_TRANSACTION -> showExportTransactionOptions(allowNfc = false)
-                IMPORT_TRANSACTION -> showImportTransactionOptions(allowNfc = false)
-                REPLACE_BY_FEE -> handleOpenEditFee()
-                COPY_TRANSACTION_ID -> handleCopyContent(args.txId)
-                SHOW_INVOICE -> InvoiceActivity.navigate(this, getInvoiceInfo())
-                COPY_RAW_TRANSACTION_HEX -> viewModel.getRawTransaction()
-                REMOVE_TRANSACTION -> viewModel.handleDeleteTransactionEvent(false)
-                SCHEDULE_BROADCAST -> if (viewModel.isScheduleBroadcast()) {
-                    viewModel.cancelScheduleBroadcast()
-                } else {
-                    scheduleBroadcastLauncher.launch(
-                        ScheduleBroadcastTransactionActivity.buildIntent(
-                            this,
-                            args.walletId,
-                            args.txId,
-                        )
-                    )
-                }
+        )
+    }
 
-                TransactionOption.REQUEST_SIGNATURE -> {
-                    RequestSignatureMemberFragment.show(
-                        supportFragmentManager,
-                        viewModel.getMembers(),
+    private fun onTransactionOptionSelected(option: TransactionOption) {
+        when (option) {
+            CANCEL -> handleCancelTransaction()
+            EXPORT_TRANSACTION -> showExportTransactionOptions(allowNfc = false)
+            IMPORT_TRANSACTION -> showImportTransactionOptions(allowNfc = false)
+            REPLACE_BY_FEE -> handleOpenEditFee()
+            COPY_TRANSACTION_ID -> handleCopyContent(args.txId)
+            SHOW_INVOICE -> InvoiceActivity.navigate(this, getInvoiceInfo())
+            COPY_RAW_TRANSACTION_HEX -> viewModel.getRawTransaction()
+            REMOVE_TRANSACTION -> viewModel.handleDeleteTransactionEvent(false)
+            SCHEDULE_BROADCAST -> if (viewModel.isScheduleBroadcast()) {
+                viewModel.cancelScheduleBroadcast()
+            } else {
+                scheduleBroadcastLauncher.launch(
+                    ScheduleBroadcastTransactionActivity.buildIntent(
+                        this,
+                        args.walletId,
+                        args.txId,
                     )
-                }
+                )
+            }
+
+            TransactionOption.REQUEST_SIGNATURE -> {
+                RequestSignatureMemberFragment.show(
+                    supportFragmentManager,
+                    viewModel.getMembers(),
+                )
             }
         }
     }
