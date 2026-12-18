@@ -1,6 +1,7 @@
 package com.nunchuk.android.signer.bitbox
 
 import com.nunchuk.android.core.bitbox.BitBoxDevice
+import com.nunchuk.android.core.util.UiText
 import com.nunchuk.android.model.SingleSigner
 import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.WalletType
@@ -11,7 +12,7 @@ data class BitBoxScanUiState(
     val isScanning: Boolean = false,
     val devices: List<BitBoxDevice> = emptyList(),
     val selectedAddress: String? = null,
-    val statusText: String = "",
+    val statusText: UiText? = null,
     val isProcessing: Boolean = false,
     /**
      * Transport the user picked on the intro screen. Kept so a rescan — including "Scan again"
