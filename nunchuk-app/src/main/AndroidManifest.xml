@@ -61,6 +61,7 @@
         </provider>
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".app.splash.SplashActivity"
             android:exported="true"
             android:launchMode="singleTask"
@@ -106,6 +107,7 @@
             finishes immediately on purpose — see LedgerUsbAttachActivity.
         -->
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".app.ledger.LedgerUsbAttachActivity"
             android:excludeFromRecents="true"
             android:exported="true"
@@ -127,6 +129,7 @@
             Ledger filter matches on vendor alone.
         -->
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".app.bitbox.BitBoxUsbAttachActivity"
             android:excludeFromRecents="true"
             android:exported="true"
@@ -142,22 +145,27 @@
                 android:resource="@xml/bitbox_usb_device_filter" />
         </activity>
 
-        <activity android:name="com.nunchuk.android.app.wallet.QuickWalletActivity"
+        <activity
+            android:configChanges="keyboard|keyboardHidden|navigation" android:name="com.nunchuk.android.app.wallet.QuickWalletActivity"
             android:label="@string/nc_wallet_add_wallet_title"
             android:theme="@style/NunchukNoActionBar.Light"/>
 
-        <activity android:name=".main.membership.MembershipActivity"
+        <activity
+            android:configChanges="keyboard|keyboardHidden|navigation" android:name=".main.membership.MembershipActivity"
             android:label="Membership"
             android:theme="@style/NunchukNoActionBar.Light"/>
-        <activity android:name="com.nunchuk.android.app.onboard.OnboardActivity"
+        <activity
+            android:configChanges="keyboard|keyboardHidden|navigation" android:name="com.nunchuk.android.app.onboard.OnboardActivity"
             android:label="Onboard"
             android:theme="@style/NunchukNoActionBar.Light"/>
 
-        <activity android:name=".app.referral.ReferralActivity"
+        <activity
+            android:configChanges="keyboard|keyboardHidden|navigation" android:name=".app.referral.ReferralActivity"
             android:label="Referral"
             android:theme="@style/NunchukNoActionBar.Light"/>
 
-        <activity android:name=".app.miniscript.MiniscriptActivity"
+        <activity
+            android:configChanges="keyboard|keyboardHidden|navigation" android:name=".app.miniscript.MiniscriptActivity"
             android:label="Miniscript"
             android:theme="@style/NunchukNoActionBar.Light"/>
 

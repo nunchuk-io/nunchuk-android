@@ -3,80 +3,95 @@
 
     <application>
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.details.message.SignMessageActivity"
             android:exported="false"
             android:theme="@style/NunchukNoActionBar.Dark"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.details.exportxpub.ExportXpubActivity"
             android:exported="false"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.add.AddAirgapSignerActivity"
             android:label="@string/nc_create_signer_title"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.details.SignerInfoActivity"
             android:label="@string/nc_text_signer_info"
             android:theme="@style/NunchukNoActionBar.Dark"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.add.ScanDynamicQRActivity"
             android:label="Add passport signers"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.jade.JadeQrUnlockActivity"
             android:label="Jade QR unlock"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".tapsigner.NfcSetupActivity"
             android:label="Nfc set up"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".satscard.SatsCardActivity"
             android:label="Sats Card Activity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".mk4.Mk4Activity"
             android:label="Mk4 Activity"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.signer.portal.PortalDeviceActivity"
             android:label="Portal"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".satochip.SatochipActivity"
             android:label="Satochip"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".trezor.TrezorActivity"
             android:label="Trezor"
             android:launchMode="singleTop"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".ledger.LedgerActivity"
             android:label="Ledger"
             android:launchMode="singleTop"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".bitbox.BitBoxActivity"
             android:label="BitBox"
             android:launchMode="singleTop"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".trezor.TrezorCallbackActivity"
             android:excludeFromRecents="true"
             android:exported="true"
@@ -95,6 +110,7 @@
             </intent-filter>
         </activity>
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".satscard.wallets.SelectWalletActivity"
             android:label="Select Wallet"
             android:theme="@style/NunchukNoActionBar.Light" />

@@ -3,12 +3,15 @@
 
     <application>
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.signup.SignUpActivity" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.changepass.ChangePasswordActivity" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.signin.SignInActivity"
             android:exported="true"
             android:launchMode="singleTop"
@@ -26,19 +29,24 @@
         </activity>
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.forgot.ForgotPasswordActivity" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.recover.RecoverPasswordActivity" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.verify.VerifyNewDeviceActivity" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.enterxpub.EnterXPUBActivity"
             android:windowSoftInputMode="stateAlwaysVisible" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.authentication.SignInAuthenticationActivity" />
 
     </application>

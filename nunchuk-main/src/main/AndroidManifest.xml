@@ -3,93 +3,115 @@
 
     <application>
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".MainActivity"
             android:label="@string/nc_title_message"
             android:launchMode="singleTask"
             android:theme="@style/NunchukNoActionBar.Dark" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".intro.UniversalNfcIntroActivity"
             android:label="Universal NFC intro" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.tabs.services.keyrecovery.KeyRecoveryActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.tabs.services.emergencylockdown.EmergencyLockdownActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".components.tabs.services.inheritanceplanning.InheritancePlanningActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".membership.authentication.WalletAuthenticationActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".nonsubscriber.NonSubscriberActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".membership.byzantine.groupdashboard.GroupDashboardActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.main.membership.policy.ConfigServerKeyActivity"
             android:theme="@style/NunchukNoActionBar" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.main.membership.byzantine.payment.RecurringPaymentActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.main.membership.byzantine.primaryowner.PrimaryOwnerActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".rollover.RollOverWalletActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".membership.key.desktop.AddDesktopKeyActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".groupwallet.FreeGroupWalletActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".addressreuse.AddressReuseActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".groupwallet.join.UnableJoinGroupWalletActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".groupwallet.join.CommonQRCodeActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
-        <activity android:name="com.nunchuk.android.main.MainComposeActivity" />
+        <activity android:configChanges="keyboard|keyboardHidden|navigation" android:name="com.nunchuk.android.main.MainComposeActivity" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".membership.signer.SignerIntroActivity"
             android:exported="true"
             android:label="@string/nc_add_signer_title"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".membership.backupseedphrase.BackUpSeedPhraseActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".membership.honey.distribution.KeyDistributionActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.ClaimInheritanceActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.ClaimTransactionActivity" />
 
     </application>

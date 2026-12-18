@@ -4,73 +4,90 @@
     <application>
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".network.NetworkSettingActivity"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustPan" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".AccountSettingActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".DeleteAccountActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".unit.DisplayUnitActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".devices.UserDevicesActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".developer.DeveloperSettingActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".sync.SyncSettingActivity"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustPan" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".about.AboutActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".walletsecurity.WalletSecuritySettingActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".notification.TurnNotificationActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".localcurrency.LocalCurrencyActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".walletvisibilitysettings.WalletVisibilitySettingsActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".displaysettings.DisplaySettingsActivity"
             android:theme="@style/NunchukNoActionBar" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.settings.network.SelectElectrumServerActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.settings.walletsecurity.unlock.UnlockPinActivity"
             android:launchMode="singleTask"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".walletsecurity.biometric.BiometricActivity"
             android:launchMode="singleTask"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name=".feesettings.FeeSettingsActivity"
             android:theme="@style/NunchukNoActionBar.Light" />
 
