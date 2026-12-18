@@ -1,6 +1,8 @@
 package com.nunchuk.android.app.miniscript.custom
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -193,6 +195,7 @@ fun MiniscriptCustomTemplateScreen(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
                     .fillMaxHeight()

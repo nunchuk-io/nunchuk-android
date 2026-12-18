@@ -2,6 +2,8 @@ package com.nunchuk.android.app.miniscript.intro
 
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -177,6 +179,7 @@ fun MiniscriptIntroScreen(
                     .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
                     .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
             ) {
                 Text(
                     modifier = Modifier.padding(top = 24.dp),

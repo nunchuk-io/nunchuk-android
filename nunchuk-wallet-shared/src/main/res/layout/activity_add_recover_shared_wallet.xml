@@ -24,39 +24,54 @@
             android:text="@string/nc_txt_recover_collaborative_wallet" />
     </androidx.appcompat.widget.Toolbar>
 
-    <androidx.appcompat.widget.AppCompatTextView
-        android:id="@+id/walletNameLabel"
-        style="@style/NCText.EditText.Title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        android:layout_marginTop="@dimen/nc_padding_16"
-        android:text="@string/nc_wallet_wallet_name"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/toolbar" />
-
-    <com.nunchuk.android.widget.NCEditTextView
-        android:id="@+id/walletName"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        app:edit_title_text_size="@dimen/nc_text_size_16"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/walletNameLabel" />
-
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/walletNameCounter"
-        style="@style/NCText.Body.Small"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        android:paddingBottom="@dimen/nc_padding_4"
-        android:textColor="@color/nc_grey_dark_color"
-        app:layout_constraintBottom_toBottomOf="@+id/walletNameLabel"
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@+id/btnContinue"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/walletNameLabel"
-        tools:text="18/20" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/toolbar">
 
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/walletNameLabel"
+                style="@style/NCText.EditText.Title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:layout_marginTop="@dimen/nc_padding_16"
+                android:text="@string/nc_wallet_wallet_name"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <com.nunchuk.android.widget.NCEditTextView
+                android:id="@+id/walletName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                app:edit_title_text_size="@dimen/nc_text_size_16"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/walletNameLabel" />
+
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/walletNameCounter"
+                style="@style/NCText.Body.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:paddingBottom="@dimen/nc_padding_4"
+                android:textColor="@color/nc_grey_dark_color"
+                app:layout_constraintBottom_toBottomOf="@+id/walletNameLabel"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@+id/walletNameLabel"
+                tools:text="18/20" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
 
     <com.nunchuk.android.widget.NCFontButton
         android:id="@+id/btnContinue"

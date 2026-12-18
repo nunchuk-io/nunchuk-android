@@ -1,6 +1,8 @@
 package com.nunchuk.android.app.miniscript.contractpolicy
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -106,6 +108,7 @@ fun EditPolicyBottomSheetContent(
             )
             .padding(vertical = 24.dp, horizontal = 16.dp)
             .nestedScroll(rememberNestedScrollInteropConnection())
+            .verticalScroll(rememberScrollState())
     ) {
         Text(
             text = stringResource(id = config.titleRes),

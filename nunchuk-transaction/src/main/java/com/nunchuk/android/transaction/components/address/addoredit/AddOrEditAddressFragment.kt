@@ -1,6 +1,8 @@
 package com.nunchuk.android.transaction.components.address.addoredit
 
 import android.app.Activity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -221,6 +223,7 @@ fun AddOrEditAddressScreenContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .fillMaxHeight()
             ) {
                 Text(

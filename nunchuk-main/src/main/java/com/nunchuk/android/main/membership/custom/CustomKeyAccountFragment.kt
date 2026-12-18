@@ -1,6 +1,8 @@
 package com.nunchuk.android.main.membership.custom
 
 import android.app.Activity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.nfc.tech.IsoDep
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -471,6 +473,7 @@ private fun CustomKeyAccountFragmentContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .fillMaxSize(),
             ) {

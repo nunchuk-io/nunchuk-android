@@ -20,6 +20,7 @@
 package com.nunchuk.android.transaction.components.schedule
 
 import android.app.Activity
+import com.nunchuk.android.compose.NcScrollableColumn
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -204,7 +205,7 @@ private fun ScheduleBroadcastTransactionContent(
                 }
             }
         ) { innerPadding ->
-            Column(modifier = Modifier.padding(innerPadding)) {
+            NcScrollableColumn(modifier = Modifier.padding(innerPadding)) {
                 Text(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     text = stringResource(id = R.string.nc_schedule_broadcast),

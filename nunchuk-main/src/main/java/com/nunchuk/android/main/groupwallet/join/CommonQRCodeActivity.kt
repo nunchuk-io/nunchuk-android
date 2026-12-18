@@ -1,6 +1,7 @@
 package com.nunchuk.android.main.groupwallet.join
 
 import androidx.compose.ui.res.stringResource
+import com.nunchuk.android.compose.NcScrollableColumn
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -124,17 +125,17 @@ fun CommonQRCodeScreen(
                 isBack = false
             )
         }) { innerPadding ->
-            Column(
+            NcScrollableColumn(
                 modifier = Modifier
                     .padding(innerPadding)
-                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
                     .fillMaxSize(),
+                contentModifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (qrCodeBitmap == null) {
-                    return@Column
+                    return@NcScrollableColumn
                 }
                 Box(
                     contentAlignment = Alignment.Center,

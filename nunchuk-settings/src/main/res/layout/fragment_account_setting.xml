@@ -17,73 +17,86 @@
         app:navigationIcon="@drawable/ic_back"
         app:title="@string/nc_settings_account_settings" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/sign_in_qr"
-        style="@style/NCText.Settings"
-        android:layout_marginTop="@dimen/nc_padding_16"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_qr"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/scan_qr_to_sign_in_remotely" />
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/change_email"
-        style="@style/NCText.Settings"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_change_email"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/nc_change_email" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/password"
-        style="@style/NCText.Settings"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_password"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/nc_settings_change_password" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/sign_in_qr"
+                style="@style/NCText.Settings"
+                android:layout_marginTop="@dimen/nc_padding_16"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_qr"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/scan_qr_to_sign_in_remotely" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/replacePrimaryKey"
-        style="@style/NCText.Settings"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_replace_primary_key"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/nc_settings_replace_primary_key"
-        android:visibility="gone"
-        tools:visibility="visible" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/change_email"
+                style="@style/NCText.Settings"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_change_email"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/nc_change_email" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/devices"
-        style="@style/NCText.Settings"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_devices"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/nc_settings_logged_in_devices" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/password"
+                style="@style/NCText.Settings"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_password"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/nc_settings_change_password" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/enableSync"
-        style="@style/NCText.Settings"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_enable_sync"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/nc_settings_enable_sync" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/replacePrimaryKey"
+                style="@style/NCText.Settings"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_replace_primary_key"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/nc_settings_replace_primary_key"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/migrateGuest"
-        style="@style/NCText.Settings"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_import"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/nc_guest_migration_settings_entry"
-        android:visibility="gone"
-        tools:visibility="visible" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/devices"
+                style="@style/NCText.Settings"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_devices"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/nc_settings_logged_in_devices" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/delete"
-        style="@style/NCText.Settings"
-        android:background="?android:selectableItemBackground"
-        android:drawableStart="@drawable/ic_delete_account"
-        android:drawableEnd="@drawable/ic_arrow"
-        android:text="@string/nc_settings_delete_account" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/enableSync"
+                style="@style/NCText.Settings"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_enable_sync"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/nc_settings_enable_sync" />
+
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/migrateGuest"
+                style="@style/NCText.Settings"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_import"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/nc_guest_migration_settings_entry"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/delete"
+                style="@style/NCText.Settings"
+                android:background="?android:selectableItemBackground"
+                android:drawableStart="@drawable/ic_delete_account"
+                android:drawableEnd="@drawable/ic_arrow"
+                android:text="@string/nc_settings_delete_account" />
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
 </androidx.appcompat.widget.LinearLayoutCompat>

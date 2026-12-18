@@ -24,109 +24,126 @@
             android:text="@string/nc_transaction_export_transaction" />
     </androidx.appcompat.widget.Toolbar>
 
-    <ImageView
-        android:id="@+id/qrCode"
+    <androidx.core.widget.NestedScrollView
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:padding="@dimen/nc_padding_16"
-        android:scaleType="center"
-        app:layout_constraintDimensionRatio="1,1"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@+id/btnImportSignature"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/toolbar"
-        tools:src="@drawable/ic_qr" />
+        app:layout_constraintTop_toBottomOf="@+id/toolbar">
 
-    <TextView
-        android:id="@+id/tv_density"
-        style="@style/NCText.Title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_16"
-        android:text="@string/nc_density"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/qrCode" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-    <com.google.android.material.slider.Slider
-        android:id="@+id/slider"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:trackColor="@color/nc_text_primary"
-        app:thumbColor="@color/nc_text_primary"
-        app:labelBehavior="gone"
-        android:stepSize="1"
-        android:value="1"
-        android:valueFrom="0"
-        android:valueTo="3"
-        app:layout_constraintTop_toBottomOf="@+id/tv_density" />
+            <ImageView
+                android:id="@+id/qrCode"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:padding="@dimen/nc_padding_16"
+                android:scaleType="centerInside"
+                app:layout_constraintDimensionRatio="1,1"
+                app:layout_constraintWidth_max="@dimen/nc_qr_max_size"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                tools:src="@drawable/ic_qr" />
 
-    <TextView
-        android:id="@+id/tv_low"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        app:layout_constraintHorizontal_chainStyle="spread_inside"
-        android:layout_width="wrap_content"
-        app:layout_constraintStart_toStartOf="parent"
-        android:text="@string/nc_low"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
+            <TextView
+                android:id="@+id/tv_density"
+                style="@style/NCText.Title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_16"
+                android:text="@string/nc_density"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/qrCode" />
 
-    <TextView
-        android:id="@+id/tv_medium"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_width="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.3"
-        android:text="@string/nc_medium"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:trackColor="@color/nc_text_primary"
+                app:thumbColor="@color/nc_text_primary"
+                app:labelBehavior="gone"
+                android:stepSize="1"
+                android:value="1"
+                android:valueFrom="0"
+                android:valueTo="3"
+                app:layout_constraintTop_toBottomOf="@+id/tv_density" />
 
-    <TextView
-        android:id="@+id/tv_high"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_marginEnd="@dimen/nc_padding_16"
-        android:layout_width="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.68"
-        android:text="@string/nc_high"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
+            <TextView
+                android:id="@+id/tv_low"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                app:layout_constraintHorizontal_chainStyle="spread_inside"
+                android:layout_width="wrap_content"
+                app:layout_constraintStart_toStartOf="parent"
+                android:text="@string/nc_low"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
 
-    <TextView
-        android:id="@+id/tv_ultra_high"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_marginEnd="@dimen/nc_padding_16"
-        android:layout_width="wrap_content"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:text="@string/nc_ultra_high"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
+            <TextView
+                android:id="@+id/tv_medium"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_width="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintHorizontal_bias="0.3"
+                android:text="@string/nc_medium"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
 
-    <androidx.constraintlayout.widget.Group
-        android:id="@+id/sliderGroup"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:constraint_referenced_ids="slider,tv_low,tv_medium,tv_high,tv_ultra_high,tv_density" />
+            <TextView
+                android:id="@+id/tv_high"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_marginEnd="@dimen/nc_padding_16"
+                android:layout_width="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintHorizontal_bias="0.68"
+                android:text="@string/nc_high"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
 
-    <!-- Only for an air-gapped sign-message request: tells the user what to do with the QR. -->
-    <TextView
-        android:id="@+id/tvDescription"
-        style="@style/NCText.Body"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        android:layout_marginTop="@dimen/nc_padding_16"
-        android:gravity="center"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/qrCode"
-        tools:text="Scan this QR with your Jade, sign the message on the device, then import the signature."
-        tools:visibility="visible" />
+            <TextView
+                android:id="@+id/tv_ultra_high"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_marginEnd="@dimen/nc_padding_16"
+                android:layout_width="wrap_content"
+                app:layout_constraintEnd_toEndOf="parent"
+                android:text="@string/nc_ultra_high"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
+
+            <androidx.constraintlayout.widget.Group
+                android:id="@+id/sliderGroup"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:constraint_referenced_ids="slider,tv_low,tv_medium,tv_high,tv_ultra_high,tv_density" />
+
+            <!-- Only for an air-gapped sign-message request: tells the user what to do with the QR. -->
+            <TextView
+                android:id="@+id/tvDescription"
+                style="@style/NCText.Body"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:layout_marginTop="@dimen/nc_padding_16"
+                android:gravity="center"
+                android:visibility="gone"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/qrCode"
+                tools:text="Scan this QR with your Jade, sign the message on the device, then import the signature."
+                tools:visibility="visible" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
 
     <com.nunchuk.android.widget.NCFontButton
         android:id="@+id/btnImportSignature"

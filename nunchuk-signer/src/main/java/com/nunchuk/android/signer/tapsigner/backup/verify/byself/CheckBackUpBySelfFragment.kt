@@ -20,6 +20,7 @@
 package com.nunchuk.android.signer.tapsigner.backup.verify.byself
 
 import android.os.Bundle
+import com.nunchuk.android.compose.NcScrollableColumn
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -183,7 +184,7 @@ private fun CheckBackUpBySelfContent(
                 NcTopAppBar(if (remainingTime <= 0) "" else stringResource(R.string.nc_estimate_remain_time, remainingTime))
             }
         ) { innerPadding ->
-            Column(
+            NcScrollableColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(innerPadding)

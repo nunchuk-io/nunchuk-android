@@ -1,6 +1,8 @@
 package com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.noinheritancefound
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -72,6 +74,7 @@ private fun InheritanceErrorContent(
         Column(
             modifier = Modifier
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
         ) {

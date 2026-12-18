@@ -23,67 +23,82 @@
             android:text="@string/nc_settings_about" />
     </androidx.appcompat.widget.Toolbar>
 
-    <ImageView
-        android:id="@+id/iv_logo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_24"
-        android:src="@drawable/ic_logo_vertical_light"
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/toolbar" />
+        app:layout_constraintTop_toBottomOf="@+id/toolbar">
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/tv_version"
-        style="@style/NCText.Body"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_24"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/iv_logo"
-        tools:text="Version 1.2" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-    <ImageView
-        android:id="@+id/ic_twitter"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_24"
-        android:src="@drawable/ic_circle_twitter"
-        app:layout_constraintEnd_toStartOf="@+id/ic_email"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tv_version" />
+            <ImageView
+                android:id="@+id/iv_logo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_24"
+                android:src="@drawable/ic_logo_vertical_light"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/tv_follow_us"
-        style="@style/NCText.Title.Small"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_8"
-        android:text="@string/nc_follow_us"
-        app:layout_constraintEnd_toEndOf="@+id/ic_twitter"
-        app:layout_constraintStart_toStartOf="@+id/ic_twitter"
-        app:layout_constraintTop_toBottomOf="@id/ic_twitter" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/tv_version"
+                style="@style/NCText.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_24"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/iv_logo"
+                tools:text="Version 1.2" />
 
-    <ImageView
-        android:id="@+id/ic_email"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_24"
-        android:src="@drawable/ic_circle_email"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/ic_twitter"
-        app:layout_constraintTop_toBottomOf="@+id/tv_version" />
+            <ImageView
+                android:id="@+id/ic_twitter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_24"
+                android:src="@drawable/ic_circle_twitter"
+                app:layout_constraintEnd_toStartOf="@+id/ic_email"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/tv_version" />
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/tv_email"
-        style="@style/NCText.Title.Small"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_8"
-        android:text="@string/nc_contact_us"
-        app:layout_constraintEnd_toEndOf="@+id/ic_email"
-        app:layout_constraintStart_toStartOf="@+id/ic_email"
-        app:layout_constraintTop_toBottomOf="@id/ic_email" />
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/tv_follow_us"
+                style="@style/NCText.Title.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_8"
+                android:text="@string/nc_follow_us"
+                app:layout_constraintEnd_toEndOf="@+id/ic_twitter"
+                app:layout_constraintStart_toStartOf="@+id/ic_twitter"
+                app:layout_constraintTop_toBottomOf="@id/ic_twitter" />
 
+            <ImageView
+                android:id="@+id/ic_email"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_24"
+                android:src="@drawable/ic_circle_email"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toEndOf="@+id/ic_twitter"
+                app:layout_constraintTop_toBottomOf="@+id/tv_version" />
+
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/tv_email"
+                style="@style/NCText.Title.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_8"
+                android:text="@string/nc_contact_us"
+                app:layout_constraintEnd_toEndOf="@+id/ic_email"
+                app:layout_constraintStart_toStartOf="@+id/ic_email"
+                app:layout_constraintTop_toBottomOf="@id/ic_email" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
 </androidx.constraintlayout.widget.ConstraintLayout>

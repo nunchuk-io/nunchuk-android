@@ -1,6 +1,8 @@
 package com.nunchuk.android.auth.components.enterxpub
 
 import android.content.Context
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -128,6 +130,7 @@ class EnterXPUBActivity : BaseComposeActivity() {
                 Column(
                     modifier = Modifier
                         .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                         .navigationBarsPadding()
                         .fillMaxHeight()

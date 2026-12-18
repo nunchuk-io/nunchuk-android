@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Effectively uncapped: tall windows keep the full-width QR code. -->
+    <dimen name="nc_qr_max_size">2000dp</dimen>
+</resources>

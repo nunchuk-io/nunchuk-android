@@ -64,4 +64,8 @@
     <dimen name="nc_icon_large_size">96dp</dimen>
     <dimen name="nc_avatar_size">120dp</dimen>
 
+    <!-- Max edge of a full-width QR code. Short windows (e.g. a phone in landscape) cap it so the
+         whole code stays on screen; windows at least 480dp tall leave it uncapped (values-h480dp). -->
+    <dimen name="nc_qr_max_size">260dp</dimen>
+
 </resources>

@@ -20,6 +20,9 @@
 package com.nunchuk.android.signer.tapsigner.id
 
 import android.nfc.tech.IsoDep
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -188,12 +191,42 @@ private fun TapSignerIdContent(
     isExist: Boolean = false,
 ) {
     NunchukTheme {
-        Scaffold(topBar = {
+        Scaffold(modifier = Modifier.navigationBarsPadding(), topBar = {
             NcTopAppBar(if (remainingTime <= 0) "" else stringResource(R.string.nc_estimate_remain_time, remainingTime))
+        }, bottomBar = {
+            Column {
+                if (isExist) {
+                    NcPrimaryDarkButton(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .fillMaxWidth(),
+                        onClick = onContinueClicked,
+                    ) {
+                        Text(text = stringResource(R.string.nc_yes_use_this_tapsigner))
+                    }
+                    NcOutlineButton(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth(), onClick = onAddNewOneClicked
+                    ) {
+                        Text(text = stringResource(R.string.nc_no_add_a_new_one))
+                    }
+                } else {
+                    NcPrimaryDarkButton(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth(),
+                        onClick = onContinueClicked,
+                    ) {
+                        Text(text = stringResource(R.string.nc_text_continue))
+                    }
+                }
+            }
         }) { innerPadding ->
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
             ) {
                 Text(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp),
@@ -226,33 +259,6 @@ private fun TapSignerIdContent(
                     text = cardId,
                     style = NunchukTheme.typography.body
                 )
-                Spacer(modifier = Modifier.weight(1.0f))
-                if (isExist) {
-                    NcPrimaryDarkButton(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth(),
-                        onClick = onContinueClicked,
-                    ) {
-                        Text(text = stringResource(R.string.nc_yes_use_this_tapsigner))
-                    }
-                    NcOutlineButton(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(), onClick = onAddNewOneClicked
-                    ) {
-                        Text(text = stringResource(R.string.nc_no_add_a_new_one))
-                    }
-                } else {
-                    NcPrimaryDarkButton(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                        onClick = onContinueClicked,
-                    ) {
-                        Text(text = stringResource(R.string.nc_text_continue))
-                    }
-                }
             }
         }
     }

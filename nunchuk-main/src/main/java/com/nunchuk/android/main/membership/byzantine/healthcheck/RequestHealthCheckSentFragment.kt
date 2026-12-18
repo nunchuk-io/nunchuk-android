@@ -1,6 +1,8 @@
 package com.nunchuk.android.main.membership.byzantine.healthcheck
 
 import android.os.Bundle
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -76,6 +78,7 @@ private fun RequestHealthCheckSentContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
             ) {
                 NcCircleImage(

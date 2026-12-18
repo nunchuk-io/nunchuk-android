@@ -1,6 +1,8 @@
 package com.nunchuk.android.signer.software.components.intro
 
 import com.nunchuk.android.core.util.asString
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -141,6 +143,7 @@ fun RecoverByXprvContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
             ) {
                 if (!isViewMode) {

@@ -21,129 +21,150 @@
             android:layout_height="wrap_content" />
     </androidx.appcompat.widget.Toolbar>
 
-    <ImageView
-        android:id="@+id/qrCode"
-        android:layout_width="350dp"
-        android:layout_height="350dp"
-        android:adjustViewBounds="true"
-        android:padding="@dimen/nc_padding_16"
-        android:scaleType="fitXY"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/toolbar"
-        tools:src="@drawable/ic_qr" />
-
-    <androidx.constraintlayout.widget.Group
-        android:id="@+id/group_density"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:constraint_referenced_ids="tv_density,slider,tv_low,tv_medium,tv_high,tv_ultra_high" />
-
-    <TextView
-        android:id="@+id/tv_density"
-        style="@style/NCText.Title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/nc_padding_16"
-        android:text="@string/nc_density"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/qrCode" />
-
-    <com.google.android.material.slider.Slider
-        android:id="@+id/slider"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:labelBehavior="gone"
-        android:stepSize="1"
-        android:value="1"
-        android:valueFrom="0"
-        android:valueTo="3"
-        app:layout_constraintTop_toBottomOf="@+id/tv_density" />
-
-    <TextView
-        android:id="@+id/tv_low"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        app:layout_constraintHorizontal_chainStyle="spread_inside"
-        android:layout_width="wrap_content"
-        app:layout_constraintStart_toStartOf="parent"
-        android:text="@string/nc_low"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
-
-    <TextView
-        android:id="@+id/tv_medium"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_width="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.3"
-        android:text="@string/nc_medium"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
-
-    <TextView
-        android:id="@+id/tv_high"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_marginEnd="@dimen/nc_padding_16"
-        android:layout_width="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.68"
-        android:text="@string/nc_high"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
-
-    <TextView
-        android:id="@+id/tv_ultra_high"
-        app:layout_constraintTop_toBottomOf="@+id/slider"
-        android:layout_marginEnd="@dimen/nc_padding_16"
-        android:layout_width="wrap_content"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:text="@string/nc_ultra_high"
-        style="@style/NCText.Body"
-        android:layout_height="wrap_content"/>
-
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/tvJadeHint"
-        style="@style/NCText.Title.Small"
+    <androidx.core.widget.NestedScrollView
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        android:layout_marginBottom="@dimen/nc_padding_12"
-        android:background="@drawable/nc_rounded_whisper_background"
-        android:drawableStart="@drawable/ic_info"
-        android:drawablePadding="@dimen/nc_padding_8"
-        android:paddingHorizontal="@dimen/nc_padding_16"
-        android:paddingVertical="@dimen/nc_padding_8"
-        android:text="@string/nc_jade_qr_unlock_show_hint"
-        android:visibility="gone"
-        app:drawableTint="@color/nc_text_primary"
-        app:layout_constraintBottom_toTopOf="@+id/btn_done_scan"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
-
-    <com.nunchuk.android.widget.NCFontButton
-        android:id="@+id/btn_done_scan"
-        style="@style/NCPrimaryButton.Dark"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="@dimen/nc_padding_16"
-        android:text="@string/nc_done_scanning"
-        app:layout_constraintBottom_toTopOf="@+id/btn_save_pdf"
-        app:layout_constraintStart_toStartOf="parent" />
-
-    <com.nunchuk.android.widget.NCFontButton
-        android:id="@+id/btn_save_pdf"
-        style="@style/NCPrimaryButton.Light"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        android:layout_marginTop="@dimen/nc_padding_16"
-        android:text="@string/nc_widget_save_pdf"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"/>
+        app:layout_constraintTop_toBottomOf="@+id/toolbar">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <ImageView
+                android:id="@+id/qrCode"
+                android:layout_width="350dp"
+                android:layout_height="350dp"
+                android:adjustViewBounds="true"
+                android:padding="@dimen/nc_padding_16"
+                android:scaleType="fitXY"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                tools:src="@drawable/ic_qr" />
+
+            <androidx.constraintlayout.widget.Group
+                android:id="@+id/group_density"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:constraint_referenced_ids="tv_density,slider,tv_low,tv_medium,tv_high,tv_ultra_high" />
+
+            <TextView
+                android:id="@+id/tv_density"
+                style="@style/NCText.Title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/nc_padding_16"
+                android:text="@string/nc_density"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/qrCode" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:labelBehavior="gone"
+                android:stepSize="1"
+                android:value="1"
+                android:valueFrom="0"
+                android:valueTo="3"
+                app:layout_constraintTop_toBottomOf="@+id/tv_density" />
+
+            <TextView
+                android:id="@+id/tv_low"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                app:layout_constraintHorizontal_chainStyle="spread_inside"
+                android:layout_width="wrap_content"
+                app:layout_constraintStart_toStartOf="parent"
+                android:text="@string/nc_low"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
+
+            <TextView
+                android:id="@+id/tv_medium"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_width="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintHorizontal_bias="0.3"
+                android:text="@string/nc_medium"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
+
+            <TextView
+                android:id="@+id/tv_high"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_marginEnd="@dimen/nc_padding_16"
+                android:layout_width="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintHorizontal_bias="0.68"
+                android:text="@string/nc_high"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
+
+            <TextView
+                android:id="@+id/tv_ultra_high"
+                app:layout_constraintTop_toBottomOf="@+id/slider"
+                android:layout_marginEnd="@dimen/nc_padding_16"
+                android:layout_width="wrap_content"
+                app:layout_constraintEnd_toEndOf="parent"
+                android:text="@string/nc_ultra_high"
+                style="@style/NCText.Body"
+                android:layout_height="wrap_content"/>
+
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/tvJadeHint"
+                style="@style/NCText.Title.Small"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:layout_marginBottom="@dimen/nc_padding_12"
+                android:background="@drawable/nc_rounded_whisper_background"
+                android:drawableStart="@drawable/ic_info"
+                android:drawablePadding="@dimen/nc_padding_8"
+                android:paddingHorizontal="@dimen/nc_padding_16"
+                android:paddingVertical="@dimen/nc_padding_8"
+                android:text="@string/nc_jade_qr_unlock_show_hint"
+                android:visibility="gone"
+                app:drawableTint="@color/nc_text_primary"
+                app:layout_constraintBottom_toTopOf="@+id/btn_done_scan"
+                app:layout_constraintTop_toBottomOf="@+id/tv_low"
+                app:layout_constraintVertical_bias="1.0"
+                app:layout_constraintVertical_chainStyle="packed"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent" />
+
+            <com.nunchuk.android.widget.NCFontButton
+                android:id="@+id/btn_done_scan"
+                style="@style/NCPrimaryButton.Dark"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:layout_marginBottom="@dimen/nc_padding_16"
+                android:text="@string/nc_done_scanning"
+                app:layout_constraintBottom_toTopOf="@+id/btn_save_pdf"
+                app:layout_constraintTop_toBottomOf="@+id/tvJadeHint"
+                app:layout_constraintStart_toStartOf="parent" />
+
+            <com.nunchuk.android.widget.NCFontButton
+                android:id="@+id/btn_save_pdf"
+                style="@style/NCPrimaryButton.Light"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:layout_marginTop="@dimen/nc_padding_16"
+                android:text="@string/nc_widget_save_pdf"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintBottom_toBottomOf="parent"/>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
 </androidx.constraintlayout.widget.ConstraintLayout>

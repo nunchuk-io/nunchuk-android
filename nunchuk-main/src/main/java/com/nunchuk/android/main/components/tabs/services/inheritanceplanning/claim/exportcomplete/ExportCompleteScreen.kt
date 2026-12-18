@@ -1,6 +1,8 @@
 package com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.exportcomplete
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -117,6 +119,7 @@ fun ExportCompleteContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
                 Spacer(modifier = Modifier.padding(top = 48.dp))

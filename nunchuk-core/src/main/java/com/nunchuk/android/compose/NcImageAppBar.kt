@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -39,11 +40,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import com.nunchuk.android.core.R
 import androidx.compose.ui.res.stringResource
@@ -65,10 +69,13 @@ fun NcImageAppBar(
         Unit
     }
     val onClick = onClosedClicked ?: defaultClosedClick
+    val imageMaxHeight = heroImageMaxHeight()
     Column(modifier = modifier) {
         Box {
             Image(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = imageMaxHeight),
                 painter = painterResource(id = backgroundRes),
                 contentScale = contentScale,
                 contentDescription = stringResource(R.string.nc_cd_background),
@@ -108,4 +115,18 @@ fun NcImageAppBarPreview() {
         backgroundRes = R.drawable.nc_bg_tap_signer_chip,
         title = "Est. time remaining: xx minutes",
     )
+}
+
+/**
+ * Max height for a full-width hero illustration. The image scales with the window width, so in a
+ * landscape window (phone rotated, tablet, desktop) it would grow taller than the window and push
+ * every other element off-screen. Cap it to a share of the window height there; in portrait the
+ * cap is [Dp.Unspecified] so the image keeps its natural size.
+ */
+@Composable
+fun heroImageMaxHeight(fraction: Float = 0.35f): Dp {
+    val configuration = LocalConfiguration.current
+    val heightDp = configuration.screenHeightDp
+    val widthDp = configuration.screenWidthDp
+    return if (heightDp in 1..<widthDp) (heightDp * fraction).dp else Dp.Unspecified
 }
