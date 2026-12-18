@@ -32,7 +32,7 @@ fun startQRCodeScan(launcher: ActivityResultLauncher<ScanOptions>) {
     scanOptions.setBeepEnabled(true)
     scanOptions.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
     scanOptions.captureActivity = ScannerActivity::class.java
-    scanOptions.setOrientationLocked(true)
+    scanOptions.setOrientationLocked(false)
     scanOptions.setBarcodeImageEnabled(true)
     launcher.launch(scanOptions)
 }

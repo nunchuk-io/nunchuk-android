@@ -31,6 +31,7 @@ import com.nunchuk.android.core.locale.AppLanguageManager
 import com.nunchuk.android.core.domain.data.CURRENT_DISPLAY_UNIT_TYPE
 import com.nunchuk.android.core.manager.ActivityManager
 import com.nunchuk.android.core.manager.NcToastManager
+import com.nunchuk.android.core.manager.OrientationPolicy
 import com.nunchuk.android.core.matrix.MatrixInitializerUseCase
 import com.nunchuk.android.listener.InvalidTransactionListener
 import com.nunchuk.android.log.FileLogTree
@@ -109,6 +110,7 @@ internal class NunchukApplication : MultiDexApplication(), Configuration.Provide
         }
         fileHelper.getOrCreateNunchukRootDir()
         registerActivityLifecycleCallbacks(ActivityManager)
+        registerActivityLifecycleCallbacks(OrientationPolicy)
         registerAppForegroundListener()
         observeInvalidTransactions()
         getDisplayUnitSetting()

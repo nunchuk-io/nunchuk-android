@@ -21,8 +21,11 @@ package com.nunchuk.android.widget
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
+import android.os.Parcelable
 import android.text.InputType
 import android.util.AttributeSet
+import android.util.SparseArray
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -44,6 +47,8 @@ const val NUMBER_TYPE: Int = 1
 const val TEXT_TYPE: Int = 0
 const val GRAVITY_CENTER_VERTICAL = 10
 const val GRAVITY_TOP = 11
+private const val KEY_SUPER_STATE = "nc_edit_text_super_state"
+private const val KEY_CHILD_STATES = "nc_edit_text_child_states"
 
 class NCEditTextView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
@@ -177,6 +182,35 @@ class NCEditTextView @JvmOverloads constructor(
         } else {
             binding.editText.background = ResourcesCompat.getDrawable(resources, R.drawable.nc_edit_text_bg_disabled, null)
         }
+    }
+
+    // Every NCEditTextView inflates children with the same ids (@id/editText, ...), so the default
+    // per-id save/restore makes instances overwrite each other on recreation (rotation, resize,
+    // fold). Save the children inside this view's own state instead, keyed by this view's id.
+    override fun dispatchSaveInstanceState(container: SparseArray<Parcelable>) {
+        dispatchFreezeSelfOnly(container)
+    }
+
+    override fun dispatchRestoreInstanceState(container: SparseArray<Parcelable>) {
+        dispatchThawSelfOnly(container)
+    }
+
+    override fun onSaveInstanceState(): Parcelable {
+        val childStates = SparseArray<Parcelable>()
+        for (i in 0 until childCount) getChildAt(i).saveHierarchyState(childStates)
+        return Bundle().apply {
+            putParcelable(KEY_SUPER_STATE, super.onSaveInstanceState())
+            putSparseParcelableArray(KEY_CHILD_STATES, childStates)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRestoreInstanceState(state: Parcelable?) {
+        if (state !is Bundle) return super.onRestoreInstanceState(state)
+        state.getSparseParcelableArray<Parcelable>(KEY_CHILD_STATES)?.let { childStates ->
+            for (i in 0 until childCount) getChildAt(i).restoreHierarchyState(childStates)
+        }
+        super.onRestoreInstanceState(state.getParcelable(KEY_SUPER_STATE))
     }
 
     fun getTextView(): TextView = binding.textView

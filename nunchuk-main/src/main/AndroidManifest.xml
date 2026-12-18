@@ -6,86 +6,69 @@
             android:name=".MainActivity"
             android:label="@string/nc_title_message"
             android:launchMode="singleTask"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Dark" />
 
         <activity
             android:name=".intro.UniversalNfcIntroActivity"
-            android:label="Universal NFC intro"
-            android:screenOrientation="portrait" />
+            android:label="Universal NFC intro" />
 
         <activity
             android:name=".components.tabs.services.keyrecovery.KeyRecoveryActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".components.tabs.services.emergencylockdown.EmergencyLockdownActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".components.tabs.services.inheritanceplanning.InheritancePlanningActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".membership.authentication.WalletAuthenticationActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".nonsubscriber.NonSubscriberActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".membership.byzantine.groupdashboard.GroupDashboardActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity
             android:name="com.nunchuk.android.main.membership.policy.ConfigServerKeyActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar" />
 
         <activity
             android:name="com.nunchuk.android.main.membership.byzantine.payment.RecurringPaymentActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name="com.nunchuk.android.main.membership.byzantine.primaryowner.PrimaryOwnerActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".rollover.RollOverWalletActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".membership.key.desktop.AddDesktopKeyActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".groupwallet.FreeGroupWalletActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".addressreuse.AddressReuseActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".groupwallet.join.UnableJoinGroupWalletActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".groupwallet.join.CommonQRCodeActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
         <activity android:name="com.nunchuk.android.main.MainComposeActivity" />
 
@@ -93,26 +76,21 @@
             android:name=".membership.signer.SignerIntroActivity"
             android:exported="true"
             android:label="@string/nc_add_signer_title"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".membership.backupseedphrase.BackUpSeedPhraseActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name=".membership.honey.distribution.KeyDistributionActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
             android:name="com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.ClaimInheritanceActivity"
-            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name="com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.ClaimTransactionActivity"
-            android:screenOrientation="portrait" />
+            android:name="com.nunchuk.android.main.components.tabs.services.inheritanceplanning.claim.ClaimTransactionActivity" />
 
     </application>
 

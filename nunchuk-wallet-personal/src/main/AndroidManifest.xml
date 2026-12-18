@@ -5,12 +5,10 @@
         <activity
             android:name=".components.taproot.TaprootActivity"
             android:label="@string/nc_text_warning"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".components.stablecoin.StablecoinWalletActivity"
-            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
     </application>
 
