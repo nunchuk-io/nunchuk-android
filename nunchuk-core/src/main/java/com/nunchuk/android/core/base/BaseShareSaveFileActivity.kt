@@ -43,7 +43,8 @@ abstract class BaseShareSaveFileActivity<Binding : ViewBinding> : BaseActivity<B
         }
     }
 
-    protected fun showSaveShareOption(includeQrExport: Boolean = true) {
+    /** Only pass [includeQrExport] = true from a screen that overrides [exportAsQR]. */
+    protected fun showSaveShareOption(includeQrExport: Boolean = false) {
         val options = mutableListOf<SheetOption>()
         
         if (includeQrExport) {

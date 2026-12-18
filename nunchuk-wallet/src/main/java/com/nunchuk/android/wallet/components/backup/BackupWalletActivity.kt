@@ -22,10 +22,12 @@ package com.nunchuk.android.wallet.components.backup
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.nunchuk.android.core.base.BaseShareSaveFileActivity
 import com.nunchuk.android.core.push.PushEvent
+import com.nunchuk.android.core.util.ExportWalletQRCodeType
 import com.nunchuk.android.core.util.navigateToSelectWallet
 import com.nunchuk.android.core.wallet.WalletSecurityArgs
 import com.nunchuk.android.core.wallet.WalletSecurityType
@@ -50,6 +52,13 @@ class BackupWalletActivity : BaseShareSaveFileActivity<ActivityWalletBackupWalle
     private val args: BackUpWalletArgs by lazy { BackUpWalletArgs.deserializeFrom(intent) }
 
     private val viewModel: BackupWalletViewModel by viewModels()
+
+    private val exportQrLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == RESULT_OK) {
+                navigateToNextScreen(isBackupSuccessful = true)
+            }
+        }
 
     override fun initializeBinding() = ActivityWalletBackupWalletBinding.inflate(layoutInflater)
 
@@ -79,7 +88,7 @@ class BackupWalletActivity : BaseShareSaveFileActivity<ActivityWalletBackupWalle
         if (args.isFromWalletDetails) {
             NCToastMessage(this).show(R.string.nc_wallet_has_been_created)
         }
-        binding.btnBackup.setOnClickListener { showSaveShareOption() }
+        binding.btnBackup.setOnClickListener { showSaveShareOption(includeQrExport = true) }
         binding.btnSkipBackup.setOnClickListener {
             navigateToNextScreen(isBackupSuccessful = false)
         }
@@ -160,6 +169,15 @@ class BackupWalletActivity : BaseShareSaveFileActivity<ActivityWalletBackupWalle
 
     override fun saveFileToLocal() {
         viewModel.saveBSMSToLocal()
+    }
+
+    override fun exportAsQR() {
+        navigator.openDynamicQRScreen(
+            this,
+            exportQrLauncher,
+            args.wallet.id,
+            ExportWalletQRCodeType.DESCRIPTOR_QR
+        )
     }
 
     private fun handleEvent(event: BackupWalletEvent) {
