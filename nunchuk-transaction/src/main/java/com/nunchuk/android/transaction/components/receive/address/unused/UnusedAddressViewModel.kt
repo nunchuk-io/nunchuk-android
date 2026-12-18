@@ -19,6 +19,7 @@
 
 package com.nunchuk.android.transaction.components.receive.address.unused
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.core.domain.utils.GetTrezorAddressDeeplinkUseCase
@@ -64,6 +65,7 @@ internal class UnusedAddressViewModel @Inject constructor(
     private val isMyCoinUseCase: IsMyCoinUseCase,
     private val markAddressAsUsedUseCase: MarkAddressAsUsedUseCase,
     private val pushEventManager: PushEventManager,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val _state = MutableStateFlow(UnusedAddressState())
     val state: StateFlow<UnusedAddressState> = _state.asStateFlow()
@@ -72,26 +74,39 @@ internal class UnusedAddressViewModel @Inject constructor(
     val event: SharedFlow<UnusedAddressEvent> = _event.asSharedFlow()
 
     /*
-     * Screen-level selection and the sheets shown over it. Kept here, not on the fragment, so the
-     * page in view and an open verify sheet (with its device session) survive a configuration
-     * change. A non-null address shows that key type's verify sheet.
+     * Screen-level selection and the sheets shown over it. Kept in the SavedStateHandle, not on
+     * the fragment, so the page in view and an open verify sheet survive a configuration change
+     * and process death. A non-null address shows that key type's verify sheet.
      */
-    var currentPage = 0
-    private val _openTrezorSuiteDeeplink = MutableStateFlow<String?>(null)
-    val openTrezorSuiteDeeplink = _openTrezorSuiteDeeplink.asStateFlow()
-    private val _ledgerVerifyAddress = MutableStateFlow<String?>(null)
-    val ledgerVerifyAddress = _ledgerVerifyAddress.asStateFlow()
-    private val _bitBoxVerifyAddress = MutableStateFlow<String?>(null)
-    val bitBoxVerifyAddress = _bitBoxVerifyAddress.asStateFlow()
+    var currentPage: Int
+        get() = savedStateHandle.get<Int>(KEY_CURRENT_PAGE) ?: 0
+        set(value) {
+            savedStateHandle[KEY_CURRENT_PAGE] = value
+        }
+    val openTrezorSuiteDeeplink = savedStateHandle.getStateFlow<String?>(KEY_TREZOR_DEEPLINK, null)
+    val ledgerVerifyAddress = savedStateHandle.getStateFlow<String?>(KEY_LEDGER_VERIFY_ADDRESS, null)
+    val bitBoxVerifyAddress = savedStateHandle.getStateFlow<String?>(KEY_BITBOX_VERIFY_ADDRESS, null)
 
-    fun setOpenTrezorSuiteDeeplink(deeplink: String?) = _openTrezorSuiteDeeplink.update { deeplink }
+    fun setOpenTrezorSuiteDeeplink(deeplink: String?) {
+        savedStateHandle[KEY_TREZOR_DEEPLINK] = deeplink
+    }
 
-    fun setLedgerVerifyAddress(address: String?) = _ledgerVerifyAddress.update { address }
+    fun setLedgerVerifyAddress(address: String?) {
+        savedStateHandle[KEY_LEDGER_VERIFY_ADDRESS] = address
+    }
 
-    fun setBitBoxVerifyAddress(address: String?) = _bitBoxVerifyAddress.update { address }
+    fun setBitBoxVerifyAddress(address: String?) {
+        savedStateHandle[KEY_BITBOX_VERIFY_ADDRESS] = address
+    }
 
     private lateinit var walletId: String
-    private var lastHandledTrezorCallback: String = ""
+
+    // Saved so a Trezor callback already handled is not handled again after process death.
+    private var lastHandledTrezorCallback: String
+        get() = savedStateHandle.get<String>(KEY_LAST_TREZOR_CALLBACK).orEmpty()
+        set(value) {
+            savedStateHandle[KEY_LAST_TREZOR_CALLBACK] = value
+        }
 
     fun init(walletId: String) {
         this.walletId = walletId
@@ -248,5 +263,13 @@ internal class UnusedAddressViewModel @Inject constructor(
 
     suspend fun getAddressIndex(address: String): Int {
         return getAddressIndexUseCase(GetAddressIndexUseCase.Params(walletId, address)).getOrThrow()
+    }
+
+    private companion object {
+        const val KEY_CURRENT_PAGE = "UnusedAddressViewModel.currentPage"
+        const val KEY_TREZOR_DEEPLINK = "UnusedAddressViewModel.trezorDeeplink"
+        const val KEY_LEDGER_VERIFY_ADDRESS = "UnusedAddressViewModel.ledgerVerifyAddress"
+        const val KEY_BITBOX_VERIFY_ADDRESS = "UnusedAddressViewModel.bitBoxVerifyAddress"
+        const val KEY_LAST_TREZOR_CALLBACK = "UnusedAddressViewModel.lastTrezorCallback"
     }
 }

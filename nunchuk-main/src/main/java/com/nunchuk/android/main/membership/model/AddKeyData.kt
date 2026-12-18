@@ -20,6 +20,7 @@
 package com.nunchuk.android.main.membership.model
 
 import android.content.Context
+import android.os.Parcelable
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.core.util.DEFAULT_KEY_NAME
 import com.nunchuk.android.core.util.HARDWARE_KEY_NAME
@@ -31,6 +32,7 @@ import com.nunchuk.android.model.inheritance.ClaimOption
 import com.nunchuk.android.model.inheritance.InheritanceKeyVerification
 import com.nunchuk.android.model.isAddInheritanceKey
 import com.nunchuk.android.model.isTimelockStep
+import kotlinx.parcelize.Parcelize
 
 data class AddKeyData(
     val type: MembershipStep,
@@ -132,11 +134,12 @@ data class AddKeyData(
 /**
  * Represents data for a single step within a card
  */
+@Parcelize
 data class StepData(
     val signer: SignerModel? = null,
     val verifyType: VerifyType = VerifyType.NONE,
     val timelock: TimelockExtra? = null
-) {
+) : Parcelable {
     val isComplete: Boolean
         get() = signer != null || verifyType != VerifyType.NONE
 
@@ -146,10 +149,11 @@ data class StepData(
 }
 
 
+@Parcelize
 data class AddKeyOnChainData(
     val steps: List<MembershipStep>, // Ordered: [timelockStep, regularStep]
     val stepDataMap: Map<MembershipStep, StepData> = emptyMap()
-) {
+) : Parcelable {
 
     val type: MembershipStep
         get() = steps.lastOrNull() ?: MembershipStep.ADD_SEVER_KEY

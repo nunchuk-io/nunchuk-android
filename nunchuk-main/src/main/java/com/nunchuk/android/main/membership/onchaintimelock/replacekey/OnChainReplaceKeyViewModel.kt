@@ -131,8 +131,12 @@ class OnChainReplaceKeysViewModel @Inject constructor(
             savedStateHandle[KEY_SELECTED_SIGNER_TAG] = value
         }
 
-    /** The card whose key is being replaced (not Parcelable; kept here so it survives the host recreating). */
-    var currentKeyData: AddReplaceKeyOnChainData? = null
+    /** The card whose key is being replaced; saved so it survives the host recreating and process death. */
+    var currentKeyData: AddReplaceKeyOnChainData?
+        get() = savedStateHandle.get<AddReplaceKeyOnChainData>(KEY_CURRENT_KEY_DATA)
+        set(value) {
+            savedStateHandle[KEY_CURRENT_KEY_DATA] = value
+        }
     private val args = ReplaceKeysFragmentArgs.fromSavedStateHandle(savedStateHandle)
     private val _uiState =
         MutableStateFlow(OnChainReplaceKeysUiState())
@@ -1367,3 +1371,4 @@ data class OnChainReplaceKeysUiState(
 )
 
 private const val KEY_SELECTED_SIGNER_TAG = "OnChainReplaceKeyViewModel.KEY_SELECTED_SIGNER_TAG"
+private const val KEY_CURRENT_KEY_DATA = "OnChainReplaceKeyViewModel.KEY_CURRENT_KEY_DATA"

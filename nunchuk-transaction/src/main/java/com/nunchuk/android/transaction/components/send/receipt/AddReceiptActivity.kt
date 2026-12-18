@@ -28,10 +28,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -203,6 +205,15 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
             var selectingPaths by flowState.selectingPaths
             var timelockCoin by flowState.timelockCoin
             val state by viewModel.state.collectAsStateWithLifecycle()
+
+            // After process death the restored back stack can sit on a step whose data (draft tx,
+            // signing paths, timelock coin, the confirm view model's receipts) is gone. Return to
+            // the first step, which recreates it; SELECT_PATH then re-runs its policy check below.
+            LaunchedEffect(Unit) {
+                if (flowState.consumeRestoredAfterProcessDeath()) {
+                    navController.popBackStack(navController.graph.startDestinationId, false)
+                }
+            }
 
             LaunchedEffect(Unit) {
                 transactionConfirmViewModel.event.collect {
@@ -394,11 +405,12 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
                         }
                     )
                 }
-                composable<TaprootFeeSelection> {
+                composable<TaprootFeeSelection> { entry ->
                     val confirmTransactionUiState by transactionConfirmViewModel.uiState.collectAsStateWithLifecycle()
                     val tx = draftTx
                     LaunchedEffect(tx) {
-                        if (tx == null) {
+                        // Guard: the process-death reset above may already have popped this entry.
+                        if (tx == null && navController.currentBackStackEntry?.id == entry.id) {
                             navController.popBackStack()
                         }
                     }
@@ -938,13 +950,57 @@ class AddReceiptActivity : BaseComposeNfcActivity() {
     }
 }
 
-/** Flow state of [AddReceiptActivity] that must outlive activity recreation. */
-class AddReceiptFlowState : ViewModel() {
-    val selectAddressType = mutableStateOf(SelectAddressType.NONE.ordinal)
-    val selectAddressName = mutableStateOf("")
+/**
+ * Flow state of [AddReceiptActivity] that must outlive activity recreation.
+ *
+ * The selected address survives process death. The draft tx, signing paths and timelock coin are
+ * SDK results too large or not Parcelable to save; they live only as long as this instance, and
+ * after process death [consumeRestoredAfterProcessDeath] sends the flow back to the step that
+ * recomputes them.
+ */
+class AddReceiptFlowState(savedStateHandle: SavedStateHandle) : ViewModel() {
+    val selectAddressType = savedStateHandle.savedMutableState(KEY_SELECT_ADDRESS_TYPE, SelectAddressType.NONE.ordinal)
+    val selectAddressName = savedStateHandle.savedMutableState(KEY_SELECT_ADDRESS_NAME, "")
     val draftTx = mutableStateOf<TaprootDraftTransaction?>(null)
     val dummySigningPaths = mutableStateOf(emptyList<Pair<SigningPath, Amount>>())
     val selectingPaths = mutableStateOf<List<SigningPath>>(emptyList())
     val timelockCoin = mutableStateOf<TimelockCoin?>(null)
+
+    // Not saved on purpose: after process death the policy check must run again to rebuild
+    // dummySigningPaths.
     var signingPolicyChecked = false
+
+    // The flag is in the saved state but this instance is new: the process was killed.
+    private var restoredAfterProcessDeath = savedStateHandle.get<Boolean>(KEY_STARTED) == true
+
+    init {
+        savedStateHandle[KEY_STARTED] = true
+    }
+
+    /** True once if this flow was restored after process death. */
+    fun consumeRestoredAfterProcessDeath(): Boolean =
+        restoredAfterProcessDeath.also { restoredAfterProcessDeath = false }
+
+    private companion object {
+        const val KEY_STARTED = "AddReceiptFlowState.started"
+        const val KEY_SELECT_ADDRESS_TYPE = "AddReceiptFlowState.selectAddressType"
+        const val KEY_SELECT_ADDRESS_NAME = "AddReceiptFlowState.selectAddressName"
+    }
+}
+
+/** A [MutableState] that writes every new value through to this handle under [key]. */
+private fun <T> SavedStateHandle.savedMutableState(key: String, default: T): MutableState<T> {
+    val state = mutableStateOf(get<T>(key) ?: default)
+    val handle = this
+    return object : MutableState<T> {
+        override var value: T
+            get() = state.value
+            set(newValue) {
+                state.value = newValue
+                handle[key] = newValue
+            }
+
+        override fun component1(): T = value
+        override fun component2(): (T) -> Unit = { value = it }
+    }
 }

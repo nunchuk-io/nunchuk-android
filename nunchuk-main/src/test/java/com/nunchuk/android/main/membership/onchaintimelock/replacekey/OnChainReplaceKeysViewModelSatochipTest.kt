@@ -204,6 +204,7 @@ class OnChainReplaceKeysViewModelSatochipTest {
         getChainSettingFlowUseCase = getChainSetting,
         setReplaceKeyVerifiedUseCase = mockk(relaxed = true),
         satochipAccountReader = SatochipAccountReader(resolver),
+        onChainVerifyKeyResolver = mockk(relaxed = true),
     )
 
     private companion object {
