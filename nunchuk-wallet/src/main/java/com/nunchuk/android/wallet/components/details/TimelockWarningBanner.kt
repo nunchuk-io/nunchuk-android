@@ -108,7 +108,8 @@ internal fun TimelockWarningBanner(
             modifier = Modifier.size(20.dp),
         )
         val annotated = buildAnnotatedString {
-            val cleaned = lockInfo.trim().removeSuffix(viewCoinsLabel).trim()
+            // The copy ends with "View coins." – drop that tail so the label shows once, as the link.
+            val cleaned = lockInfo.trim().removeSuffix(".").trim().removeSuffix(viewCoinsLabel).trim()
             if (cleaned.isNotEmpty()) {
                 append(cleaned)
                 append(' ')
