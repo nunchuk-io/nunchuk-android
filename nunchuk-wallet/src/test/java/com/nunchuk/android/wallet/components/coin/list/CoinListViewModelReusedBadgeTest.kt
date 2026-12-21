@@ -9,6 +9,7 @@ import com.nunchuk.android.model.ReusedAddress
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.model.Wallet
 import com.nunchuk.android.type.AddressType
+import com.nunchuk.android.type.CoinStatus
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.GetScriptNodeFromMiniscriptTemplateUseCase
 import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
@@ -121,6 +122,19 @@ class CoinListViewModelReusedBadgeTest {
     }
 
     @Test
+    fun `a coin in a pending transaction gets no badge`() {
+        val reused = setOf(ADDR_REUSED)
+        listOf(
+            CoinStatus.OUTGOING_PENDING_SIGNATURES,
+            CoinStatus.OUTGOING_PENDING_BROADCAST,
+            CoinStatus.OUTGOING_PENDING_CONFIRMATION,
+        ).forEach { status ->
+            assertFalse(status.name, coin("p", ADDR_REUSED, 1, status = status).isOnReusedAddress(reused))
+        }
+        assertTrue(coin("c", ADDR_REUSED, 1, status = CoinStatus.INCOMING_PENDING_CONFIRMATION).isOnReusedAddress(reused))
+    }
+
+    @Test
     fun `a coin without an address never matches`() {
         assertFalse(coin("x", "", 1).isOnReusedAddress(setOf("")))
     }
@@ -161,12 +175,19 @@ class CoinListViewModelReusedBadgeTest {
         )
     }
 
-    private fun coin(txid: String, address: String, amount: Long, isLocked: Boolean = false) = UnspentOutput(
+    private fun coin(
+        txid: String,
+        address: String,
+        amount: Long,
+        isLocked: Boolean = false,
+        status: CoinStatus = CoinStatus.CONFIRMED,
+    ) = UnspentOutput(
         txid = txid,
         vout = 0,
         address = address,
         amount = Amount(amount),
         isLocked = isLocked,
+        status = status,
     )
 
     private companion object {
