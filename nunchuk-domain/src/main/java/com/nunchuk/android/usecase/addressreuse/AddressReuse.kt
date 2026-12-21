@@ -10,18 +10,13 @@ import com.nunchuk.android.type.WalletType
 private val UnspentOutput.sortTime: Long
     get() = if (time > 0L) time else Long.MAX_VALUE
 
-/** Coins already spent by a transaction that is waiting to be signed, broadcast or confirmed. */
-val UnspentOutput.isInPendingTransaction: Boolean
-    get() = status == CoinStatus.OUTGOING_PENDING_SIGNATURES ||
-        status == CoinStatus.OUTGOING_PENDING_BROADCAST ||
-        status == CoinStatus.OUTGOING_PENDING_CONFIRMATION
-
 /**
- * A coin the user can still move: not already in a pending transaction. A locked coin counts too;
- * Move asks to unlock it first ([lockedMovableCoins]).
+ * A coin the user can move off its reused address: any coin not spent yet, as in Rollover. A coin in
+ * a pending transaction (waiting for signatures, broadcast or confirmation) counts too, and so does
+ * a locked one; Move asks to unlock it first ([lockedMovableCoins]).
  */
 val UnspentOutput.isMovableReusedCoin: Boolean
-    get() = !isInPendingTransaction
+    get() = status != CoinStatus.SPENT
 
 /**
  * Display order: addresses already spent from come first, then by their newest coin.
@@ -43,7 +38,7 @@ fun supportsAddressReuseCheck(addressType: AddressType, walletType: WalletType, 
 
 /**
  * The address-reuse banner shows while the warning is not dismissed, the wallet supports the check,
- * and at least one coin on a reused address is not in a pending transaction yet (locked or not).
+ * and at least one coin on a reused address is not spent yet (locked or in a pending transaction too).
  */
 fun shouldShowAddressReuseBanner(
     isDismissed: Boolean,

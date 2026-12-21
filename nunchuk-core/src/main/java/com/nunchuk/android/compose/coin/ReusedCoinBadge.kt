@@ -44,9 +44,9 @@ import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.usecase.addressreuse.isMovableReusedCoin
 
 /**
- * True when the coin sits on one of the wallet's reused addresses and can still be moved off it.
- * A coin already in a pending transaction is on its way out, so it gets no badge: the same rule
- * as the address-reuse banner.
+ * True when the coin sits on one of the wallet's reused addresses and can still be moved off it:
+ * the same rule as the address-reuse banner and Move, so a coin in a pending transaction gets the
+ * badge too.
  */
 fun UnspentOutput.isOnReusedAddress(reusedAddresses: Set<String>): Boolean =
     address.isNotEmpty() && address in reusedAddresses && isMovableReusedCoin

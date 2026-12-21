@@ -65,14 +65,14 @@ class SeparateAddressesUseCasesTest {
         UnspentOutput(txid = txid, vout = 0, amount = Amount(amount), isLocked = isLocked, status = status, time = 1L)
 
     /**
-     * Address "a" (spent from): a1 plus a locked a2. Address "b": b1. Address "c": only a coin already in
-     * a pending transaction. The wallet has issued receive addresses up to index 4 ("issued", unused but
+     * Address "a" (spent from): a1 plus a locked a2. Address "b": b1. Address "c": only a spent coin,
+     * so nothing to move. The wallet has issued receive addresses up to index 4 ("issued", unused but
      * maybe shared), so the destinations are derived from index 5 on.
      */
     private val reused = listOf(
         ReusedAddress("a", listOf(coin("a1", 750_000), coin("a2", 10_000, isLocked = true)), hasSpent = true),
         ReusedAddress("b", listOf(coin("b1", 500_000)), hasSpent = false),
-        ReusedAddress("c", listOf(coin("c1", 80_000, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)), hasSpent = false),
+        ReusedAddress("c", listOf(coin("c1", 80_000, status = CoinStatus.SPENT)), hasSpent = false),
     )
 
     private val byDestination = mapOf("fresh1" to transactions[0], "fresh2" to transactions[1])
@@ -222,13 +222,13 @@ class SeparateAddressesUseCasesTest {
     }
 
     @Test
-    fun `locked and pending coins stay put, and no reused address is a destination`() = runTest {
+    fun `locked and spent coins stay put, and no reused address is a destination`() = runTest {
         stubCreate()
 
         val drafts = draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
 
         assertEquals(transactions, drafts)
-        // a2 (locked) and c1 (pending) are never spent; address c has nothing left to move.
+        // a2 (locked) and c1 (spent) are never moved; address c has nothing left to move.
         verify(exactly = 2) { nativeSdk.draftTransaction(any(), any(), any(), any(), any(), any(), any(), any()) }
         verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh1" to Amount(750_000)), listOf(TxInput("a1", 0)), any(), true, "", false, null) }
         verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh2" to Amount(500_000)), listOf(TxInput("b1", 0)), any(), true, "", false, null) }
@@ -250,11 +250,11 @@ class SeparateAddressesUseCasesTest {
     }
 
     @Test
-    fun `with every reused coin locked or pending nothing is drafted`() = runTest {
+    fun `with every reused coin locked or spent nothing is drafted`() = runTest {
         stubCreate()
         every { nativeSdk.getReusedAddresses(WALLET_ID, any()) } returns listOf(
             ReusedAddress("a", listOf(coin("a2", 10_000, isLocked = true)), hasSpent = true),
-            ReusedAddress("c", listOf(coin("c1", 80_000, status = CoinStatus.OUTGOING_PENDING_BROADCAST)), hasSpent = false),
+            ReusedAddress("c", listOf(coin("c1", 80_000, status = CoinStatus.SPENT)), hasSpent = false),
         )
 
         val drafts = draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
@@ -262,6 +262,27 @@ class SeparateAddressesUseCasesTest {
         assertTrue(drafts.isEmpty())
         verify(exactly = 0) { nativeSdk.draftTransaction(any(), any(), any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { nativeSdk.newAddress(any(), any()) }
+    }
+
+    @Test
+    fun `coins in a pending transaction are moved too, as in Rollover`() = runTest {
+        stubCreate()
+        every { nativeSdk.getReusedAddresses(WALLET_ID, any()) } returns listOf(
+            ReusedAddress("a", listOf(coin("a1", 750_000, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)), hasSpent = true),
+            ReusedAddress("b", listOf(coin("b1", 500_000, status = CoinStatus.OUTGOING_PENDING_CONFIRMATION)), hasSpent = false),
+            ReusedAddress("c", listOf(coin("c1", 80_000, status = CoinStatus.OUTGOING_PENDING_BROADCAST)), hasSpent = false),
+        )
+        every {
+            nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh3" to Amount(80_000)), any(), any(), any(), any(), any(), any())
+        } returns transactions[1]
+
+        val drafts = draft(DraftConsolidateTransactionsUseCase.Params(WALLET_ID, separateAddress = true)).getOrThrow()
+
+        // One transaction per address, as the Required transactions count shows.
+        assertEquals(3, drafts.size)
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh1" to Amount(750_000)), listOf(TxInput("a1", 0)), any(), true, "", false, null) }
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh2" to Amount(500_000)), listOf(TxInput("b1", 0)), any(), true, "", false, null) }
+        verify { nativeSdk.draftTransaction(WALLET_ID, mapOf("fresh3" to Amount(80_000)), listOf(TxInput("c1", 0)), any(), true, "", false, null) }
     }
 
     @Test

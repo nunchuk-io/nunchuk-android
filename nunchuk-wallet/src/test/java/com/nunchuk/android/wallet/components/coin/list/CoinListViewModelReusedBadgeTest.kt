@@ -122,16 +122,17 @@ class CoinListViewModelReusedBadgeTest {
     }
 
     @Test
-    fun `a coin in a pending transaction gets no badge`() {
+    fun `a coin in a pending transaction keeps the badge, a spent one has none`() {
         val reused = setOf(ADDR_REUSED)
         listOf(
+            CoinStatus.INCOMING_PENDING_CONFIRMATION,
             CoinStatus.OUTGOING_PENDING_SIGNATURES,
             CoinStatus.OUTGOING_PENDING_BROADCAST,
             CoinStatus.OUTGOING_PENDING_CONFIRMATION,
         ).forEach { status ->
-            assertFalse(status.name, coin("p", ADDR_REUSED, 1, status = status).isOnReusedAddress(reused))
+            assertTrue(status.name, coin("p", ADDR_REUSED, 1, status = status).isOnReusedAddress(reused))
         }
-        assertTrue(coin("c", ADDR_REUSED, 1, status = CoinStatus.INCOMING_PENDING_CONFIRMATION).isOnReusedAddress(reused))
+        assertFalse(coin("s", ADDR_REUSED, 1, status = CoinStatus.SPENT).isOnReusedAddress(reused))
     }
 
     @Test

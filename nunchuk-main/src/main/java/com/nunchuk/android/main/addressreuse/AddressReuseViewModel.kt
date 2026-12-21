@@ -135,8 +135,8 @@ class AddressReuseViewModel @Inject constructor(
 
     /**
      * Coins on one reused address go straight to Consolidate; coins on 2+ addresses ask how to move
-     * them first. Coins already in a pending transaction are never moved. When a listed coin is
-     * locked, the user is asked to unlock it first ([AddressReuseEvent.ConfirmUnlockCoins]).
+     * them first. As in Rollover, coins already in a pending transaction are moved too. When a listed
+     * coin is locked, the user is asked to unlock it first ([AddressReuseEvent.ConfirmUnlockCoins]).
      */
     fun onMoveClicked() {
         if (pendingServerUpload != null) {
@@ -641,7 +641,7 @@ sealed class AddressReuseEvent {
 
     data class SeparateTransactionsCreated(val count: Int) : AddressReuseEvent()
 
-    /** Every coin on a reused address is already in a pending transaction. */
+    /** No coin is left on a reused address to move (all of them were spent meanwhile). */
     data object NoMovableCoins : AddressReuseEvent()
 
     /** A listed coin is locked: ask the user to unlock it before moving (Yes → [AddressReuseViewModel.onUnlockCoinsConfirmed]). */

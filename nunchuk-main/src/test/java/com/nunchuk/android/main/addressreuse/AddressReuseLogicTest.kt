@@ -123,7 +123,7 @@ class AddressReuseLogicTest {
     }
 
     @Test
-    fun `banner hidden when every coin is in a pending transaction`() {
+    fun `banner shows when every coin is in a pending transaction, as Rollover moves them too`() {
         val pending = listOf(
             address(
                 "a", true,
@@ -132,7 +132,12 @@ class AddressReuseLogicTest {
             ),
             address("b", false, coin("3", status = CoinStatus.OUTGOING_PENDING_CONFIRMATION)),
         )
-        assertFalse(show(addresses = pending))
+        assertTrue(show(addresses = pending))
+    }
+
+    @Test
+    fun `banner hidden when every coin is spent`() {
+        assertFalse(show(addresses = listOf(address("a", true, coin("1", status = CoinStatus.SPENT)))))
     }
 
     @Test
@@ -145,36 +150,38 @@ class AddressReuseLogicTest {
     }
 
     @Test
-    fun `banner hidden when the only locked coin is in a pending transaction`() {
+    fun `banner shows when the only locked coin is in a pending transaction`() {
         val pendingLocked = listOf(
             address("a", true, coin("1", isLocked = true, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
         )
-        assertFalse(show(addresses = pendingLocked))
+        assertTrue(show(addresses = pendingLocked))
     }
 
     @Test
-    fun `movable coins keep locked coins, drop pending ones and the addresses left empty`() {
+    fun `movable coins keep locked and pending coins, drop spent ones and the addresses left empty`() {
         val addresses = listOf(
             address("a", true, coin("1", isLocked = true), coin("2")),
             address("b", false, coin("3", status = CoinStatus.OUTGOING_PENDING_BROADCAST)),
             address("c", false, coin("5", status = CoinStatus.INCOMING_PENDING_CONFIRMATION)),
             address("d", false, coin("6", isLocked = true)),
+            address("e", false, coin("7", status = CoinStatus.SPENT)),
         )
 
         val movable = addresses.withMovableCoins()
 
-        assertEquals(listOf("a", "c", "d"), movable.map { it.address })
-        assertEquals(listOf("1", "2", "5", "6"), movable.flatMap { it.unspentOutputs }.map { it.txid })
+        assertEquals(listOf("a", "b", "c", "d"), movable.map { it.address })
+        assertEquals(listOf("1", "2", "3", "5", "6"), movable.flatMap { it.unspentOutputs }.map { it.txid })
     }
 
     @Test
-    fun `locked movable coins are the locked ones not in a pending transaction`() {
+    fun `locked movable coins are the locked ones not spent, pending ones included`() {
         val addresses = listOf(
             address("a", true, coin("1", isLocked = true), coin("2")),
             address("b", false, coin("3", isLocked = true, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
             address("c", false, coin("4", isLocked = true, status = CoinStatus.INCOMING_PENDING_CONFIRMATION)),
+            address("d", false, coin("5", isLocked = true, status = CoinStatus.SPENT)),
         )
 
-        assertEquals(listOf("1", "4"), addresses.lockedMovableCoins().map { it.txid })
+        assertEquals(listOf("1", "3", "4"), addresses.lockedMovableCoins().map { it.txid })
     }
 }

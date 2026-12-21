@@ -20,9 +20,9 @@ data class ConsolidateBatch(
 
 /**
  * The batches that move the movable coins on the wallet's reused addresses: one per address when
- * [separateAddress], otherwise one for all of them. Coins already in a pending transaction stay where
- * they are. Move asks to unlock locked coins before it drafts, so a coin still locked here was locked
- * again meanwhile and stays too.
+ * [separateAddress], otherwise one for all of them. As in Rollover, coins already in a pending
+ * transaction are moved too. Move asks to unlock locked coins before it drafts, so a coin still
+ * locked here was locked again meanwhile and stays.
  *
  * The library's consolidate APIs can't exclude coins, so the app builds the batches itself. Each one
  * goes to a fresh receive address past the ones the wallet has issued ([freshReceiveAddresses]).

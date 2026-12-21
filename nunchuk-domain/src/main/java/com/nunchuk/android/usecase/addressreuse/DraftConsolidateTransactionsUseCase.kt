@@ -12,8 +12,9 @@ import javax.inject.Inject
 /**
  * Drafts the transactions that move every movable coin on the wallet's reused addresses to new
  * addresses of the same wallet: one transaction, or one per address when [Params.separateAddress].
- * Locked and pending coins stay put. An address whose coins can't cover its fee is left out, so the
- * list may be short or empty. See [prepareConsolidateBatches].
+ * Coins in a pending transaction are moved too, as in Rollover; locked ones stay put. An address
+ * whose coins can't cover its fee is left out, so the list may be short or empty. See
+ * [prepareConsolidateBatches].
  */
 class DraftConsolidateTransactionsUseCase @Inject constructor(
     @IoDispatcher ioDispatcher: CoroutineDispatcher,

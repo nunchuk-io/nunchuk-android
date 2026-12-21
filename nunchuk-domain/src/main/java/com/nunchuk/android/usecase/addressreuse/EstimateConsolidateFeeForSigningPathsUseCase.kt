@@ -19,8 +19,8 @@ class EstimateConsolidateFeeForSigningPathsUseCase @Inject constructor(
 ) : UseCase<EstimateConsolidateFeeForSigningPathsUseCase.Params, List<Pair<SigningPath, Amount>>>(ioDispatcher) {
 
     /**
-     * The library lists the signing paths, but its fees include locked and pending coins, so each
-     * path's fee is summed again over the app-side batches ([prepareConsolidateBatches]). A batch
+     * The library lists the signing paths, but its fees include locked coins, so each path's fee is
+     * summed again over the app-side batches ([prepareConsolidateBatches]). A batch
      * that can't pay its fee adds nothing; a path that fails for another reason (e.g. a timelock not
      * reached yet) is left out, and when every path fails the first error is thrown.
      */

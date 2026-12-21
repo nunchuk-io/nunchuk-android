@@ -25,6 +25,7 @@ import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.CoinTag
 import com.nunchuk.android.model.UnspentOutput
+import com.nunchuk.android.type.CoinStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -172,5 +173,7 @@ class ReusedCoinBadgeScreenshotTest {
         scheduleTime = if (scheduled) 1_795_538_400_000L else 0L,
         tags = tags,
         memo = memo,
+        // UnspentOutput defaults to SPENT, which never gets the badge.
+        status = CoinStatus.CONFIRMED,
     )
 }

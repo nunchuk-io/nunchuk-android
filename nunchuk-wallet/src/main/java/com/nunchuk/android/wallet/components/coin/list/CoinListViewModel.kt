@@ -300,9 +300,9 @@ class CoinListViewModel @Inject constructor(
     }
 
     /**
-     * Same rule as the address-reuse banner: locked coins included, coins in a pending transaction
-     * left out (see [com.nunchuk.android.compose.coin.isOnReusedAddress]). But the badge
-     * describes the coin, so it ignores the banner's Dismiss.
+     * Same rule as the address-reuse banner (see [com.nunchuk.android.compose.coin.isOnReusedAddress]):
+     * locked coins and coins in a pending transaction included. But the badge describes the coin,
+     * so it ignores the banner's Dismiss.
      */
     private fun getReusedAddresses() {
         if (supportsReuseCheck != true) return

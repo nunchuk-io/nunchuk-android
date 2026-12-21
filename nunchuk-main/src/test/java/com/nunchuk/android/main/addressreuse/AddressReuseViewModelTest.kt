@@ -237,10 +237,10 @@ class AddressReuseViewModelTest {
         val vm = viewModel(
             listOf(
                 ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50)), hasSpent = true),
-                // Only pending coins: this address does not count.
+                // Only spent coins: this address does not count.
                 ReusedAddress(
                     "b",
-                    listOf(coin("b1", 200, status = CoinStatus.OUTGOING_PENDING_BROADCAST), coin("b2", 300, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
+                    listOf(coin("b1", 200, status = CoinStatus.SPENT), coin("b2", 300, status = CoinStatus.SPENT)),
                     hasSpent = false,
                 ),
             )
@@ -255,11 +255,11 @@ class AddressReuseViewModelTest {
     }
 
     @Test
-    fun `move with only pending coins reports nothing to move`() = runTest {
+    fun `move with only spent coins reports nothing to move`() = runTest {
         val vm = viewModel(
             listOf(
-                ReusedAddress("a", listOf(coin("a1", 100, isLocked = true, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)), hasSpent = true),
-                ReusedAddress("b", listOf(coin("b1", 200, status = CoinStatus.OUTGOING_PENDING_BROADCAST)), hasSpent = false),
+                ReusedAddress("a", listOf(coin("a1", 100, isLocked = true, status = CoinStatus.SPENT)), hasSpent = true),
+                ReusedAddress("b", listOf(coin("b1", 200, status = CoinStatus.SPENT)), hasSpent = false),
             )
         )
         val events = collectEvents(vm)
@@ -281,7 +281,11 @@ class AddressReuseViewModelTest {
 
     private val afterUnlock = listOf(
         ReusedAddress("a", listOf(coin("a1", 100), coin("a2", 50)), hasSpent = true),
-        withLockedCoin[1],
+        ReusedAddress(
+            "b",
+            listOf(coin("b1", 200), coin("b2", 400, status = CoinStatus.OUTGOING_PENDING_SIGNATURES)),
+            hasSpent = false,
+        ),
     )
 
     @Test
@@ -323,13 +327,15 @@ class AddressReuseViewModelTest {
 
         vm.onUnlockCoinsConfirmed()
 
-        // Only a2: b2 is locked but already in a pending transaction.
+        // a2 and b2: a locked coin in a pending transaction is moved too, as in Rollover.
         assertEquals(
-            listOf(UnLockCoinUseCase.Params(groupId = "group", walletId = WALLET_ID, txId = "a2", vout = 1, isAssistedWallet = true)),
+            listOf("a2", "b2").map { txId ->
+                UnLockCoinUseCase.Params(groupId = "group", walletId = WALLET_ID, txId = txId, vout = 1, isAssistedWallet = true)
+            },
             params,
         )
         assertEquals(afterUnlock, vm.state.value.addresses)
-        // a (a1 + a2) and b (b1) are on 2 addresses: the option sheet.
+        // a (a1 + a2) and b (b1 + b2) are on 2 addresses: the option sheet.
         assertTrue(vm.state.value.showMoveOptions)
         assertFalse(events.any { it is AddressReuseEvent.Error })
     }
@@ -404,7 +410,7 @@ class AddressReuseViewModelTest {
     }
 
     @Test
-    fun `consolidate moves every movable coin to the first unused address`() = runTest {
+    fun `consolidate moves every unspent coin, pending ones included, to the first unused address`() = runTest {
         val vm = viewModel(
             listOf(
                 ReusedAddress("a", listOf(coin("a1", 100)), hasSpent = true),
@@ -423,9 +429,9 @@ class AddressReuseViewModelTest {
         assertFalse(vm.state.value.showMoveOptions)
         val params = events.filterIsInstance<AddressReuseEvent.Consolidate>().single().params
         assertEquals(FRESH_ADDRESS, params.address)
-        assertEquals(listOf("a1", "b1"), params.inputs.map { it.txid })
-        assertEquals(Amount(300), params.amount)
-        assertEquals(listOf(TxInput("a1", 1), TxInput("b1", 1)), params.txInputs)
+        assertEquals(listOf("a1", "b1", "b2"), params.inputs.map { it.txid })
+        assertEquals(Amount(700), params.amount)
+        assertEquals(listOf(TxInput("a1", 1), TxInput("b1", 1), TxInput("b2", 1)), params.txInputs)
         // Customize groups these coins; only "a" was spent from.
         assertEquals(listOf("a"), params.spentFromAddresses)
         assertFalse(params.isMiniscript)
