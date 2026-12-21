@@ -75,6 +75,7 @@ internal fun WalletsScreen(
     onCampaignClick: () -> Unit,
     onIntroContainerClick: (stage: MembershipStage) -> Unit,
     onBannerClick: (Banner) -> Unit,
+    onBannerDismiss: (Banner) -> Unit,
     onAccept: (GroupWalletUi) -> Unit,
     denyInviteMember: (String) -> Unit,
     onAcceptSharedWalletInvitation: (Invitation) -> Unit,
@@ -205,7 +206,8 @@ internal fun WalletsScreen(
                     Banner(
                         modifier = Modifier.fillMaxWidth(),
                         banner = banner,
-                        onClick = onBannerClick
+                        onClick = onBannerClick,
+                        onDismiss = onBannerDismiss,
                     )
                 }
 

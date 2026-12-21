@@ -203,6 +203,7 @@ internal class WalletsFragment : Fragment() {
                         NonSubscriberActivity.start(requireActivity(), banner.id)
                     }
                 },
+                onBannerDismiss = walletsViewModel::dismissBanner,
                 onAccept = { groupWalletUi ->
                     groupWalletUi.group?.id?.let { groupId ->
                         walletsViewModel.acceptInviteMember(groupId, groupWalletUi.role)

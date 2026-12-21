@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ internal fun Banner(
     modifier: Modifier = Modifier,
     banner: Banner,
     onClick: (Banner) -> Unit = {},
+    onDismiss: (Banner) -> Unit = {},
 ) {
     val fallbackIcon: @Composable () -> Unit = {
         Image(
@@ -46,7 +49,7 @@ internal fun Banner(
             .fillMaxWidth()
             .background(color = colorResource(id = WidgetR.color.nc_fill_beewax))
             .clickable(onClick = { onClick(banner) })
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlideImage(
@@ -88,6 +91,14 @@ internal fun Banner(
             painter = painterResource(id = WidgetR.drawable.ic_arrow),
             contentDescription = null,
         )
+
+        IconButton(onClick = { onDismiss(banner) }) {
+            Icon(
+                painter = painterResource(id = WidgetR.drawable.ic_close),
+                contentDescription = stringResource(R.string.nc_membership_dismiss),
+                tint = colorResource(id = WidgetR.color.nc_text_primary),
+            )
+        }
     }
 }
 
