@@ -45,6 +45,7 @@ import com.nunchuk.android.compose.NcScaffold
 import com.nunchuk.android.compose.NcTopAppBar
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.compose.fillDenim
 import com.nunchuk.android.compose.fillPink
 import com.nunchuk.android.compose.strokePrimary
@@ -83,6 +84,7 @@ fun TimelockNoticeScreen(
         modifier = modifier,
         timelockCoin = timelockCoin,
         tags = uiState.tags,
+        reusedAddresses = uiState.reusedAddresses,
         onContinue = onContinue
     )
 }
@@ -92,6 +94,7 @@ private fun TimelockNoticeScreenContent(
     modifier: Modifier = Modifier,
     timelockCoin: TimelockCoin,
     tags: Map<Int, CoinTag>,
+    reusedAddresses: Set<String> = emptySet(),
     onContinue: (Boolean, List<UnspentOutput>) -> Unit
 ) {
     var isSelectNotLockCoin by remember { mutableStateOf(true) }
@@ -281,7 +284,8 @@ private fun TimelockNoticeScreenContent(
                                         ),
                                     output = coin,
                                     tags = tags,
-                                    mode = MODE_VIEW_ONLY
+                                    mode = MODE_VIEW_ONLY,
+                                    isReused = coin.isOnReusedAddress(reusedAddresses),
                                 )
                             }
                         }
@@ -326,7 +330,8 @@ private fun TimelockNoticeScreenContent(
                                         ),
                                     output = coin,
                                     tags = tags,
-                                    mode = MODE_VIEW_ONLY
+                                    mode = MODE_VIEW_ONLY,
+                                    isReused = coin.isOnReusedAddress(reusedAddresses),
                                 )
                             }
                         }

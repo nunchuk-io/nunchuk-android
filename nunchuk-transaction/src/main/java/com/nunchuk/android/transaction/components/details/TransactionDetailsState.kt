@@ -43,6 +43,8 @@ data class TransactionDetailsState(
     val members: List<ByzantineMember> = emptyList(),
     val userRole: AssistedWalletRole = AssistedWalletRole.NONE,
     val txInputCoins: List<UnspentOutput> = emptyList(),
+    /** Addresses of the wallet that received more than once: their coins carry the Reused badge. */
+    val reusedAddresses: Set<String> = emptySet(),
     val wallet: Wallet = Wallet(),
     val defaultKeySetIndex: Int = 0,
     val savedAddress: Map<String, String> = emptyMap(),

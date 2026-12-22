@@ -52,6 +52,7 @@ import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.backgroundMidGray
 import com.nunchuk.android.compose.coin.MODE_VIEW_ONLY
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.compose.fillPink
 import com.nunchuk.android.compose.lightGray
 import com.nunchuk.android.compose.miniscript.ScriptMode
@@ -384,7 +385,8 @@ fun TransactionDetailView(
                         PreviewCoinCard(
                             output = input,
                             mode = MODE_VIEW_ONLY,
-                            tags = state.tags
+                            tags = state.tags,
+                            isReused = input.isOnReusedAddress(state.reusedAddresses),
                         )
                     }
 

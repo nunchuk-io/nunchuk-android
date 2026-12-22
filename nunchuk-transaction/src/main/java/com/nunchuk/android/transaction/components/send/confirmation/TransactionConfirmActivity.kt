@@ -496,6 +496,7 @@ private fun TransactionConfirmScreen(
             privateNote = args.privateNote,
             inputs = args.inputs,
             allTags = uiState.allTags,
+            reusedAddresses = uiState.reusedAddresses,
             onBackPressed = { activity.finish() },
             onConfirmClick = {
                 if (args.slots.isNotEmpty()) {
@@ -541,6 +542,7 @@ internal fun TransactionConfirmContent(
     privateNote: String = "",
     inputs: List<UnspentOutput> = emptyList(),
     allTags: Map<Int, CoinTag> = emptyMap(),
+    reusedAddresses: Set<String> = emptySet(),
     onBackPressed: () -> Unit = {},
     onConfirmClick: () -> Unit = {},
     onCustomizeFeeClick: () -> Unit = {},
@@ -808,7 +810,7 @@ internal fun TransactionConfirmContent(
                         style = NunchukTheme.typography.titleSmall,
                     )
                 }
-                TransactionConfirmCoinList(inputs, allTags)
+                TransactionConfirmCoinList(inputs, allTags, reusedAddresses)
             }
 
             Spacer(modifier = Modifier.padding(bottom = 16.dp))

@@ -24,18 +24,24 @@ import androidx.compose.runtime.Composable
 import com.nunchuk.android.compose.coin.MODE_VIEW_ONLY
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.model.CoinTag
 import com.nunchuk.android.model.UnspentOutput
 
 @Composable
-fun TransactionConfirmCoinList(inputs: List<UnspentOutput>, allTags: Map<Int, CoinTag>) {
+fun TransactionConfirmCoinList(
+    inputs: List<UnspentOutput>,
+    allTags: Map<Int, CoinTag>,
+    reusedAddresses: Set<String> = emptySet(),
+) {
     NunchukTheme {
         Column {
             inputs.forEach {
                 PreviewCoinCard(
                     output = it,
                     mode = MODE_VIEW_ONLY,
-                    tags = allTags
+                    tags = allTags,
+                    isReused = it.isOnReusedAddress(reusedAddresses),
                 )
             }
         }

@@ -51,7 +51,7 @@ import com.nunchuk.android.usecase.EstimateRollOverAmountUseCase
 import com.nunchuk.android.usecase.GetDefaultAntiFeeSnipingUseCase
 import com.nunchuk.android.usecase.GetScriptNodeFromMiniscriptTemplateUseCase
 import com.nunchuk.android.usecase.addressreuse.DraftConsolidateTransactionsUseCase
-import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
+import com.nunchuk.android.usecase.addressreuse.GetReusedCoinAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
 import com.nunchuk.android.usecase.coin.GetAllCoinUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
@@ -81,7 +81,7 @@ class EstimatedFeeViewModel @Inject constructor(
     private val getDefaultAntiFeeSnipingUseCase: GetDefaultAntiFeeSnipingUseCase,
     private val getScriptNodeFromMiniscriptTemplateUseCase: GetScriptNodeFromMiniscriptTemplateUseCase,
     private val draftConsolidateTransactionsUseCase: DraftConsolidateTransactionsUseCase,
-    private val getReusedAddressesUseCase: GetReusedAddressesUseCase,
+    private val getReusedCoinAddressesUseCase: GetReusedCoinAddressesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EstimatedFeeState())
@@ -207,9 +207,9 @@ class EstimatedFeeViewModel @Inject constructor(
 
     private fun getReusedAddresses() {
         viewModelScope.launch {
-            getReusedAddressesUseCase(walletId)
+            getReusedCoinAddressesUseCase(walletId)
                 .onSuccess { addresses ->
-                    _state.update { it.copy(reusedAddresses = addresses.mapTo(HashSet()) { it.address }) }
+                    _state.update { it.copy(reusedAddresses = addresses) }
                 }
                 .onFailure { Timber.e(it, "Failed to load reused addresses") }
         }

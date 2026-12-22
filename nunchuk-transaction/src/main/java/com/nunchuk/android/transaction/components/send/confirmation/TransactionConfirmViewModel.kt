@@ -74,6 +74,7 @@ import com.nunchuk.android.usecase.GetTaprootSelectionFeeSettingUseCase
 import com.nunchuk.android.usecase.GetTimelockedCoinsUseCase
 import com.nunchuk.android.usecase.GetUsdtAssetIdUseCase
 import com.nunchuk.android.usecase.coin.AddToCoinTagUseCase
+import com.nunchuk.android.usecase.addressreuse.GetReusedCoinAddressesUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
 import com.nunchuk.android.usecase.coin.GetCoinsFromTxInputsUseCase
 import com.nunchuk.android.usecase.coin.IsMyCoinUseCase
@@ -99,6 +100,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
@@ -110,6 +112,7 @@ class TransactionConfirmViewModel @Inject constructor(
     private val sessionHolder: SessionHolder,
     private val assistedWalletManager: AssistedWalletManager,
     private val getAllTagsUseCase: GetAllTagsUseCase,
+    private val getReusedCoinAddressesUseCase: GetReusedCoinAddressesUseCase,
     private val inheritanceClaimCreateTransactionUseCase: InheritanceClaimCreateTransactionUseCase,
     private val pushEventManager: PushEventManager,
     private val isMyCoinUseCase: IsMyCoinUseCase,
@@ -197,6 +200,7 @@ class TransactionConfirmViewModel @Inject constructor(
         this.claimInheritanceTxParam = claimInheritanceTxParam
         if (inputs.isNotEmpty()) {
             getAllTags()
+            getReusedAddresses()
         }
         val isLiquid = isLiquidWallet()
         _state.update { it.copy(isLiquid = isLiquid) }
@@ -237,6 +241,14 @@ class TransactionConfirmViewModel @Inject constructor(
             } ?: amount
         }
         return outputs
+    }
+
+    private fun getReusedAddresses() {
+        viewModelScope.launch {
+            getReusedCoinAddressesUseCase(walletId)
+                .onSuccess { addresses -> _state.update { it.copy(reusedAddresses = addresses) } }
+                .onFailure { Timber.e(it, "Failed to load reused addresses") }
+        }
     }
 
     private fun getAllTags() {
@@ -936,6 +948,8 @@ class TransactionConfirmViewModel @Inject constructor(
 
 data class TransactionConfirmUiState(
     val allTags: Map<Int, CoinTag> = emptyMap(),
+    /** Addresses of the wallet that received more than once: their coins carry the Reused badge. */
+    val reusedAddresses: Set<String> = emptySet(),
     val transaction: Transaction = Transaction(),
     val savedAddress: Map<String, String> = emptyMap(),
     val feeSelectionSetting: TaprootFeeSelectionSetting = TaprootFeeSelectionSetting(),

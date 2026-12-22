@@ -22,17 +22,20 @@ package com.nunchuk.android.transaction.components.send.receipt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nunchuk.android.model.CoinTag
+import com.nunchuk.android.usecase.addressreuse.GetReusedCoinAddressesUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
 class TimelockNoticeViewModel @Inject constructor(
-    private val getAllTagsUseCase: GetAllTagsUseCase
+    private val getAllTagsUseCase: GetAllTagsUseCase,
+    private val getReusedCoinAddressesUseCase: GetReusedCoinAddressesUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TimelockNoticeUiState())
@@ -40,6 +43,15 @@ class TimelockNoticeViewModel @Inject constructor(
 
     fun init(walletId: String) {
         loadTags(walletId)
+        loadReusedAddresses(walletId)
+    }
+
+    private fun loadReusedAddresses(walletId: String) {
+        viewModelScope.launch {
+            getReusedCoinAddressesUseCase(walletId)
+                .onSuccess { addresses -> _uiState.update { it.copy(reusedAddresses = addresses) } }
+                .onFailure { Timber.e(it, "Failed to load reused addresses") }
+        }
     }
 
     private fun loadTags(walletId: String) {
@@ -53,4 +65,6 @@ class TimelockNoticeViewModel @Inject constructor(
 
 data class TimelockNoticeUiState(
     val tags: Map<Int, CoinTag> = emptyMap(),
+    /** Addresses of the wallet that received more than once: their coins carry the Reused badge. */
+    val reusedAddresses: Set<String> = emptySet(),
 )

@@ -137,6 +137,7 @@ import com.nunchuk.android.usecase.SignUsdtTransactionUseCase
 import com.nunchuk.android.usecase.UpdateTransactionMemo
 import com.nunchuk.android.usecase.byzantine.GetGroupUseCase
 import com.nunchuk.android.usecase.coin.GetAllCoinUseCase
+import com.nunchuk.android.usecase.addressreuse.GetReusedCoinAddressesUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
 import com.nunchuk.android.usecase.coin.GetCoinsFromTxInputsUseCase
 import com.nunchuk.android.usecase.free.groupwallet.GetFreeGroupWalletsUseCase
@@ -208,6 +209,7 @@ internal class TransactionDetailsViewModel @Inject constructor(
     private val importTransactionUseCase: ImportTransactionUseCase,
     private val savedStateHandle: SavedStateHandle,
     private val getAllTagsUseCase: GetAllTagsUseCase,
+    private val getReusedCoinAddressesUseCase: GetReusedCoinAddressesUseCase,
     private val getAllCoinUseCase: GetAllCoinUseCase,
     private val getRawTransactionUseCase: GetRawTransactionUseCase,
     private val requestSignatureTransactionUseCase: RequestSignatureTransactionUseCase,
@@ -388,6 +390,7 @@ internal class TransactionDetailsViewModel @Inject constructor(
         if (isClaimingInheritance.not()) listenTransactionChanged()
         getAllTags()
         getAllCoins()
+        getReusedAddresses()
         getGroupMembers()
         checkFreeGroupWallet()
     }
@@ -440,6 +443,14 @@ internal class TransactionDetailsViewModel @Inject constructor(
             getAllTagsUseCase(walletId).onSuccess { allTags ->
                 _state.update { it.copy(tags = allTags.associateBy { tag -> tag.id }) }
             }
+        }
+    }
+
+    private fun getReusedAddresses() {
+        viewModelScope.launch {
+            getReusedCoinAddressesUseCase(walletId)
+                .onSuccess { addresses -> _state.update { it.copy(reusedAddresses = addresses) } }
+                .onFailure { Timber.e(it, "Failed to load reused addresses") }
         }
     }
 

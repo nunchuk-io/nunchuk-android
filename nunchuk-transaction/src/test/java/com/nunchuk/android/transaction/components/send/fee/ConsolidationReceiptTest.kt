@@ -105,6 +105,6 @@ class EstimatedFeeViewModelReusedScopeTest {
         getDefaultAntiFeeSnipingUseCase = mockk(relaxed = true),
         getScriptNodeFromMiniscriptTemplateUseCase = mockk(relaxed = true),
         draftConsolidateTransactionsUseCase = mockk(relaxed = true),
-        getReusedAddressesUseCase = mockk(relaxed = true),
+        getReusedCoinAddressesUseCase = mockk(relaxed = true),
     )
 }
