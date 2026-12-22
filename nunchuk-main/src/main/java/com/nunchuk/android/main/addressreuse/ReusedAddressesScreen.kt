@@ -178,6 +178,8 @@ private fun ReusedAddressList(
                     output = output,
                     tags = state.tags,
                     mode = MODE_VIEW_DETAIL,
+                    // AR-02: amount, date and tags/memo only, no timelock timeline.
+                    isShowTimeline = false,
                     onViewCoinDetail = onViewCoinDetail,
                 )
             }

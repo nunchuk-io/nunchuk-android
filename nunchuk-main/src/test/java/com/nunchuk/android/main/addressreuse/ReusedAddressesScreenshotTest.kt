@@ -98,6 +98,16 @@ class ReusedAddressesScreenshotTest {
     @Test fun singleAddressDark() = capture("single-address", singleAddress, isDark = true)
 
     @Test
+    fun timelockedCoinsShowNoTimeline() {
+        // A miniscript wallet with an absolute timelock: every coin carries timelocks.
+        val timelocked = previewAddresses.drop(1).map { address ->
+            address.copy(unspentOutputs = address.unspentOutputs.map { it.copy(timelocks = listOf(1_943_000_000L)) })
+        }
+        capture("timelocked-coins", AddressReuseUiState(addresses = timelocked, isLoaded = true))
+        compose.onAllNodesWithText("Timelock timeline", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun singleCoin() {
         capture("single-coin", singleCoin)
         compose.onNodeWithText("This coin is on an address you’ve already spent from.").assertIsDisplayed()
