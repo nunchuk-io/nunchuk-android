@@ -118,11 +118,11 @@ class ReusedCoinBadgeScreenshotTest {
     }
 
     @Test
-    fun viewOnlyCardHidesTheBadgeLikeChange() {
+    fun viewOnlyCardKeepsTheBadgeButHidesChange() {
         render("card-view-only", isDark = false) {
             PreviewCoinCard(output = worstCase, tags = tags, isReused = true, mode = MODE_VIEW_ONLY)
         }
-        compose.onAllNodesWithText("Reused").assertCountEquals(0)
+        compose.onAllNodesWithText("Reused").assertCountEquals(1)
         compose.onAllNodesWithText("Change").assertCountEquals(0)
     }
 

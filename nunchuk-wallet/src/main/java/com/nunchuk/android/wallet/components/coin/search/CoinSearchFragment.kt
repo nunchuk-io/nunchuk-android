@@ -397,6 +397,7 @@ private fun CoinSearchFragmentContent(
                                         scope = reusedCoinScope,
                                         selectedCoins = selectedCoins,
                                         tags = tags,
+                                        reusedAddresses = reusedAddresses,
                                         onToggleAddress = onToggleAddress,
                                         onSelectCoin = onSelectCoin,
                                         onViewTagDetail = onViewTagDetail,
@@ -430,8 +431,7 @@ private fun CoinSearchFragmentContent(
                         ) {
                             ViewSelectedCoinList(
                                 allTags = tags,
-                                // Every coin in the reused-address picker is reused (AR-03k shows no badge).
-                                reusedAddresses = if (reusedCoinScope != null) emptySet() else reusedAddresses,
+                                reusedAddresses = reusedAddresses,
                                 selectedCoin = selectedCoins,
                                 coins = previewSelectedCoins,
                                 onSelectCoin = onSelectCoin,

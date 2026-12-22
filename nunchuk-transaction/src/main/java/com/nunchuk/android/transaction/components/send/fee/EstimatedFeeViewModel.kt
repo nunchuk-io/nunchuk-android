@@ -51,6 +51,7 @@ import com.nunchuk.android.usecase.EstimateRollOverAmountUseCase
 import com.nunchuk.android.usecase.GetDefaultAntiFeeSnipingUseCase
 import com.nunchuk.android.usecase.GetScriptNodeFromMiniscriptTemplateUseCase
 import com.nunchuk.android.usecase.addressreuse.DraftConsolidateTransactionsUseCase
+import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
 import com.nunchuk.android.usecase.coin.GetAllCoinUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
@@ -79,6 +81,7 @@ class EstimatedFeeViewModel @Inject constructor(
     private val getDefaultAntiFeeSnipingUseCase: GetDefaultAntiFeeSnipingUseCase,
     private val getScriptNodeFromMiniscriptTemplateUseCase: GetScriptNodeFromMiniscriptTemplateUseCase,
     private val draftConsolidateTransactionsUseCase: DraftConsolidateTransactionsUseCase,
+    private val getReusedAddressesUseCase: GetReusedAddressesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EstimatedFeeState())
@@ -139,6 +142,7 @@ class EstimatedFeeViewModel @Inject constructor(
         if (slots.isEmpty()) {
             getAllTags()
             getAllCoins()
+            getReusedAddresses()
         }
         getWalletDetail(walletId)
         viewModelScope.launch {
@@ -198,6 +202,16 @@ class EstimatedFeeViewModel @Inject constructor(
             getAllCoinUseCase(walletId).onSuccess { coins ->
                 _state.update { it.copy(allCoins = coins) }
             }
+        }
+    }
+
+    private fun getReusedAddresses() {
+        viewModelScope.launch {
+            getReusedAddressesUseCase(walletId)
+                .onSuccess { addresses ->
+                    _state.update { it.copy(reusedAddresses = addresses.mapTo(HashSet()) { it.address }) }
+                }
+                .onFailure { Timber.e(it, "Failed to load reused addresses") }
         }
     }
 

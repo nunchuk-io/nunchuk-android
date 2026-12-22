@@ -54,6 +54,8 @@ data class EstimatedFeeState(
     val estimateFeeRates: EstimateFeeRates = EstimateFeeRates(),
     val allTags: Map<Int, CoinTag> = emptyMap(),
     val allCoins: List<UnspentOutput> = emptyList(),
+    /** Addresses of the wallet that received more than once: their coins carry the Reused badge. */
+    val reusedAddresses: Set<String> = emptySet(),
     val inputs: List<TxInput> = emptyList(),
     val manualFeeRate: Int = estimateFeeRates.defaultRate,
     val cpfpFee: Amount = Amount.ZER0,

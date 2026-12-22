@@ -13,6 +13,7 @@ import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.MODE_SELECT
 import com.nunchuk.android.compose.coin.PreviewCoinCard
 import com.nunchuk.android.compose.coin.ReusedAddressHeader
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.core.data.model.outpoint
 import com.nunchuk.android.model.Amount
@@ -30,6 +31,7 @@ internal fun ReusedCoinGroupedList(
     selectedCoins: Set<UnspentOutput>,
     tags: Map<Int, CoinTag>,
     modifier: Modifier = Modifier,
+    reusedAddresses: Set<String> = emptySet(),
     onToggleAddress: (ReusedCoinGroup) -> Unit = {},
     onSelectCoin: (UnspentOutput, Boolean) -> Unit = { _, _ -> },
     onViewTagDetail: (CoinTag) -> Unit = {},
@@ -54,6 +56,7 @@ internal fun ReusedCoinGroupedList(
                     isSelected = coin.outpoint in selectedOutpoints,
                     onSelectCoin = onSelectCoin,
                     onViewTagDetail = onViewTagDetail,
+                    isReused = coin.isOnReusedAddress(reusedAddresses),
                 )
             }
         }
@@ -91,6 +94,7 @@ private fun ReusedCoinGroupedListPreview() {
                     ),
                     selectedCoins = setOf(previewCoins[0], previewCoins[2]),
                     tags = emptyMap(),
+                    reusedAddresses = previewCoins.mapTo(HashSet()) { it.address },
                 )
             }
         }

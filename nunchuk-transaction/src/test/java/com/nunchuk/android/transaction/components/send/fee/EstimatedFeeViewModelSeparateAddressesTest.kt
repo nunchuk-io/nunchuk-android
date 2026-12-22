@@ -11,6 +11,7 @@ import com.nunchuk.android.usecase.DraftTransactionUseCase
 import com.nunchuk.android.usecase.EstimateFeeUseCase
 import com.nunchuk.android.usecase.GetDefaultAntiFeeSnipingUseCase
 import com.nunchuk.android.usecase.addressreuse.DraftConsolidateTransactionsUseCase
+import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
 import com.nunchuk.android.usecase.coin.GetAllCoinUseCase
 import com.nunchuk.android.usecase.coin.GetAllTagsUseCase
 import com.nunchuk.android.usecase.wallet.GetWalletDetail2UseCase
@@ -41,6 +42,7 @@ class EstimatedFeeViewModelSeparateAddressesTest {
     private val draftConsolidate = mockk<DraftConsolidateTransactionsUseCase>()
     private val getAllTags = mockk<GetAllTagsUseCase>()
     private val getAllCoins = mockk<GetAllCoinUseCase>()
+    private val getReusedAddresses = mockk<GetReusedAddressesUseCase>()
     private val getWallet = mockk<GetWalletDetail2UseCase>()
     private val antiFeeSniping = mockk<GetDefaultAntiFeeSnipingUseCase>()
     private val path = SigningPath(listOf(listOf(1)))
@@ -56,6 +58,7 @@ class EstimatedFeeViewModelSeparateAddressesTest {
         coEvery { estimateFee(Unit) } returns Result.success(rates)
         coEvery { getAllTags(any()) } returns Result.success(emptyList())
         coEvery { getAllCoins(any()) } returns Result.success(emptyList())
+        coEvery { getReusedAddresses(any()) } returns Result.success(emptyList())
         coEvery { getWallet(any()) } returns Result.failure(IllegalStateException())
         every { antiFeeSniping(Unit) } returns flowOf(Result.success(false))
         coEvery { draftConsolidate(any()) } returns Result.success(drafts)
@@ -76,6 +79,7 @@ class EstimatedFeeViewModelSeparateAddressesTest {
         getDefaultAntiFeeSnipingUseCase = antiFeeSniping,
         getScriptNodeFromMiniscriptTemplateUseCase = mockk(relaxed = true),
         draftConsolidateTransactionsUseCase = draftConsolidate,
+        getReusedAddressesUseCase = getReusedAddresses,
     )
 
     private val args = EstimatedFeeArgs.forSeparateAddresses(

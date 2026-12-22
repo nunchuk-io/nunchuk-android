@@ -272,7 +272,8 @@ class EstimatedFeeFragment : BaseFragment<FragmentTransactionEstimateFeeBinding>
                     modifier = Modifier,
                     inputs = inputs,
                     allTags = state.allTags,
-                    timelockInfo = state.timelockInfo
+                    timelockInfo = state.timelockInfo,
+                    reusedAddresses = state.reusedAddresses,
                 )
             }
         }

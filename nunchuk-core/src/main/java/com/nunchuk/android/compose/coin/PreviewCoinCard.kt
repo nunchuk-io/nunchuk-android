@@ -126,7 +126,8 @@ fun PreviewCoinCard(
                         style = NunchukTheme.typography.titleSmall.copy(fontSize = 10.sp)
                     )
                 }
-                if (isReused && mode != MODE_VIEW_ONLY) {
+                // Unlike Change, the Reused badge shows in view-only cards too (Current selection).
+                if (isReused) {
                     ReusedCoinBadge()
                 }
                 if (output.isLocked && mode != MODE_VIEW_ONLY) {

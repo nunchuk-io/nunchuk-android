@@ -37,6 +37,7 @@ import com.nunchuk.android.core.data.model.ReusedCoinScope
 import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.CoinTag
 import com.nunchuk.android.model.UnspentOutput
+import com.nunchuk.android.type.CoinStatus
 import com.nunchuk.android.wallet.components.coin.component.SelectCoinCreateTransactionBottomBar
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -90,6 +91,7 @@ class ReusedCoinSelectionScreenshotTest {
                     scope = scope,
                     selectedCoins = selected,
                     tags = tags,
+                    reusedAddresses = coins.mapTo(HashSet()) { it.address },
                     onToggleAddress = { group -> selected = selected.toggleGroup(group).also(onSelection) },
                     onSelectCoin = { coin, isSelected ->
                         selected = selected.toggleCoin(coin, isSelected).also(onSelection)
@@ -132,8 +134,8 @@ class ReusedCoinSelectionScreenshotTest {
         }
         compose.onAllNodesWithText("Spent from").assertCountEquals(2)
         compose.onNodeWithText("Never spent from").assertExists()
-        // Every coin here is on a reused address, so the picker shows no "Reused" badge (AR-03k).
-        compose.onAllNodesWithText("Reused", useUnmergedTree = true).assertCountEquals(0)
+        // Like every coin list except the Reused addresses screen, each coin carries the "Reused" badge.
+        compose.onAllNodesWithText("Reused", useUnmergedTree = true).assertCountEquals(coins.size)
         compose.onAllNodesWithText("Please select at least", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Use selected coins").assertIsEnabled()
     }
@@ -204,5 +206,6 @@ class ReusedCoinSelectionScreenshotTest {
         isChange = isChange,
         tags = tags,
         memo = memo,
+        status = CoinStatus.CONFIRMED,
     )
 }

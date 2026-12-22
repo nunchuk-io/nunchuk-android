@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.coin.MODE_VIEW_ONLY
 import com.nunchuk.android.compose.coin.PreviewCoinCard
+import com.nunchuk.android.compose.coin.isOnReusedAddress
 import com.nunchuk.android.compose.miniscript.TimelockInfo
 import com.nunchuk.android.model.CoinTag
 import com.nunchuk.android.model.UnspentOutput
@@ -44,7 +45,8 @@ fun TransactionCoinSelection(
     modifier: Modifier = Modifier,
     inputs: List<UnspentOutput>,
     allTags: Map<Int, CoinTag>,
-    timelockInfo: TimelockInfo?
+    timelockInfo: TimelockInfo?,
+    reusedAddresses: Set<String> = emptySet(),
 ) {
     NunchukTheme {
         Column(modifier = modifier.fillMaxWidth()) {
@@ -65,7 +67,8 @@ fun TransactionCoinSelection(
                     output = it,
                     mode = MODE_VIEW_ONLY,
                     tags = allTags,
-                    isShowTimeline = timelockInfo?.hasRelativeTimelock == true
+                    isShowTimeline = timelockInfo?.hasRelativeTimelock == true,
+                    isReused = it.isOnReusedAddress(reusedAddresses),
                 )
             }
         }
