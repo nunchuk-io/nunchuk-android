@@ -14,10 +14,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertCountEquals
 import com.nunchuk.android.compose.NunchukThemeContent
+import com.nunchuk.android.core.domain.data.BTC_AND_FIXED_PRECISION
+import com.nunchuk.android.core.domain.data.CURRENT_DISPLAY_UNIT_TYPE
+import com.nunchuk.android.core.domain.data.SAT
+import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.UnspentOutput
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +42,18 @@ import java.io.File
 class ReusedAddressesScreenshotTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val defaultDisplayUnit = CURRENT_DISPLAY_UNIT_TYPE
+
+    @Before
+    fun setUp() {
+        CURRENT_DISPLAY_UNIT_TYPE = SAT
+    }
+
+    @After
+    fun tearDown() {
+        CURRENT_DISPLAY_UNIT_TYPE = defaultDisplayUnit
+    }
 
     private val outDir = File("build/address-reuse-screens").apply { mkdirs() }
 
@@ -78,7 +96,7 @@ class ReusedAddressesScreenshotTest {
     fun multipleAddresses() {
         var dismissed = 0
         capture("multiple-addresses", multiple, onDismissClicked = { dismissed++ })
-        compose.onNodeWithText("These coins are on addresses that received bitcoin more than once.").assertIsDisplayed()
+        compose.onNodeWithText("These coins (1,250,000 sat total) are on addresses that received bitcoin more than once.").assertIsDisplayed()
         compose.onNodeWithText("Spent from").assertIsDisplayed()
         compose.onNodeWithText("Never spent from").assertIsDisplayed()
         compose.onNodeWithText("Move to new addresses").assertIsDisplayed()
@@ -91,8 +109,18 @@ class ReusedAddressesScreenshotTest {
     @Test
     fun singleAddress() {
         capture("single-address", singleAddress)
-        compose.onNodeWithText("These coins are on an address that received bitcoin more than once.").assertIsDisplayed()
+        compose.onNodeWithText("These coins (750,000 sat total) are on an address that received bitcoin more than once.").assertIsDisplayed()
         compose.onNodeWithText("Move to a new address").assertIsDisplayed()
+    }
+
+    @Test
+    fun introTotalFollowsBtcDisplayUnit() {
+        CURRENT_DISPLAY_UNIT_TYPE = BTC_AND_FIXED_PRECISION
+        val address = previewAddresses[1]
+        val coins = List(5) { address.unspentOutputs.last().copy(vout = it, amount = Amount(1_000_000)) }
+        capture("single-address-btc", singleAddress.copy(addresses = listOf(address.copy(unspentOutputs = coins))))
+        compose.onNodeWithText("These coins (0.05000000 BTC total) are on an address that received bitcoin more than once.")
+            .assertIsDisplayed()
     }
 
     @Test fun singleAddressDark() = capture("single-address", singleAddress, isDark = true)
