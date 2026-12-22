@@ -559,6 +559,10 @@ data class AddressReuseUiState(
 ) {
     val coinCount: Int get() = addresses.sumOf { it.unspentOutputs.size }
 
+    /** Value of every listed coin, shown in the intro. */
+    val totalAmount: Amount
+        get() = Amount(addresses.sumOf { address -> address.unspentOutputs.sumOf { it.amount.value } })
+
     val intro: ReusedAddressesIntro?
         get() = when {
             addresses.isEmpty() -> null

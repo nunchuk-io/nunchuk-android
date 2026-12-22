@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nunchuk.android.compose.NcHighlightText
 import com.nunchuk.android.compose.NcPrimaryDarkButton
 import com.nunchuk.android.compose.NcTopAppBar
 import com.nunchuk.android.compose.NunchukTheme
@@ -32,6 +33,7 @@ import com.nunchuk.android.compose.coin.PreviewCoinCard
 import com.nunchuk.android.compose.coin.ReusedAddressHeader
 import com.nunchuk.android.compose.textPrimary
 import com.nunchuk.android.compose.textSecondary
+import com.nunchuk.android.core.util.getBTCAmount
 import com.nunchuk.android.main.R
 import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.CoinTag
@@ -154,15 +156,14 @@ private fun ReusedAddressList(
 ) {
     LazyColumn(modifier = modifier.fillMaxSize()) {
         item(key = "intro") {
-            Text(
+            val total = state.totalAmount.getBTCAmount()
+            NcHighlightText(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                text = stringResource(
-                    when (state.intro) {
-                        ReusedAddressesIntro.SINGLE_COIN -> R.string.nc_address_reuse_intro_single_coin
-                        ReusedAddressesIntro.SINGLE_ADDRESS -> R.string.nc_address_reuse_intro_single_address
-                        else -> R.string.nc_address_reuse_intro_multiple
-                    }
-                ),
+                text = when (state.intro) {
+                    ReusedAddressesIntro.SINGLE_COIN -> stringResource(R.string.nc_address_reuse_intro_single_coin)
+                    ReusedAddressesIntro.SINGLE_ADDRESS -> stringResource(R.string.nc_address_reuse_intro_single_address, total)
+                    else -> stringResource(R.string.nc_address_reuse_intro_multiple, total)
+                },
                 style = NunchukTheme.typography.body,
             )
         }
