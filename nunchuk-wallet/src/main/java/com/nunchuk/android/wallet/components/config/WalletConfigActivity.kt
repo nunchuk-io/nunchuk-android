@@ -827,7 +827,7 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
             }
 
             val wallet = viewModel.state.value.walletExtended.wallet
-            if (supportsAddressReuseCheck(wallet.addressType, wallet.walletType, wallet.escrow)) {
+            if (supportsAddressReuseCheck(wallet.walletType, wallet.escrow)) {
                 options.add(
                     SheetOption(
                         SheetOptionType.TYPE_CHECK_REUSED_ADDRESSES,

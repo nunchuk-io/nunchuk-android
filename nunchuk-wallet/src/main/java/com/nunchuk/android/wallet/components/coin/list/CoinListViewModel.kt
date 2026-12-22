@@ -79,7 +79,7 @@ class CoinListViewModel @Inject constructor(
     private val _event = MutableSharedFlow<CoinListEvent>()
     val event = _event.asSharedFlow()
 
-    /** Null until the wallet is loaded; false for wallets without the reuse check (Taproot, Liquid, escrow). */
+    /** Null until the wallet is loaded; false for wallets without the reuse check (Liquid, escrow). */
     private var supportsReuseCheck: Boolean? = null
     private var reusedAddressesJob: Job? = null
 
@@ -281,7 +281,7 @@ class CoinListViewModel @Inject constructor(
     private fun getMiniscriptInfo() {
         viewModelScope.launch {
             getWalletDetail2UseCase(walletId).onSuccess { wallet ->
-                supportsReuseCheck = supportsAddressReuseCheck(wallet.addressType, wallet.walletType, wallet.escrow)
+                supportsReuseCheck = supportsAddressReuseCheck(wallet.walletType, wallet.escrow)
                 getReusedAddresses()
                 if (wallet.miniscript.isNotEmpty()) {
                     getScriptNodeFromMiniscriptTemplateUseCase(wallet.miniscript).onSuccess { result ->

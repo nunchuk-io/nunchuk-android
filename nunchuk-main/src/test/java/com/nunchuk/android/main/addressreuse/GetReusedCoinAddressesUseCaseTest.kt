@@ -40,11 +40,14 @@ class GetReusedCoinAddressesUseCaseTest {
     fun `a regular wallet returns its reused addresses`() = assertEquals(setOf("bc1qreused"), badgeAddresses())
 
     @Test
-    fun `escrow, Taproot and Liquid wallets have no badge`() {
+    fun `escrow and Liquid wallets have no badge`() {
         assertEquals(emptySet<String>(), badgeAddresses(isEscrow = true))
-        assertEquals(emptySet<String>(), badgeAddresses(addressType = AddressType.TAPROOT))
         assertEquals(emptySet<String>(), badgeAddresses(walletType = WalletType.LIQUID))
     }
+
+    @Test
+    fun `a Taproot wallet gets what the lib reports`() =
+        assertEquals(setOf("bc1qreused"), badgeAddresses(addressType = AddressType.TAPROOT))
 
     @Test
     fun `a claim without a local wallet has no badge`() = assertEquals(emptySet<String>(), badgeAddresses(id = ""))

@@ -18,7 +18,7 @@ class GetReusedCoinAddressesUseCase @Inject constructor(
     override suspend fun execute(parameters: String): Set<String> {
         if (parameters.isBlank()) return emptySet()
         val wallet = nativeSdk.getWallet(parameters)
-        if (!supportsAddressReuseCheck(wallet.addressType, wallet.walletType, wallet.escrow)) return emptySet()
+        if (!supportsAddressReuseCheck(wallet.walletType, wallet.escrow)) return emptySet()
         return nativeSdk.getReusedAddresses(walletId = parameters).mapTo(HashSet()) { it.address }
     }
 }

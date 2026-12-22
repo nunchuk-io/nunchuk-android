@@ -350,7 +350,7 @@ internal class WalletDetailsViewModel @Inject constructor(
 
     private fun checkAddressReuse(wallet: Wallet) {
         addressReuseJob?.cancel()
-        if (!supportsAddressReuseCheck(wallet.addressType, wallet.walletType, wallet.escrow)) {
+        if (!supportsAddressReuseCheck(wallet.walletType, wallet.escrow)) {
             reusedAddresses = emptyList()
             updateAddressReuseBanner()
             return
@@ -369,7 +369,6 @@ internal class WalletDetailsViewModel @Inject constructor(
             copy(
                 showAddressReuseBanner = shouldShowAddressReuseBanner(
                     isDismissed = isAddressReuseDismissed,
-                    addressType = wallet.addressType,
                     walletType = wallet.walletType,
                     isEscrow = wallet.escrow,
                     reusedAddresses = reusedAddresses,

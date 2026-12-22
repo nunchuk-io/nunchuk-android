@@ -97,9 +97,9 @@ class CoinListViewModelReusedBadgeTest {
     }
 
     @Test
-    fun `no badge on Taproot wallets`() {
+    fun `Taproot wallets show what the lib reports`() {
         givenWallet(Wallet(id = WALLET_ID, addressType = AddressType.TAPROOT))
-        assertNoCheck()
+        assertEquals(setOf(ADDR_REUSED), viewModel().state.value.reusedAddresses)
     }
 
     @Test

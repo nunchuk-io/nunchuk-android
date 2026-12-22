@@ -3,7 +3,6 @@ package com.nunchuk.android.main.addressreuse
 import com.nunchuk.android.model.ReusedAddress
 import com.nunchuk.android.model.UnspentOutput
 import com.nunchuk.android.nativelib.NunchukNativeSdk
-import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.CoinStatus
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.addressreuse.GetReusedAddressesUseCase
@@ -82,11 +81,10 @@ class AddressReuseLogicTest {
 
     private fun show(
         dismissed: Boolean = false,
-        addressType: AddressType = AddressType.NATIVE_SEGWIT,
         walletType: WalletType = WalletType.MULTI_SIG,
         isEscrow: Boolean = false,
         addresses: List<ReusedAddress> = reused,
-    ) = shouldShowAddressReuseBanner(dismissed, addressType, walletType, isEscrow, addresses)
+    ) = shouldShowAddressReuseBanner(dismissed, walletType, isEscrow, addresses)
 
     @Test
     fun `banner shows for movable coins on reused addresses`() {
@@ -99,17 +97,16 @@ class AddressReuseLogicTest {
     }
 
     @Test
-    fun `banner hidden for taproot and liquid wallets`() {
-        assertFalse(show(addressType = AddressType.TAPROOT))
+    fun `banner and check hidden for liquid wallets`() {
         assertFalse(show(walletType = WalletType.LIQUID))
-        assertFalse(supportsAddressReuseCheck(AddressType.TAPROOT, WalletType.SINGLE_SIG, isEscrow = false))
-        assertTrue(supportsAddressReuseCheck(AddressType.NESTED_SEGWIT, WalletType.SINGLE_SIG, isEscrow = false))
+        assertFalse(supportsAddressReuseCheck(WalletType.LIQUID, isEscrow = false))
+        assertTrue(supportsAddressReuseCheck(WalletType.SINGLE_SIG, isEscrow = false))
     }
 
     @Test
     fun `banner and check hidden for escrow wallets`() {
         assertFalse(show(isEscrow = true))
-        assertFalse(supportsAddressReuseCheck(AddressType.NATIVE_SEGWIT, WalletType.ESCROW, isEscrow = true))
+        assertFalse(supportsAddressReuseCheck(WalletType.ESCROW, isEscrow = true))
     }
 
     @Test

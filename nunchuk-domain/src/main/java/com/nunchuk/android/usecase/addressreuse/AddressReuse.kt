@@ -2,7 +2,6 @@ package com.nunchuk.android.usecase.addressreuse
 
 import com.nunchuk.android.model.ReusedAddress
 import com.nunchuk.android.model.UnspentOutput
-import com.nunchuk.android.type.AddressType
 import com.nunchuk.android.type.CoinStatus
 import com.nunchuk.android.type.WalletType
 
@@ -30,11 +29,11 @@ fun List<ReusedAddress>.sortedForDisplay(): List<ReusedAddress> =
         )
 
 /**
- * The lib skips Taproot wallets; Liquid wallets have no reuse check either. An escrow wallet has a
- * single address, so its coins have nowhere to move.
+ * Liquid wallets have no reuse check. An escrow wallet has a single address, so its coins have
+ * nowhere to move. Any other wallet, Taproot included, gets whatever the lib reports.
  */
-fun supportsAddressReuseCheck(addressType: AddressType, walletType: WalletType, isEscrow: Boolean): Boolean =
-    addressType != AddressType.TAPROOT && walletType != WalletType.LIQUID && !isEscrow
+fun supportsAddressReuseCheck(walletType: WalletType, isEscrow: Boolean): Boolean =
+    walletType != WalletType.LIQUID && !isEscrow
 
 /**
  * The address-reuse banner shows while the warning is not dismissed, the wallet supports the check,
@@ -42,12 +41,11 @@ fun supportsAddressReuseCheck(addressType: AddressType, walletType: WalletType, 
  */
 fun shouldShowAddressReuseBanner(
     isDismissed: Boolean,
-    addressType: AddressType,
     walletType: WalletType,
     isEscrow: Boolean,
     reusedAddresses: List<ReusedAddress>,
 ): Boolean = !isDismissed &&
-    supportsAddressReuseCheck(addressType, walletType, isEscrow) &&
+    supportsAddressReuseCheck(walletType, isEscrow) &&
     reusedAddresses.any { address -> address.unspentOutputs.any { it.isMovableReusedCoin } }
 
 /** The reused addresses with only their movable coins; addresses left without one are dropped. */
