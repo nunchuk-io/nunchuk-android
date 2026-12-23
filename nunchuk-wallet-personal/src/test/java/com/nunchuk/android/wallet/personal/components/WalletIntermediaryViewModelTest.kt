@@ -1,6 +1,7 @@
 package com.nunchuk.android.wallet.personal.components
 
 import android.net.Uri
+import com.nunchuk.android.core.util.UiText
 import com.nunchuk.android.core.util.getFileFromUri
 import com.nunchuk.android.exception.NCNativeException
 import com.nunchuk.android.model.MasterSigner
@@ -11,6 +12,7 @@ import com.nunchuk.android.usecase.DeleteWalletUseCase
 import com.nunchuk.android.usecase.GetCompoundSignersUseCase
 import com.nunchuk.android.usecase.RecoverBip138WalletUseCase
 import com.nunchuk.android.usecase.free.groupwallet.GetPendingGroupsSandboxUseCase
+import com.nunchuk.android.wallet.personal.R
 import com.nunchuk.android.wallet.personal.components.recover.Bip138RecoveryState
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -140,19 +142,24 @@ class WalletIntermediaryViewModelTest {
     }
 
     @Test
-    fun `a damaged backup shows an error`() = assertErrorShown("-1020:invalid backup")
+    fun `a damaged backup shows an error`() =
+        assertErrorShown("-1020:invalid backup", R.string.nc_encrypted_descriptor_invalid)
 
     @Test
-    fun `a wallet that is still in the app shows an error`() = assertErrorShown("-2008:Wallet existed")
+    fun `a wallet that is still in the app shows an error`() =
+        assertErrorShown("-2008:Wallet existed", R.string.nc_wallet_already_exists)
 
-    private fun assertErrorShown(error: String) = runTest(dispatcher) {
+    private fun assertErrorShown(error: String, message: Int) = runTest(dispatcher) {
         every { sdk.importBip138Wallet(any(), any(), any(), any()) } throws NCNativeException(error)
         val viewModel = viewModel()
         val events = collectEvents(viewModel)
 
         viewModel.open(BACKUP)
 
-        assertEquals(1, events.count { it is WalletIntermediaryEvent.ShowError })
+        assertEquals(
+            listOf(UiText.resource(message)),
+            events.filterIsInstance<WalletIntermediaryEvent.ShowError>().map { it.msg },
+        )
         assertNull(viewModel.recovery)
         assertFalse(viewModel.isAwaitingKeyForBip138Recovery)
     }

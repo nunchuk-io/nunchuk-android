@@ -262,10 +262,14 @@ class WalletIntermediaryViewModel @AssistedInject constructor(
                     clearBip138Recovery()
                     _event.emit(
                         WalletIntermediaryEvent.ShowError(
-                            if (code == NativeErrorCode.INVALID_FORMAT) {
-                                UiText.resource(R.string.nc_encrypted_descriptor_invalid)
-                            } else {
-                                UiText.Dynamic(error.message.orUnknownError())
+                            when (code) {
+                                NativeErrorCode.INVALID_FORMAT ->
+                                    UiText.resource(R.string.nc_encrypted_descriptor_invalid)
+
+                                NativeErrorCode.WALLET_EXISTS ->
+                                    UiText.resource(R.string.nc_wallet_already_exists)
+
+                                else -> UiText.Dynamic(error.message.orUnknownError())
                             }
                         )
                     )

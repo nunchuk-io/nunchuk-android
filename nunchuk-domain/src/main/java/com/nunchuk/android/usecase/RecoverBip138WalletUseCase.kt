@@ -46,22 +46,26 @@ class RecoverBip138WalletUseCase @Inject constructor(
                 nativeSdk.getRemoteSigners().map { it.masterFingerprint })
             .filter { it.isNotEmpty() }
             .distinct()
-        var lastError: NCNativeException? = null
+        // Without a key nothing can open the backup, but the SDK still reports a damaged one, so the
+        // user is not asked to add a key for it.
+        if (keyIds.isEmpty()) tryKey(parameters, UNKNOWN_KEY_ID)
         keyIds.forEachIndexed { index, keyId ->
             if (parameters.isCancelled()) throw CancellationException("Recovery cancelled")
             parameters.onProgress(index, keyIds.size)
-            try {
-                return nativeSdk.importBip138Wallet(
-                    backup = parameters.backup,
-                    signerId = keyId,
-                    name = parameters.name,
-                )
-            } catch (e: NCNativeException) {
-                if (!e.isWrongKey()) throw e
-                lastError = e
-            }
+            tryKey(parameters, keyId)?.let { return it }
         }
-        throw lastError ?: NCNativeException("${DECRYPT_FAIL}:No key to open the backup")
+        throw NCNativeException("${DECRYPT_FAIL}:No key opens the backup")
+    }
+
+    /** The saved wallet, or null when [keyId] does not open the backup. */
+    private fun tryKey(parameters: Param, keyId: String): Wallet? = try {
+        nativeSdk.importBip138Wallet(
+            backup = parameters.backup,
+            signerId = keyId,
+            name = parameters.name,
+        )
+    } catch (e: NCNativeException) {
+        if (e.isWrongKey()) null else throw e
     }
 
     private fun NCNativeException.isWrongKey(): Boolean =
@@ -80,5 +84,8 @@ class RecoverBip138WalletUseCase @Inject constructor(
     private companion object {
         /** libnunchuk `NunchukException::DECRYPT_FAIL`: this key does not open the backup. */
         const val DECRYPT_FAIL = -1025
+
+        /** A fingerprint that no key on this device has. */
+        const val UNKNOWN_KEY_ID = "00000000"
     }
 }

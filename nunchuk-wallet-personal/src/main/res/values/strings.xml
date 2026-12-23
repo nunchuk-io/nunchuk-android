@@ -77,5 +77,6 @@
     <string name="nc_encrypted_descriptor_cannot_open">Can’t open this backup</string>
     <string name="nc_encrypted_descriptor_no_key">None of your keys can open it. Add one of this wallet’s keys, then try again.</string>
     <string name="nc_encrypted_descriptor_invalid">This file isn’t a valid encrypted descriptor.</string>
+    <string name="nc_wallet_already_exists">This wallet already exists in the app.</string>
 </resources>
 

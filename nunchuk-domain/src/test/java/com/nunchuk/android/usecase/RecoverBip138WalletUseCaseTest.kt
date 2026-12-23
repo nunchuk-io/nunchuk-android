@@ -1,6 +1,7 @@
 package com.nunchuk.android.usecase
 
 import com.nunchuk.android.exception.NCNativeException
+import com.nunchuk.android.exception.StorageException
 import com.nunchuk.android.model.MasterSigner
 import com.nunchuk.android.model.SingleSigner
 import com.nunchuk.android.model.Wallet
@@ -54,10 +55,33 @@ class RecoverBip138WalletUseCaseTest {
 
     @Test
     fun `no key at all fails with the decrypt error`() = runTest(dispatcher) {
-        every { sdk.getMasterSigners() } returns emptyList()
-        every { sdk.getRemoteSigners() } returns emptyList()
+        givenNoKeys()
+        every { sdk.importBip138Wallet(any(), any(), any(), any()) } throws KEY_NOT_FOUND
 
         assertTrue(useCase(param).exceptionOrNull()?.message.orEmpty().startsWith("-1025:"))
+        assertTrue(progress.isEmpty())
+    }
+
+    @Test
+    fun `a damaged backup is reported even without a key`() = runTest(dispatcher) {
+        givenNoKeys()
+        every { sdk.importBip138Wallet(any(), any(), any(), any()) } throws
+                NCNativeException("-1020:truncated BIP138 field")
+
+        assertTrue(useCase(param).exceptionOrNull()?.message.orEmpty().startsWith("-1020:"))
+    }
+
+    @Test
+    fun `a key that is gone counts as a wrong key`() = runTest(dispatcher) {
+        every { import("aaaaaaaa") } throws NCNativeException("-1025:BIP138 decryption failed")
+        every { import("bbbbbbbb") } throws KEY_NOT_FOUND
+
+        assertTrue(useCase(param).exceptionOrNull()?.message.orEmpty().startsWith("-1025:"))
+    }
+
+    private fun givenNoKeys() {
+        every { sdk.getMasterSigners() } returns emptyList()
+        every { sdk.getRemoteSigners() } returns emptyList()
     }
 
     @Test
@@ -93,5 +117,10 @@ class RecoverBip138WalletUseCaseTest {
         val result = useCase(RecoverBip138WalletUseCase.Param("backup", "Savings", { isCancelled }) { _, _ -> })
 
         assertEquals("w1", result.getOrThrow().id)
+    }
+
+    private companion object {
+        val KEY_NOT_FOUND =
+            NCNativeException("${StorageException.MASTERSIGNER_NOT_FOUND}:Key doesn't exist!")
     }
 }
