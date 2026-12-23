@@ -30,8 +30,8 @@ android {
 
     defaultConfig {
         applicationId = "io.nunchuk.android"
-        versionCode = 351
-        versionName = "2.9.6"
+        versionCode = 352
+        versionName = "2.9.7"
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
         // Only languages with shipped translations (AppLanguage.supported).
