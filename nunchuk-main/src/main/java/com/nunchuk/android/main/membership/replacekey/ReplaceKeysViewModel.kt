@@ -94,6 +94,13 @@ class ReplaceKeysViewModel @Inject constructor(
     private val tapSignerKeyResolver: TapSignerKeyResolver,
     private val satochipKeyResolver: SatochipKeyResolver,
 ) : ViewModel() {
+
+    /** Tag of the key type being added; outlives the host recreating while the device flow is open. */
+    var selectedSignerTag: SignerTag?
+        get() = savedStateHandle.get<SignerTag>(KEY_SELECTED_SIGNER_TAG)
+        set(value) {
+            savedStateHandle[KEY_SELECTED_SIGNER_TAG] = value
+        }
     private val args = ReplaceKeysFragmentArgs.fromSavedStateHandle(savedStateHandle)
     val isActiveAssistedWallet: Boolean by lazy {
         assistedWalletManager.isActiveAssistedWallet(args.walletId)
@@ -754,3 +761,5 @@ data class ReplaceKeysUiState(
             isInheritanceSlot(slot) && inheritanceClaimStates[slot]?.isIncomplete == true
         }.toSet()
 }
+
+private const val KEY_SELECTED_SIGNER_TAG = "ReplaceKeysViewModel.KEY_SELECTED_SIGNER_TAG"

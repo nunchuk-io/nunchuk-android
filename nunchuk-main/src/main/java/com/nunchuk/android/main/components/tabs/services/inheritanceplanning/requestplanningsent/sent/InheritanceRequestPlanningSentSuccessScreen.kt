@@ -20,6 +20,7 @@
 package com.nunchuk.android.main.components.tabs.services.inheritanceplanning.requestplanningsent.sent
 
 import androidx.compose.foundation.Image
+import com.nunchuk.android.compose.NcScrollableColumn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,7 +58,7 @@ fun InheritanceRequestPlanningSentSuccessScreenContent(
 ) {
     NunchukTheme {
         Scaffold { innerPadding ->
-            Column(
+            NcScrollableColumn(
                 modifier = Modifier
                     .statusBarsPadding()
                     .navigationBarsPadding()

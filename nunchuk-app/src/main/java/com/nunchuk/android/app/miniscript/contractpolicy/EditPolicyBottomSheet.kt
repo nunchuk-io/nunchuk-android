@@ -1,6 +1,8 @@
 package com.nunchuk.android.app.miniscript.contractpolicy
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
@@ -94,8 +97,8 @@ fun EditPolicyBottomSheetContent(
     onSave: (Int, Int) -> Unit = { _, _ -> },
     onDismiss: () -> Unit = {},
 ) {
-    var m by remember { mutableIntStateOf(config.initialM) }
-    var n by remember { mutableIntStateOf(config.initialN) }
+    var m by rememberSaveable { mutableIntStateOf(config.initialM) }
+    var n by rememberSaveable { mutableIntStateOf(config.initialN) }
     
     Column(
         modifier = Modifier
@@ -105,6 +108,7 @@ fun EditPolicyBottomSheetContent(
             )
             .padding(vertical = 24.dp, horizontal = 16.dp)
             .nestedScroll(rememberNestedScrollInteropConnection())
+            .verticalScroll(rememberScrollState())
     ) {
         Text(
             text = stringResource(id = config.titleRes),
@@ -150,8 +154,8 @@ fun KeysAndRequiredKeysScreen(
     onNumberChange: (Int, Int) -> Unit = { _, _ -> }
 ) {
     Column {
-        var requiredKeys by remember { mutableIntStateOf(m) }
-        var totalKeys by remember { mutableIntStateOf(n) }
+        var requiredKeys by rememberSaveable { mutableIntStateOf(m) }
+        var totalKeys by rememberSaveable { mutableIntStateOf(n) }
         
         LaunchedEffect(requiredKeys, totalKeys) {
             onNumberChange(requiredKeys, totalKeys)

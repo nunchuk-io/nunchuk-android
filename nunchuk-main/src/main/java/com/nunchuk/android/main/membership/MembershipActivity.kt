@@ -186,11 +186,11 @@ class MembershipActivity : BaseWalletConfigActivity<ActivityNavigationBinding>()
                 intent.getStringExtra(MembershipArgs.SLUG)
             }
 
-    var onChainReplaceWalletId: String = ""
-        private set
+    val onChainReplaceWalletId: String
+        get() = viewModel.onChainReplaceWalletId
 
     fun setOnChainReplaceWalletId(walletId: String) {
-        onChainReplaceWalletId = walletId
+        viewModel.onChainReplaceWalletId = walletId
     }
 
     fun setGroupId(groupId: String) {

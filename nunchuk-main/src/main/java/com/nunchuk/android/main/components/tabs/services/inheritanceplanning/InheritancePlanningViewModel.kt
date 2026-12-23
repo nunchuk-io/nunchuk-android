@@ -1,5 +1,7 @@
 package com.nunchuk.android.main.components.tabs.services.inheritanceplanning
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import androidx.annotation.Keep
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -344,13 +346,14 @@ enum class InheritanceReleaseMethodType {
     INDIVIDUAL_SCHEDULES,
 }
 
+@Parcelize
 @Keep
 data class InheritanceBeneficiaryAllocation(
     val email: String,
     val allocationPercent: Int,
     val magic: String = "",
     val note: String = "",
-)
+) : Parcelable
 
 sealed class InheritancePlanningParam {
     data class SetupOrReview(

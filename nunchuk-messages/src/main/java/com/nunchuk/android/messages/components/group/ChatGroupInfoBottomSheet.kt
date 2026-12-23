@@ -23,14 +23,14 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.messages.components.group.ChatGroupInfoOption.*
 import com.nunchuk.android.messages.databinding.BottomSheetChatGroupInfoBinding
 
 class ChatGroupInfoBottomSheet : BaseBottomSheet<BottomSheetChatGroupInfoBinding>() {
-
-    lateinit var listener: (ChatGroupInfoOption) -> Unit
 
     override fun initializeBinding(inflater: LayoutInflater, container: ViewGroup?): BottomSheetChatGroupInfoBinding {
         return BottomSheetChatGroupInfoBinding.inflate(inflater, container, false)
@@ -49,12 +49,14 @@ class ChatGroupInfoBottomSheet : BaseBottomSheet<BottomSheetChatGroupInfoBinding
     }
 
     private fun onFinishWithAction(option: ChatGroupInfoOption) {
-        listener(option)
+        setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_OPTION to option.name))
         dismiss()
     }
 
     companion object {
         private const val TAG = "ChatGroupInfoBottomSheet"
+        const val REQUEST_KEY = "ChatGroupInfoBottomSheet"
+        const val EXTRA_OPTION = "EXTRA_OPTION"
         fun show(fragmentManager: FragmentManager) = ChatGroupInfoBottomSheet().apply {
             show(fragmentManager, TAG)
         }

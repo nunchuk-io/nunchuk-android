@@ -23,41 +23,57 @@
             android:text="@string/nc_text_add_wallet" />
     </androidx.appcompat.widget.Toolbar>
 
-    <ImageView
-        android:id="@+id/introImg"
-        android:layout_width="@dimen/nc_icon_large_size"
-        android:layout_height="@dimen/nc_icon_large_size"
-        android:layout_marginTop="@dimen/nc_padding_24"
-        android:background="@drawable/nc_circle_whisper_background"
-        android:padding="@dimen/nc_padding_16"
-        android:src="@drawable/ic_key"
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@+id/btnContinue"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/toolbar"
-        app:tint="@color/nc_text_primary" />
+        app:layout_constraintTop_toBottomOf="@+id/toolbar">
 
-    <androidx.appcompat.widget.AppCompatTextView
-        android:id="@+id/beforeStart"
-        style="@style/NCText.Heading"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        android:layout_marginTop="@dimen/nc_padding_24"
-        android:paddingVertical="@dimen/nc_padding_8"
-        android:text="@string/nc_wallet_empty_signer_title"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/introImg" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-    <com.nunchuk.android.widget.NCFontTextView
-        android:id="@+id/desc"
-        style="@style/NCText.Body"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/nc_padding_16"
-        android:layout_marginTop="@dimen/nc_padding_16"
-        android:text="@string/nc_wallet_empty_signer_desc"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/beforeStart" />
+            <ImageView
+                android:id="@+id/introImg"
+                android:layout_width="@dimen/nc_icon_large_size"
+                android:layout_height="@dimen/nc_icon_large_size"
+                android:layout_marginTop="@dimen/nc_padding_24"
+                android:background="@drawable/nc_circle_whisper_background"
+                android:padding="@dimen/nc_padding_16"
+                android:src="@drawable/ic_key"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="@color/nc_text_primary" />
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/beforeStart"
+                style="@style/NCText.Heading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:layout_marginTop="@dimen/nc_padding_24"
+                android:paddingVertical="@dimen/nc_padding_8"
+                android:text="@string/nc_wallet_empty_signer_title"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/introImg" />
+
+            <com.nunchuk.android.widget.NCFontTextView
+                android:id="@+id/desc"
+                style="@style/NCText.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/nc_padding_16"
+                android:layout_marginTop="@dimen/nc_padding_16"
+                android:text="@string/nc_wallet_empty_signer_desc"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/beforeStart" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
 
     <com.nunchuk.android.widget.NCFontButton
         android:id="@+id/btnContinue"

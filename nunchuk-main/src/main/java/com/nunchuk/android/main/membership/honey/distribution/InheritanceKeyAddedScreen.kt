@@ -1,6 +1,7 @@
 package com.nunchuk.android.main.membership.honey.distribution
 
 import androidx.compose.foundation.layout.Arrangement
+import com.nunchuk.android.compose.NcScrollableColumn
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.foundation.layout.Column
@@ -55,11 +56,11 @@ fun InheritanceKeyAddedContent(
                 }
             },
         ) { innerPadding ->
-            Column(
+            NcScrollableColumn(
                 modifier = Modifier
                     .padding(innerPadding)
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
+                    .fillMaxSize(),
+                contentModifier = Modifier.padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {

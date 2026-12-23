@@ -29,14 +29,13 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.core.databinding.CommonInputBottomSheetBinding
 import com.nunchuk.android.utils.parcelable
 import kotlinx.parcelize.Parcelize
 
 class CommonInputBottomSheet : BaseBottomSheet<CommonInputBottomSheetBinding>() {
-
-    var listener: (String) -> Unit = {}
 
     private val args: Args? by lazy { arguments?.parcelable(ARGS) }
 
@@ -81,13 +80,15 @@ class CommonInputBottomSheet : BaseBottomSheet<CommonInputBottomSheetBinding>() 
     }
 
     private fun save() {
-        listener(binding.edtName.text.toString().trim())
+        setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_INPUT to binding.edtName.text.toString().trim()))
         dismiss()
     }
 
     companion object {
         private const val TAG = "EditNameUserBottomSheet"
         const val ARGS = "Args"
+        const val REQUEST_KEY = "CommonInputBottomSheet"
+        const val EXTRA_INPUT = "EXTRA_INPUT"
         fun show(args: Args, fragmentManager: FragmentManager) = CommonInputBottomSheet().apply {
             arguments = bundleOf(
                 ARGS to args

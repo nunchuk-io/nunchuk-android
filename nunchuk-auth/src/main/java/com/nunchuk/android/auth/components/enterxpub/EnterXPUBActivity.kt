@@ -1,6 +1,8 @@
 package com.nunchuk.android.auth.components.enterxpub
 
 import android.content.Context
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -87,7 +90,7 @@ class EnterXPUBActivity : BaseComposeActivity() {
         onContinueClick: (data: String) -> Unit = { }
     ) {
         val focusRequester = remember { FocusRequester() }
-        var inputXPUB by remember { mutableStateOf("") }
+        var inputXPUB by rememberSaveable { mutableStateOf("") }
 
         LaunchedEffect(Unit) {
             delay(100)
@@ -127,6 +130,7 @@ class EnterXPUBActivity : BaseComposeActivity() {
                 Column(
                     modifier = Modifier
                         .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                         .navigationBarsPadding()
                         .fillMaxHeight()

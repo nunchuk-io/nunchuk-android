@@ -43,7 +43,13 @@ class InheritanceNotifyPrefViewModel @Inject constructor(
 
     val remainTime = membershipStepManager.remainingTime
 
+    // The ViewModel outlives activity recreation (rotation, fold, resize); run init only once so
+    // it does not refetch, re-post or overwrite what the user already changed.
+    private var initialized = false
+
     fun init(param: InheritancePlanningParam.SetupOrReview, isUpdateRequest: Boolean) {
+        if (initialized) return
+        initialized = true
         val initialEmails = param.emails.ifEmpty {
             param.beneficiaryAllocations
                 .map { it.email.trim() }

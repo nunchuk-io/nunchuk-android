@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -34,7 +35,7 @@ fun PrepareInheritanceKeyScreen(
     onBackPressed: () -> Unit = {},
     onContinue: (InheritanceOption) -> Unit = {},
 ) {
-    var selectedOption by remember { mutableStateOf(InheritanceOption.HARDWARE_DEVICE) }
+    var selectedOption by rememberSaveable { mutableStateOf(InheritanceOption.HARDWARE_DEVICE) }
 
     val backgroundRes = if (isOnChainClaim) {
         R.drawable.nc_bg_prepare_inheritance_key

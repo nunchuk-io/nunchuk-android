@@ -75,6 +75,7 @@ class MiniscriptActivity : BaseComposeNfcActivity(), InputBipPathBottomSheetList
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        newWalletId = savedInstanceState?.getString(KEY_NEW_WALLET_ID)
         enableEdgeToEdge()
 
         // Handle NFC flow for TapSigner xpub caching
@@ -342,7 +343,13 @@ class MiniscriptActivity : BaseComposeNfcActivity(), InputBipPathBottomSheetList
         sharedWalletViewModel.updateBip32Path(masterSignerId, newInput)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(KEY_NEW_WALLET_ID, newWalletId)
+        super.onSaveInstanceState(outState)
+    }
+
     companion object {
+        private const val KEY_NEW_WALLET_ID = "KEY_NEW_WALLET_ID"
         private const val REQUEST_NFC_TOPUP_XPUBS = 2001
 
         fun start(context: Context, args: MiniscriptArgs) {

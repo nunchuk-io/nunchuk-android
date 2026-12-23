@@ -94,8 +94,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -139,7 +141,7 @@ internal class SignerInfoViewModel @Inject constructor(
     private val hasSignerMasterXprvUseCase: HasSignerMasterXprvUseCase,
     private val clearSignerPassphraseUseCase: ClearSignerPassphraseUseCase,
     private val getEffectiveSeedPhraseDelayUseCase: GetEffectiveSeedPhraseDelayUseCase,
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     getAssistedKeysUseCase: GetAssistedKeysUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SignerInfoState())
@@ -148,7 +150,48 @@ internal class SignerInfoViewModel @Inject constructor(
     private val _event = MutableSharedFlow<SignerInfoEvent>()
     val event = _event.asSharedFlow()
 
-    private var lastHandledTrezorCallback: String = ""
+    /*
+     * Sheets and prompts the screen shows over its content. Kept in the SavedStateHandle, not on
+     * the activity, so an open sheet comes back after a configuration change and process death.
+     * A non-null signer shows that key type's health-check sheet; only one can be up at a time.
+     * The sheet's signer is this screen's remote signer: only which sheet is open is saved, and
+     * the signer is re-derived once it has loaded.
+     */
+    val openTrezorSuiteDeeplink = savedStateHandle.getStateFlow<String?>(KEY_TREZOR_DEEPLINK, null)
+    private val hardwareHealthCheckTag = savedStateHandle.getStateFlow<String?>(KEY_HARDWARE_HEALTH_CHECK_TAG, null)
+    val ledgerHealthCheckSigner = healthCheckSignerFor(SignerTag.LEDGER)
+    val bitBoxHealthCheckSigner = healthCheckSignerFor(SignerTag.BITBOX)
+    val showWallets = savedStateHandle.getStateFlow(KEY_SHOW_WALLETS, false)
+
+    private fun healthCheckSignerFor(tag: SignerTag): StateFlow<SingleSigner?> =
+        combine(hardwareHealthCheckTag, _state) { openTag, state ->
+            state.remoteSigner.takeIf { openTag == tag.name }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setOpenTrezorSuiteDeeplink(deeplink: String?) {
+        savedStateHandle[KEY_TREZOR_DEEPLINK] = deeplink
+    }
+
+    /** [signer] is the screen's remote signer; null closes the sheet. */
+    fun setLedgerHealthCheckSigner(signer: SingleSigner?) {
+        savedStateHandle[KEY_HARDWARE_HEALTH_CHECK_TAG] = signer?.let { SignerTag.LEDGER.name }
+    }
+
+    /** [signer] is the screen's remote signer; null closes the sheet. */
+    fun setBitBoxHealthCheckSigner(signer: SingleSigner?) {
+        savedStateHandle[KEY_HARDWARE_HEALTH_CHECK_TAG] = signer?.let { SignerTag.BITBOX.name }
+    }
+
+    fun setShowWallets(show: Boolean) {
+        savedStateHandle[KEY_SHOW_WALLETS] = show
+    }
+
+    // Saved so a Trezor callback already handled is not handled again after process death.
+    private var lastHandledTrezorCallback: String
+        get() = savedStateHandle.get<String>(KEY_LAST_TREZOR_CALLBACK).orEmpty()
+        set(value) {
+            savedStateHandle[KEY_LAST_TREZOR_CALLBACK] = value
+        }
 
     private fun getState() = _state.value
 
@@ -750,5 +793,9 @@ internal class SignerInfoViewModel @Inject constructor(
 
     companion object {
         private const val HEALTH_CHECK_MESSAGE = "Run health check"
+        private const val KEY_TREZOR_DEEPLINK = "SignerInfoViewModel.trezorDeeplink"
+        private const val KEY_HARDWARE_HEALTH_CHECK_TAG = "SignerInfoViewModel.hardwareHealthCheckTag"
+        private const val KEY_SHOW_WALLETS = "SignerInfoViewModel.showWallets"
+        private const val KEY_LAST_TREZOR_CALLBACK = "SignerInfoViewModel.lastTrezorCallback"
     }
 }

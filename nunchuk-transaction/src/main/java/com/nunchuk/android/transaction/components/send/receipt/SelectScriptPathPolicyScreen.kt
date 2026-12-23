@@ -65,13 +65,14 @@ fun SelectScriptPathPolicyScreen(
     signingPaths: List<Pair<SigningPath, Amount>>,
     onContinue: (List<SigningPath>) -> Unit = {},
 ) {
-    var selectedIndex by remember { mutableIntStateOf(0) }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var currentPath by rememberSaveable { mutableStateOf(SigningPath(emptyList())) }
     var disabledPaths by rememberSaveable { mutableStateOf(emptySet<List<Int>>()) }
     val isSelectingMode = signingPaths.size > 7 && isSelectingPathEnabled
 
     LaunchedEffect(scriptNode) {
-        if (scriptNode.type == ScriptNodeType.AND.name) {
+        // Keep a path restored after recreation; only seed the default when none is set yet.
+        if (scriptNode.type == ScriptNodeType.AND.name && currentPath.path.isEmpty()) {
             val defaultPaths = scriptNode.subs.map { subNode ->
                 subNode.id
             }

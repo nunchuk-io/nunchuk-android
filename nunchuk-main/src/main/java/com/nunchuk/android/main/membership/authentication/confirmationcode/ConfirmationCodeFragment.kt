@@ -1,6 +1,8 @@
 package com.nunchuk.android.main.membership.authentication.confirmationcode
 
 import android.app.Activity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -146,6 +148,7 @@ fun ConfirmChangeScreenContent(
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
             ) {
                 Card(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),

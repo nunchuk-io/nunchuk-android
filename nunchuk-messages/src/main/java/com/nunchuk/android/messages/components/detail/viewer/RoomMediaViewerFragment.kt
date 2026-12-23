@@ -62,6 +62,7 @@ class RoomMediaViewerFragment : BasePermissionFragment<FragmentRoomMediaViewerBi
     private var isImagePagerIdle = true
     private var swipeDirection: SwipeDirection? = null
     private var currentPosition = 0
+    private var currentEventId: String? = null
 
     private val swipeDismissHandler: SwipeToDismissHandler by lazy(LazyThreadSafetyMode.NONE) {
         SwipeToDismissHandler(
@@ -120,7 +121,9 @@ class RoomMediaViewerFragment : BasePermissionFragment<FragmentRoomMediaViewerBi
             addAll(items)
         }
         binding.pager.adapter = adapter
-        val initialIndex = items.indexOfFirst { it.eventId == args.initEventId }.coerceAtLeast(0)
+        // After a configuration change, reopen the item the user had swiped to.
+        val initialEventId = savedInstanceState?.getString(KEY_CURRENT_EVENT_ID) ?: args.initEventId
+        val initialIndex = items.indexOfFirst { it.eventId == initialEventId }.coerceAtLeast(0)
 
         binding.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             @SuppressLint("SetTextI18n")
@@ -128,6 +131,7 @@ class RoomMediaViewerFragment : BasePermissionFragment<FragmentRoomMediaViewerBi
                 currentPosition = position
                 binding.tvImageCount.text = getString(R.string.nc_message_media_position, position.inc(), items.size)
                 val eventId = items[position].eventId
+                currentEventId = eventId
                 binding.tvFileInfo.text = timelineEvents.find { it.eventId == eventId }?.let {
                     "${it.senderInfo.disambiguatedDisplayName} ${
                         it.root.originServerTs?.let { time ->
@@ -258,4 +262,13 @@ class RoomMediaViewerFragment : BasePermissionFragment<FragmentRoomMediaViewerBi
 
     private fun calculateTranslationAlpha(translationY: Float, translationLimit: Int): Float =
         1.0f - 1.0f / translationLimit.toFloat() / 4f * abs(translationY)
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(KEY_CURRENT_EVENT_ID, currentEventId)
+        super.onSaveInstanceState(outState)
+    }
+
+    companion object {
+        private const val KEY_CURRENT_EVENT_ID = "KEY_CURRENT_EVENT_ID"
+    }
 }

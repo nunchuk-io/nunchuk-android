@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -78,7 +79,7 @@ fun InheritanceActivationDateScreen(
 ) {
     val remainTime by viewModel.remainTime.collectAsStateWithLifecycle()
 
-    var selectedTimeZone by remember {
+    var selectedTimeZone by rememberSaveable {
         val initialTimeZone = if (inheritanceViewModel.setupOrReviewParam.selectedZoneId.isNotEmpty()) {
             inheritanceViewModel.setupOrReviewParam.selectedZoneId.toTimeZoneDetail()
         } else {
@@ -86,7 +87,7 @@ fun InheritanceActivationDateScreen(
         }
         mutableStateOf(initialTimeZone ?: TimeZoneDetail())
     }
-    var selectedDate by remember { mutableLongStateOf(inheritanceViewModel.setupOrReviewParam.activationDate) }
+    var selectedDate by rememberSaveable { mutableLongStateOf(inheritanceViewModel.setupOrReviewParam.activationDate) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val date = if (selectedDate > 0) {

@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -321,8 +322,8 @@ private fun CoinSearchFragmentContent(
 ) {
     val onBackPressOwner = LocalOnBackPressedDispatcherOwner.current
     var query by remember { queryState }
-    var selectedTransactionCoinVisible by remember { mutableStateOf(false) }
-    var previewSelectedCoins by remember { mutableStateOf(emptyList<UnspentOutput>()) }
+    var selectedTransactionCoinVisible by rememberSaveable { mutableStateOf(false) }
+    var previewSelectedCoins by rememberSaveable { mutableStateOf(emptyList<UnspentOutput>()) }
 
     LaunchedEffect(query) {
         delay(300L)

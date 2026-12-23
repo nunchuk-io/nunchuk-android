@@ -18,28 +18,23 @@ import com.nunchuk.android.compose.NunchukTheme
 import com.nunchuk.android.compose.dialog.NcConfirmationDialog
 import com.nunchuk.android.compose.dialog.NcLoadingDialog
 import com.nunchuk.android.core.base.BaseComposeActivity
-import com.nunchuk.android.core.ledger.LedgerBleController
-import com.nunchuk.android.core.ledger.LedgerDevice
-import com.nunchuk.android.core.ledger.LedgerRequest
 import com.nunchuk.android.core.signer.hardwareDeviceSignerModel
-import com.nunchuk.android.nativelib.NunchukNativeSdk
+import com.nunchuk.android.core.util.resolve
 import com.nunchuk.android.share.result.GlobalResultKey
 import com.nunchuk.android.signer.R
-import com.nunchuk.android.type.AddressType
-import com.nunchuk.android.type.LedgerUserInteraction
 import com.nunchuk.android.type.SignerTag
 import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.ResultExistingKey
 import com.nunchuk.android.widget.NCToastMessage
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
-import javax.inject.Inject
 
 /**
- * "Add key" flow for Ledger. Ledger talks to the device in-app over BLE/USB. This activity
- * owns the transport ([LedgerBleController], which needs an Android Context) and orchestrates
- * the Confluence "Get XPUB" step: connect -> getMasterFingerprint -> getExtendedPublicKey ->
- * create the signer.
+ * "Add key" flow for Ledger. Ledger talks to the device in-app over BLE/USB. [LedgerViewModel]
+ * owns the transport ([com.nunchuk.android.core.ledger.LedgerBleController], on the application
+ * context so it survives recreation) and orchestrates the Confluence "Get XPUB" step: connect ->
+ * getMasterFingerprint -> getExtendedPublicKey -> create the signer. This activity hosts the UI
+ * and does the Activity-only work (launchers, setResult + finish) the view model asks for.
  *
  * Two modes, same as [com.nunchuk.android.signer.trezor.TrezorActivity]:
  * - standalone (`isMembershipFlow = false`): the user picks wallet type / address type / account
@@ -63,43 +58,11 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class LedgerActivity : BaseComposeActivity() {
 
-    @Inject
-    lateinit var nativeSdk: NunchukNativeSdk
-
+    // Owns the transport and the per-flow options read from the intent, so a connection survives
+    // this activity being recreated (rotation, fold, resize).
     private val viewModel: LedgerViewModel by viewModels()
 
-    private val isMembershipFlow: Boolean by lazy {
-        intent.getBooleanExtra(EXTRA_IS_MEMBERSHIP_FLOW, false)
-    }
-
-    /** Account to read the xpub from; only the membership flows set it (they skip the config step). */
-    private val accountIndex: Int by lazy {
-        intent.getIntExtra(EXTRA_ACCOUNT_INDEX, 0)
-    }
-
-    /**
-     * How many consecutive accounts to read while the device is connected. A miniscript slot that
-     * reuses one key across policies needs an xpub per policy, and Ledger returns them all in the
-     * same session, so the user pairs the device once. 1 for every other caller.
-     */
-    private val accountCount: Int by lazy {
-        intent.getIntExtra(EXTRA_ACCOUNT_COUNT, 1)
-    }
-
-    /** Set when the key has to come off a specific device — the other account of an on-chain pair,
-     *  or, when verifying a seed-phrase backup, the key that backup belongs to. */
-    private val expectedXfp: String by lazy {
-        intent.getStringExtra(EXTRA_EXPECTED_XFP).orEmpty()
-    }
-
-    /**
-     * Verifying a seed-phrase backup: the key already exists and the user restored its seed onto
-     * this device, so connecting is the whole check. Read the fingerprint and the account xpub, hand
-     * them back and let the caller mark the key verified — no key created.
-     */
-    private val isVerifyXfpOnly: Boolean by lazy {
-        intent.getBooleanExtra(EXTRA_VERIFY_XFP_ONLY, false)
-    }
+    private val isMembershipFlow: Boolean get() = viewModel.isMembershipFlow
 
     /**
      * Set when the add-key was started from a flow that is building a wallet (the free group
@@ -112,18 +75,13 @@ class LedgerActivity : BaseComposeActivity() {
         intent.getBooleanExtra(EXTRA_FROM_WALLET_FLOW, false)
     }
 
-    private val controller: LedgerBleController by lazy {
-        LedgerBleController(this, nativeSdk, bleListener)
-    }
-    private var masterFingerprint: String = ""
-
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         if (result.values.all { it }) {
-            startScan()
+            viewModel.startScan()
         } else {
-            NCToastMessage(this).showError(getString(R.string.nc_ledger_bluetooth_permission_required))
+            viewModel.onPermissionsDenied()
         }
     }
 
@@ -131,111 +89,15 @@ class LedgerActivity : BaseComposeActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
-            startScan()
+            viewModel.startScan()
         } else {
-            viewModel.setScanning(false)
-            viewModel.setStatus(getString(R.string.nc_ledger_bluetooth_off))
-        }
-    }
-
-    private val bleListener = object : LedgerBleController.Listener {
-        override fun onScanResults(devices: List<LedgerDevice>) = viewModel.setDevices(devices)
-
-        override fun onScanFinished(found: Int) {
-            viewModel.setScanning(false)
-            if (found == 0) viewModel.setStatus(getString(R.string.nc_ledger_no_devices_found))
-        }
-
-        override fun onConnecting(device: LedgerDevice) {
-            viewModel.setScanning(false)
-            viewModel.setStatus(getString(R.string.nc_ledger_connecting, device.name))
-        }
-
-        override fun onInteraction(interaction: LedgerUserInteraction) {
-            viewModel.setStatus(interactionText(interaction))
-        }
-
-        override fun onCommandComplete(request: LedgerRequest, result: String) {
-            when (request) {
-                LedgerRequest.MASTER_FINGERPRINT -> {
-                    // Both accounts of an on-chain key slot have to come off one device, otherwise
-                    // the wallet is built from a key the user never meant to add. In verify mode
-                    // the same check is what proves the restored seed is the inheritance key.
-                    if (expectedXfp.isNotEmpty() && !result.equals(expectedXfp, ignoreCase = true)) {
-                        if (isVerifyXfpOnly) {
-                            returnMismatchedDevice(result)
-                            return
-                        }
-                        viewModel.onError(getString(R.string.nc_added_key_xfp_mismatch))
-                        return
-                    }
-                    masterFingerprint = result
-                    if (isVerifyXfpOnly) {
-                        // Read the restored account too: a configurable on-chain draft verifies
-                        // the backup against it, not only the fingerprint.
-                        val config = viewModel.state.value
-                        controller.getExtendedPublicKey(config.walletType, config.addressType, config.accountIndex)
-                        return
-                    }
-                    val config = viewModel.state.value
-                    controller.getExtendedPublicKey(config.walletType, config.addressType, config.accountIndex)
-                }
-
-                LedgerRequest.XPUB -> {
-                    if (isVerifyXfpOnly) {
-                        viewModel.onVerifyXpubReceived(masterFingerprint = masterFingerprint, xpub = result)
-                        return
-                    }
-                    viewModel.onXpubReceived(
-                        masterFingerprint = masterFingerprint,
-                        xpub = result,
-                    )
-                }
-
-                // Only the inline sheets drive sign-message / register / sign-psbt / show-address.
-                LedgerRequest.SIGN_MESSAGE,
-                LedgerRequest.REGISTER_WALLET,
-                LedgerRequest.SIGN_PSBT,
-                LedgerRequest.GET_WALLET_ADDRESS -> Unit
-            }
-        }
-
-        override fun onCommandFailed(request: LedgerRequest, statusWord: Int, message: String) {
-            // Add-key doesn't branch on the status word; surface as a plain error.
-            viewModel.setScanning(false)
-            viewModel.onError(message)
-        }
-
-        override fun onError(message: String) {
-            viewModel.setScanning(false)
-            viewModel.onError(message)
-        }
-
-        override fun onBluetoothDisabled() {
-            viewModel.setScanning(false)
-            runCatching {
-                enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
-            }.onFailure {
-                viewModel.setStatus(getString(R.string.nc_ledger_bluetooth_off))
-            }
+            viewModel.onBluetoothStillOff()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        viewModel.setMembershipFlow(isMembershipFlow)
-        viewModel.setAccountCount(accountCount)
-        if (isMembershipFlow) {
-            // Assisted/group membership wallets take multisig keys only, so the config is fixed here
-            // instead of on the (skipped) select-wallet-type step. Free group wallet is not this mode.
-            viewModel.setWalletConfig(
-                walletType = WalletType.MULTI_SIG,
-                addressType = AddressType.NATIVE_SEGWIT,
-                index = accountIndex,
-            )
-        }
 
         setContent {
             NunchukTheme {
@@ -245,17 +107,6 @@ class LedgerActivity : BaseComposeActivity() {
                 LaunchedEffect(Unit) {
                     viewModel.event.collect { event ->
                         when (event) {
-                            is LedgerScanEvent.FetchXpub -> {
-                                // Same connection, next account: only the device prompts are
-                                // per-session, so no further user interaction is needed.
-                                val config = viewModel.state.value
-                                controller.getExtendedPublicKey(
-                                    config.walletType,
-                                    config.addressType,
-                                    event.index,
-                                )
-                            }
-
                             LedgerScanEvent.NavigateToSetKeyName -> {
                                 if (navController.currentDestination?.route != ledgerSetKeyNameRoute) {
                                     navController.navigateToLedgerSetKeyName()
@@ -287,7 +138,8 @@ class LedgerActivity : BaseComposeActivity() {
                             }
 
                             is LedgerScanEvent.Error ->
-                                NCToastMessage(this@LedgerActivity).showError(event.message)
+                                NCToastMessage(this@LedgerActivity)
+                                    .showError(event.message.resolve(this@LedgerActivity))
 
                             is LedgerScanEvent.Verified -> {
                                 setResult(
@@ -298,6 +150,16 @@ class LedgerActivity : BaseComposeActivity() {
                                     }
                                 )
                                 finish()
+                            }
+
+                            is LedgerScanEvent.MismatchedDevice -> returnMismatchedDevice(event.actualXfp)
+
+                            LedgerScanEvent.RequestEnableBluetooth -> {
+                                runCatching {
+                                    enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                                }.onFailure {
+                                    viewModel.onBluetoothStillOff()
+                                }
                             }
                         }
                     }
@@ -323,7 +185,7 @@ class LedgerActivity : BaseComposeActivity() {
                         isAddViaUsbEnabled = true,
                         // Verifying a backup means reading this device; the desktop app can't
                         // stand in for it.
-                        isAddViaDesktopEnabled = isMembershipFlow && !isVerifyXfpOnly,
+                        isAddViaDesktopEnabled = isMembershipFlow && !viewModel.isVerifyXfpOnly,
                     )
                     ledgerSelectWalletType(
                         onBack = { navController.popBackStack() },
@@ -336,7 +198,7 @@ class LedgerActivity : BaseComposeActivity() {
                             navController.navigateToLedgerDeviceScan()
                             if (isUsb) {
                                 // USB needs no Bluetooth permission — just list attached devices.
-                                controller.refreshUsb()
+                                viewModel.refreshUsb()
                             } else {
                                 ensurePermissionThenScan()
                             }
@@ -352,7 +214,7 @@ class LedgerActivity : BaseComposeActivity() {
                                 navController.navigateToLedgerDeviceScan()
                                 if (isUsb) {
                                     // USB needs no Bluetooth permission — just list attached devices.
-                                    controller.refreshUsb()
+                                    viewModel.refreshUsb()
                                 } else {
                                     ensurePermissionThenScan()
                                 }
@@ -363,21 +225,17 @@ class LedgerActivity : BaseComposeActivity() {
                     )
                     ledgerDeviceScan(
                         onBack = {
-                            controller.close()
+                            viewModel.closeConnection()
                             if (!navController.popBackStack()) finish()
                         },
                         isScanning = { state.isScanning },
                         devices = { state.devices },
                         selectedAddress = { state.selectedAddress },
-                        statusText = { state.statusText },
+                        statusText = { state.statusText?.resolve(this@LedgerActivity).orEmpty() },
                         onRescan = { ensurePermissionThenScan() },
-                        onRefreshUsb = { controller.refreshUsb() },
+                        onRefreshUsb = { viewModel.refreshUsb() },
                         onSelectDevice = { device -> viewModel.selectDevice(device.id) },
-                        onConnect = {
-                            val device = state.selectedDevice ?: return@ledgerDeviceScan
-                            controller.connect(device)
-                            controller.whenReady { controller.getMasterFingerprint() }
-                        },
+                        onConnect = { viewModel.connect() },
                     )
                     // Standalone add-key only: membership flows auto-name the key and never
                     // reach this step.
@@ -432,32 +290,11 @@ class LedgerActivity : BaseComposeActivity() {
     }
 
     private fun ensurePermissionThenScan() {
-        if (controller.hasBlePermissions()) {
-            startScan()
+        if (viewModel.hasBlePermissions()) {
+            viewModel.startScan()
         } else {
-            permissionLauncher.launch(controller.requiredPermissions())
+            permissionLauncher.launch(viewModel.requiredPermissions())
         }
-    }
-
-    private fun startScan() {
-        viewModel.setStatus("")
-        viewModel.setScanning(true)
-        controller.startScan()
-    }
-
-    private fun interactionText(interaction: LedgerUserInteraction): String = when (interaction) {
-        LedgerUserInteraction.UNLOCK_DEVICE -> getString(R.string.nc_ledger_unlock_device)
-        LedgerUserInteraction.CONFIRM_OPEN_APP -> getString(R.string.nc_ledger_confirm_open_app)
-        LedgerUserInteraction.VERIFY_ADDRESS -> getString(R.string.nc_ledger_verify_address)
-        LedgerUserInteraction.REGISTER_WALLET -> getString(R.string.nc_ledger_register_wallet)
-        LedgerUserInteraction.SIGN_MESSAGE -> getString(R.string.nc_ledger_confirm_sign_message)
-        LedgerUserInteraction.SIGN_TRANSACTION -> getString(R.string.nc_ledger_confirm_sign_transaction)
-        LedgerUserInteraction.NONE -> getString(R.string.nc_ledger_communicating)
-    }
-
-    override fun onDestroy() {
-        controller.close()
-        super.onDestroy()
     }
 
     companion object {

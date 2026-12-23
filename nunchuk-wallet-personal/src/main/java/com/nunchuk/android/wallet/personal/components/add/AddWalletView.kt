@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -127,10 +128,10 @@ fun AddWalletView(
         mutableStateOf(WalletConfigType.TOW_OF_THREE)
     }
     var isWalletConfigManuallySelected by rememberSaveable { mutableStateOf(false) }
-    var keys by remember { mutableIntStateOf(0) }
-    var requiredKeys by remember { mutableIntStateOf(0) }
+    var keys by rememberSaveable { mutableIntStateOf(0) }
+    var requiredKeys by rememberSaveable { mutableIntStateOf(0) }
     var showMiniscriptBottomSheet by remember { mutableStateOf(false) }
-    var showInviteBottomSheet by remember { mutableStateOf(false) }
+    var showInviteBottomSheet by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -650,7 +651,9 @@ private fun InviteEmailsBottomSheet(
     onSendInvite: (List<String>) -> Unit,
 ) {
     var inputText by rememberSaveable { mutableStateOf("") }
-    var emails by remember { mutableStateOf<List<InviteEmailChipState>>(emptyList()) }
+    var emails by rememberSaveable(stateSaver = InviteEmailChipListSaver) {
+        mutableStateOf<List<InviteEmailChipState>>(emptyList())
+    }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -885,6 +888,11 @@ private data class InviteEmailChipState(
     val valid: Boolean = true,
 )
 
+private val InviteEmailChipListSaver = listSaver<List<InviteEmailChipState>, Any>(
+    save = { chips -> chips.flatMap { listOf(it.email, it.valid) } },
+    restore = { flat -> flat.chunked(2).map { InviteEmailChipState(it[0] as String, it[1] as Boolean) } },
+)
+
 @Composable
 fun KeysAndRequiredKeysScreen(
     freeGroupWalletConfig: GlobalGroupWalletConfig,
@@ -903,8 +911,8 @@ fun KeysAndRequiredKeysScreen(
             )
             .padding(16.dp)
     ) {
-        var keys by remember { mutableIntStateOf(n) }
-        var requiredKeys by remember { mutableIntStateOf(m) }
+        var keys by rememberSaveable { mutableIntStateOf(n) }
+        var requiredKeys by rememberSaveable { mutableIntStateOf(m) }
 
         LaunchedEffect(keys, requiredKeys) {
             onNumberChange(requiredKeys, keys)

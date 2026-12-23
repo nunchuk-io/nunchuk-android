@@ -130,7 +130,7 @@ private fun ReplaceKeysContent(
     var showSheetOptions by rememberSaveable { mutableStateOf(false) }
     var showConfirmationDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
-    var selectedInheritanceSigner by remember { mutableStateOf<SignerModel?>(null) }
+    var selectedInheritanceSigner by rememberSaveable { mutableStateOf<SignerModel?>(null) }
     var removeXfp by rememberSaveable { mutableStateOf("") }
     NunchukTheme {
         if (uiState.isLoading) {

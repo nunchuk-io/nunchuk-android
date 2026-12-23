@@ -337,16 +337,23 @@ private fun BitBoxSheet(
         }
     }
 
-    // Show and start scanning immediately.
-    LaunchedEffect(Unit) { ensurePermissionThenScan() }
+    // Show and start scanning immediately — unless this is the sheet coming back after a
+    // configuration change with the device conversation still running.
+    LaunchedEffect(Unit) {
+        if (!viewModel.state.value.isBusy) ensurePermissionThenScan()
+    }
 
     // Minutes of reading and approving on the device itself, with nothing to touch
     // here; a display timeout under that drops the sign result.
     KeepScreenOn()
 
-    // Tear the transport down when the sheet leaves composition, however it was dismissed.
+    // Tear the transport down when the sheet leaves composition, however it was dismissed —
+    // but not when the host is only being recreated (rotation, resize): the ViewModel outlives
+    // that, the host shows the sheet again, and the running sign must not be cut off.
     DisposableEffect(Unit) {
-        onDispose { viewModel.closeSession() }
+        onDispose {
+            if (activity?.isChangingConfigurations != true) viewModel.closeSession()
+        }
     }
 
     ModalBottomSheet(

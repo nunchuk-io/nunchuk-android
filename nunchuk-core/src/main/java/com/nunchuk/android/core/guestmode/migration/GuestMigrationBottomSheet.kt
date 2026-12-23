@@ -20,6 +20,10 @@
 package com.nunchuk.android.core.guestmode.migration
 
 import android.content.res.Resources
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -164,6 +168,8 @@ private fun GuestMigrationContent(
         val resources = LocalContext.current.resources
         Column(
             modifier = Modifier
+                .nestedScroll(rememberNestedScrollInteropConnection())
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -1,6 +1,8 @@
 package com.nunchuk.android.signer.portal.setup
 
 import android.app.Activity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -65,7 +68,7 @@ fun SelectSetupSeedPhraseScreen(
     openSelectNumberOfWords: (SeedPhraseType) -> Unit = {},
     openSetPassphraseScreen: (String, Int) -> Unit = { _, _ -> },
 ) {
-    var selectedType by remember { mutableStateOf(SeedPhraseType.ON_PORTAL) }
+    var selectedType by rememberSaveable { mutableStateOf(SeedPhraseType.ON_PORTAL) }
     val context = LocalContext.current
 
     val importSeedLauncher = rememberLauncherForActivityResult(
@@ -106,6 +109,7 @@ fun SelectSetupSeedPhraseScreen(
         Column(
             modifier = Modifier
                 .padding(paddingValues = paddingValues)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

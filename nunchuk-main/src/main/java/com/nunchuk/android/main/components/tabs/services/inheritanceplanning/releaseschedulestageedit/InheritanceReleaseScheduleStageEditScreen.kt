@@ -115,7 +115,7 @@ internal fun InheritanceReleaseScheduleStageEditScreen(
     onConfirmClicked: (ReleaseScheduleStage) -> Unit = {},
 ) {
     var currentStep by rememberSaveable(stage.id) { mutableStateOf(StageEditStep.WITHDRAWAL_RULE) }
-    var draft by remember(stage.id) { mutableStateOf(stage.toDraft()) }
+    var draft by rememberSaveable(stage.id) { mutableStateOf(stage.toDraft()) }
     var stepOneValidationError by rememberSaveable(stage.id) { mutableStateOf<StageEditValidationError?>(null) }
     var showDeleteConfirmation by rememberSaveable(stage.id) { mutableStateOf(false) }
     var showDatePicker by rememberSaveable(stage.id) { mutableStateOf(false) }
@@ -129,7 +129,7 @@ internal fun InheritanceReleaseScheduleStageEditScreen(
             ?: TimeZone.getDefault().id.toTimeZoneDetail()
             ?: TimeZoneDetail()
     }
-    var selectedTimeZone by remember(stage.id) { mutableStateOf(defaultTimeZone) }
+    var selectedTimeZone by rememberSaveable(stage.id) { mutableStateOf(defaultTimeZone) }
     val isStageOne = draft.stageNumber == 1
     val currentDate = remember(draft.timeZoneId) { currentReleaseScheduleDate(draft.timeZoneId) }
     val lastWithdrawalDate = remember(draft, stage) { draft.toUpdatedStage(stage).finalWithdrawalDate() }

@@ -164,7 +164,11 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
     private val viewModel by viewModels<OnChainTimelockAddKeyListViewModel>()
     private val args: OnChainTimelockAddKeyListFragmentArgs by navArgs()
 
-    private var selectedSignerTag: SignerTag? = null
+    private var selectedSignerTag: SignerTag?
+        get() = viewModel.selectedSignerTag
+        set(value) {
+            viewModel.selectedSignerTag = value
+        }
 
     private val signerIntroLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -189,10 +193,18 @@ class OnChainTimelockAddKeyListFragment : MembershipFragment(), BottomSheetOptio
     private val isFacilitatorAdmin: Boolean
         get() = args.role?.toRole?.isFacilitatorAdmin == true
 
-    private var currentKeyData: AddKeyOnChainData? = null
+    private var currentKeyData: AddKeyOnChainData?
+        get() = viewModel.currentKeyData
+        set(value) {
+            viewModel.currentKeyData = value
+        }
 
     /** Set while a configurable-draft slot is being filled: its account replaces "signers so far". */
-    private var currentDraftOptions: DraftAddOptions? = null
+    private var currentDraftOptions: DraftAddOptions?
+        get() = viewModel.currentDraftOptions
+        set(value) {
+            viewModel.currentDraftOptions = value
+        }
 
     /** The account the device flow reads: the draft slot's, else one per signer already on the card. */
     private fun targetAccountIndex(): Int =

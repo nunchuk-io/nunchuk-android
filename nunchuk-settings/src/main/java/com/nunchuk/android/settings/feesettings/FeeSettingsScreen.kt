@@ -1,6 +1,8 @@
 package com.nunchuk.android.settings.feesettings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -40,7 +43,7 @@ fun FeeSettingsContent(
     openTaprootFeeSelection: () -> Unit = { },
     openDefaultFeeRate: () -> Unit = { },
 ) {
-    var antiFeeSnipingEnabled by remember(defaultAntiFeeSnipingEnabled) {
+    var antiFeeSnipingEnabled by rememberSaveable(defaultAntiFeeSnipingEnabled) {
         mutableStateOf(defaultAntiFeeSnipingEnabled)
     }
 
@@ -83,6 +86,7 @@ fun FeeSettingsContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
                     .fillMaxHeight()

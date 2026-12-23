@@ -24,7 +24,6 @@ import android.content.Intent
 import android.nfc.NdefRecord
 import android.nfc.Tag
 import android.os.Bundle
-import android.os.PersistableBundle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
@@ -34,6 +33,7 @@ import com.nunchuk.android.core.R
 import com.nunchuk.android.core.satochip.ui.SatochipScanShortcut
 import com.nunchuk.android.core.base.BaseComposeShareSaveFileActivity
 import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.EXTRA_REQUEST_NFC_CODE
+import com.nunchuk.android.core.nfc.BaseNfcActivity.Companion.EXTRA_SCAN_PROMPT_SHOWING
 import com.nunchuk.android.core.util.isValidCvc
 import com.nunchuk.android.widget.NCInfoDialog
 import com.nunchuk.android.widget.NCInputDialog
@@ -77,7 +77,7 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
         )
     }
 
-    private val askScanNfcDialog: NfcScanDialog by lazy(LazyThreadSafetyMode.NONE) {
+    private val askScanNfcDialogLazy = lazy(LazyThreadSafetyMode.NONE) {
         NfcScanDialog(this).apply {
             // Re-arming here would drop the tag this dismissal was triggered by.
             setOnDismissListener {
@@ -86,25 +86,41 @@ abstract class BaseComposeNfcActivity : BaseComposeShareSaveFileActivity(), NfcA
             }
         }
     }
+    private val askScanNfcDialog: NfcScanDialog by askScanNfcDialogLazy
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             requestCode = savedInstanceState.getInt(EXTRA_REQUEST_NFC_CODE, 0)
+            if (savedInstanceState.getBoolean(EXTRA_SCAN_PROMPT_SHOWING) && requestCode != 0) {
+                // Recreated (rotation, fold, resize) while waiting for a tap: ask again.
+                window.decorView.post { askToScan() }
+            }
         }
         observer()
         satochipScan.observe()
     }
 
-    override fun onSaveInstanceState(outState: Bundle, outPersistentState: PersistableBundle) {
+    // The one-argument overload: the PersistableBundle one only runs for persistableMode activities,
+    // so requestCode was never saved.
+    override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(EXTRA_REQUEST_NFC_CODE, requestCode)
-        super.onSaveInstanceState(outState, outPersistentState)
+        outState.putBoolean(EXTRA_SCAN_PROMPT_SHOWING, isScanPromptShowing())
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
-        askScanNfcDialog.dismiss()
+        if (askScanNfcDialogLazy.isInitialized()) {
+            // Recreated, not cancelled: the dismiss listener would reset requestCode and drop a
+            // pending Satochip command. The prompt is shown again after recreation.
+            if (isChangingConfigurations) askScanNfcDialog.setOnDismissListener(null)
+            askScanNfcDialog.dismiss()
+        }
         super.onDestroy()
     }
+
+    private fun isScanPromptShowing() =
+        askScanNfcDialogLazy.isInitialized() && askScanNfcDialog.isShowing && !satochipScan.isCommandRunning
 
     private fun observer() {
         lifecycleScope.launch {

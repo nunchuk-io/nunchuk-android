@@ -19,6 +19,8 @@
 
 package com.nunchuk.android.main.components.tabs.services.inheritanceplanning.releasescheduledetail
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.LocalDate
@@ -27,11 +29,12 @@ import java.util.TimeZone
 import androidx.annotation.StringRes
 import com.nunchuk.android.main.R
 
+@Parcelize
 data class ReleaseScheduleDate(
     val month: Int,
     val day: Int,
     val year: Int,
-) {
+) : Parcelable {
     fun display(): String = "%02d/%02d/%04d".format(month, day, year)
 
     fun isAfter(other: ReleaseScheduleDate): Boolean = toLocalDate().isAfter(other.toLocalDate())
@@ -77,10 +80,11 @@ enum class ReleaseInstallmentFrequency(
     ANNUALLY,
 }
 
+@Parcelize
 data class ReleaseScheduleTime(
     val hour: Int,
     val minute: Int,
-) {
+) : Parcelable {
     fun display(): String = "%02d:%02d".format(hour, minute)
 }
 

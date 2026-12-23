@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,7 +106,7 @@ internal fun InheritanceAssetAllocationScreen(
     onBackClicked: () -> Unit = {},
     onContinueClicked: (List<InheritanceBeneficiaryAllocation>) -> Unit = {},
 ) {
-    var beneficiaries by remember {
+    var beneficiaries by rememberSaveable {
         mutableStateOf(
             initialBeneficiaries.ifEmpty {
                 listOf(

@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,7 +40,7 @@ fun RecoverInheritanceKeyScreen(
     onContinue: (Boolean) -> Unit = {},
 ) {
     // snackState is accepted for API consistency but not used since this screen uses Scaffold, not NcScaffold
-    var selectedOption by remember { mutableStateOf(RecoveryOption.HARDWARE_DEVICE) }
+    var selectedOption by rememberSaveable { mutableStateOf(RecoveryOption.HARDWARE_DEVICE) }
 
     NcScaffold(
         snackState = snackState,

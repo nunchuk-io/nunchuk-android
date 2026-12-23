@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -75,7 +76,7 @@ fun InheritanceNotificationSettingsScreen(
         remember(inheritanceViewModel.setupOrReviewParam.notificationSettings) {
             initialSettings.perEmailSettings.associateBy { it.email }
         }
-    var emailMeWalletConfig by remember {
+    var emailMeWalletConfig by rememberSaveable {
         mutableStateOf(initialSettings.emailMeWalletConfig)
     }
 
@@ -108,7 +109,7 @@ fun InheritanceNotificationSettingsScreen(
 
     val emails = inheritanceViewModel.setupOrReviewParam.emails
     // Keyed by the fallback count: the wallet (and so its fallbacks) can arrive after the first frame.
-    var emailSettingsList by remember(fallbacks.size) {
+    var emailSettingsList by rememberSaveable(fallbacks.size) {
         mutableStateOf(
             emails.map { email ->
                 val saved = perEmailSettingsMap[email]

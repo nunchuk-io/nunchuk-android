@@ -81,7 +81,7 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
         )
     }
 
-    private val askScanNfcDialog: NfcScanDialog by lazy(LazyThreadSafetyMode.NONE) {
+    private val askScanNfcDialogLazy = lazy(LazyThreadSafetyMode.NONE) {
         NfcScanDialog(this).apply {
             // Re-arming here would drop the tag this dismissal was triggered by.
             setOnDismissListener {
@@ -90,6 +90,7 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
             }
         }
     }
+    private val askScanNfcDialog: NfcScanDialog by askScanNfcDialogLazy
 
     private var mk4HintOverride: String? = null
 
@@ -97,6 +98,10 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             requestCode = savedInstanceState.getInt(EXTRA_REQUEST_NFC_CODE, 0)
+            if (savedInstanceState.getBoolean(EXTRA_SCAN_PROMPT_SHOWING) && requestCode != 0) {
+                // Recreated (rotation, fold, resize) while waiting for a tap: ask again.
+                window.decorView.post { askToScan() }
+            }
             description = savedInstanceState.getString(EXTRA_REQUEST_NFC_DESCRIPTION, "")
         }
         observer()
@@ -106,13 +111,22 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(EXTRA_REQUEST_NFC_CODE, requestCode)
         outState.putString(EXTRA_REQUEST_NFC_DESCRIPTION, description)
+        outState.putBoolean(EXTRA_SCAN_PROMPT_SHOWING, isScanPromptShowing())
         super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
-        askScanNfcDialog.dismiss()
+        if (askScanNfcDialogLazy.isInitialized()) {
+            // Recreated, not cancelled: the dismiss listener would reset requestCode and drop a
+            // pending Satochip command. The prompt is shown again after recreation.
+            if (isChangingConfigurations) askScanNfcDialog.setOnDismissListener(null)
+            askScanNfcDialog.dismiss()
+        }
         super.onDestroy()
     }
+
+    private fun isScanPromptShowing() =
+        askScanNfcDialogLazy.isInitialized() && askScanNfcDialog.isShowing && !satochipScan.isCommandRunning
 
     private fun observer() {
         lifecycleScope.launch {
@@ -251,6 +265,7 @@ abstract class BaseNfcActivity<Binding : ViewBinding> : BaseShareSaveFileActivit
 
     companion object {
         const val EXTRA_REQUEST_NFC_CODE = "EXTRA_REQUEST_NFC_CODE"
+        const val EXTRA_SCAN_PROMPT_SHOWING = "EXTRA_SCAN_PROMPT_SHOWING"
         private const val EXTRA_REQUEST_NFC_DESCRIPTION = "EXTRA_REQUEST_NFC_DESCRIPTION"
 
         // NFC

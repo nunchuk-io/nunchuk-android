@@ -63,7 +63,13 @@ class CheckFirmwareViewModel @Inject constructor(
         }
     }
 
+    // The ViewModel outlives activity recreation (rotation, fold, resize); run init only once so
+    // it does not refetch, re-post or overwrite what the user already changed.
+    private var initialized = false
+
     fun init(args: CheckFirmwareArgs) {
+        if (initialized) return
+        initialized = true
         this.args = args
         fetchFirmwareVersion()
         fetchAndFilterSigners()

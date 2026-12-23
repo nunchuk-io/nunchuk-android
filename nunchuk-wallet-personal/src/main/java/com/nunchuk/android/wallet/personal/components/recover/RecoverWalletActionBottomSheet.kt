@@ -23,14 +23,14 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.wallet.personal.databinding.BottomSheetWalletRecoveryActionBinding
 
 internal class RecoverWalletActionBottomSheet :
     BaseBottomSheet<BottomSheetWalletRecoveryActionBinding>() {
-
-     var listener: ((RecoverWalletOption) -> Unit)? = null
 
     override fun initializeBinding(
         inflater: LayoutInflater,
@@ -59,12 +59,19 @@ internal class RecoverWalletActionBottomSheet :
     }
 
     private fun onActionClicked(option: RecoverWalletOption) {
-        listener?.invoke(option)
+        setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_OPTION to option.ordinal))
         dismiss()
     }
 
     companion object {
         private const val TAG = "RecoverWalletActionBottomSheet"
+        const val REQUEST_KEY = "RecoverWalletActionBottomSheet"
+        private const val EXTRA_OPTION = "EXTRA_OPTION"
+
+        fun optionFrom(bundle: Bundle): RecoverWalletOption? {
+            // By position, not class name: R8 can give unrelated classes the same simple name.
+            return RecoverWalletOption.entries.getOrNull(bundle.getInt(EXTRA_OPTION, -1))
+        }
 
         fun show(fragmentManager: FragmentManager): RecoverWalletActionBottomSheet {
             return RecoverWalletActionBottomSheet().apply { show(fragmentManager, TAG) }
@@ -72,15 +79,13 @@ internal class RecoverWalletActionBottomSheet :
     }
 }
 
-sealed class RecoverWalletOption {
-    data object QrCode : RecoverWalletOption()
-    data object BSMSFile : RecoverWalletOption()
-    data object EncryptedDescriptor : RecoverWalletOption()
-    data object ColdCard : RecoverWalletOption()
-    data object HotWallet : RecoverWalletOption()
-    data object PortalWallet : RecoverWalletOption()
-    data object GroupWallet : RecoverWalletOption()
-    data object LiquidWallet : RecoverWalletOption()
+enum class RecoverWalletOption {
+    QrCode,
+    BSMSFile,
+    EncryptedDescriptor,
+    ColdCard,
+    HotWallet,
+    PortalWallet,
+    GroupWallet,
+    LiquidWallet,
 }
-
-

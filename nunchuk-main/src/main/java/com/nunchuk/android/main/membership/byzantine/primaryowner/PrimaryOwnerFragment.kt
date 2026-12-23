@@ -1,6 +1,7 @@
 package com.nunchuk.android.main.membership.byzantine.primaryowner
 
 import android.app.Activity
+import com.nunchuk.android.compose.NcScrollableColumn
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -267,7 +268,7 @@ private fun PrimaryOwnerContent(
                     })
             }
         ) { innerPadding ->
-            Column(
+            NcScrollableColumn(
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxHeight()
@@ -275,7 +276,6 @@ private fun PrimaryOwnerContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
                         .padding(horizontal = 16.dp)
                 ) {
                     Text(
@@ -363,6 +363,8 @@ private fun PrimaryOwnerContent(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
 
                 NcHintMessage(
                     modifier = Modifier.padding(horizontal = 16.dp),

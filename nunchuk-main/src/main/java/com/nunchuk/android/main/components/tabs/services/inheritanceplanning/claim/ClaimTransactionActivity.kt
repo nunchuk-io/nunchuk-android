@@ -111,8 +111,13 @@ private fun ClaimTransactionScreen(
     val claimError by viewModel.claimError.collectAsStateWithLifecycle()
     val hardwareSignRequest by viewModel.hardwareSignRequest.collectAsStateWithLifecycle()
     val trezorSuiteDeeplink by viewModel.trezorSuiteDeeplink.collectAsStateWithLifecycle()
-    var exportImportMethod by remember { mutableStateOf<SigningMethod.ExportImport?>(null) }
-    var showSigningOptions by remember { mutableStateOf(false) }
+    // The device, not its (non-Parcelable) signing method, is saved so the sheet comes back after
+    // recreation; the method is derived from the device's PSBT profile.
+    var exportImportDevice by rememberSaveable { mutableStateOf<SigningDevice?>(null) }
+    val exportImportMethod = remember(exportImportDevice) {
+        exportImportDevice?.profile()?.psbt as? SigningMethod.ExportImport
+    }
+    var showSigningOptions by rememberSaveable { mutableStateOf(false) }
     /** Keep the pending filename across recreation while storage permission is requested (Android 9 and below). */
     var pendingFileName by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -294,13 +299,14 @@ private fun ClaimTransactionScreen(
             onRetryClick = { viewModel.checkAndClaimIfAllSigned(state.transaction) },
             onShowMore = {
                 // The generic More action keeps offering the Coldcard export options, as before.
-                (SigningDevice.COLDCARD.profile().psbt as? SigningMethod.ExportImport)?.let {
-                    exportImportMethod = it
+                if (SigningDevice.COLDCARD.profile().psbt is SigningMethod.ExportImport) {
+                    exportImportDevice = SigningDevice.COLDCARD
                     showSigningOptions = true
                 }
             },
             onSignClick = { signerModel ->
-                when (val method = signerModel.signingDevice().profile().psbt) {
+                val device = signerModel.signingDevice()
+                when (val method = device.profile().psbt) {
                     SigningMethod.TapSigner -> (activity as NfcActionListener)
                         .startNfcFlow(BaseNfcActivity.REQUEST_NFC_SIGN_TRANSACTION)
                     SigningMethod.Satochip -> {
@@ -309,7 +315,7 @@ private fun ClaimTransactionScreen(
                     }
                     SigningMethod.Software -> viewModel.checkSoftwarePassphrase(signerModel)
                     is SigningMethod.ExportImport -> {
-                        exportImportMethod = method
+                        exportImportDevice = device
                         showSigningOptions = true
                     }
                     is SigningMethod.InApp -> viewModel.requestSignByHardware(

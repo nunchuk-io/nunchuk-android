@@ -24,18 +24,18 @@
 
     <application>
         <activity
-            android:name=".qr.ScannerActivity"
-            android:screenOrientation="portrait" />
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:name=".qr.ScannerActivity" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.core.nfc.TurnOnNfcActivity"
             android:label="Turn on nfc"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar.Light" />
 
         <activity
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:name="com.nunchuk.android.core.verification.VerificationActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/NunchukNoActionBar" />
     </application>
 </manifest>

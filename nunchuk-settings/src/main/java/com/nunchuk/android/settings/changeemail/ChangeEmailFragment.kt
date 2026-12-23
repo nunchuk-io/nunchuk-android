@@ -1,6 +1,8 @@
 package com.nunchuk.android.settings.changeemail
 
 import android.app.Activity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -199,6 +201,7 @@ fun ChangeEmailScreenContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .fillMaxHeight()
             ) {
                 NcTextField(

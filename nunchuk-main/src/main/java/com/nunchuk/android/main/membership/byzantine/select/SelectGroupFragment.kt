@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,9 +163,11 @@ private fun SelectGroupContent(
     onMoreClicked: () -> Unit = {},
     defaultOption: WalletOption? = null,
 ) {
-    var selectedOption by remember(defaultOption) {
-        mutableStateOf(defaultOption)
+    var selectedSlug by rememberSaveable(defaultOption) {
+        mutableStateOf(defaultOption?.slug)
     }
+    val selectedOption = options.find { it.slug == selectedSlug }
+        ?: defaultOption?.takeIf { it.slug == selectedSlug }
     NunchukTheme {
         Scaffold(modifier = Modifier
             .navigationBarsPadding()
@@ -211,7 +214,7 @@ private fun SelectGroupContent(
                             isSelected = selectedOption == it,
                             option = it,
                         ) {
-                            selectedOption = it
+                            selectedSlug = it.slug
                         }
                     }
                 }

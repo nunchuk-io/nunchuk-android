@@ -1,6 +1,8 @@
 package com.nunchuk.android.settings.feesettings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
@@ -38,7 +41,7 @@ fun DefaultFeeRateContent(
     defaultSelectedOption: Int = FreeRateOption.ECONOMIC.ordinal,
     onContinueClick: (option: Int) -> Unit = { _ -> },
 ) {
-    var selectedOption by remember(defaultSelectedOption) { mutableIntStateOf(defaultSelectedOption) }
+    var selectedOption by rememberSaveable(defaultSelectedOption) { mutableIntStateOf(defaultSelectedOption) }
 
     NunchukTheme {
         Scaffold(
@@ -72,6 +75,7 @@ fun DefaultFeeRateContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
                     .fillMaxHeight()

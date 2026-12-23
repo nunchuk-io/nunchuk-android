@@ -289,7 +289,7 @@ private fun TransactionConfirmScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var isLoading by rememberSaveable { mutableStateOf(false) }
     var loadingMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var showCustomizeFee by remember { mutableStateOf(false) }
+    var showCustomizeFee by rememberSaveable { mutableStateOf(false) }
     var isApplyingFee by remember { mutableStateOf(false) }
     var feeApplyError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current

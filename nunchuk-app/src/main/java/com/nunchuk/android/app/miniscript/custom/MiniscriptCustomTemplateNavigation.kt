@@ -1,6 +1,8 @@
 package com.nunchuk.android.app.miniscript.custom
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
@@ -61,8 +64,8 @@ fun NavGraphBuilder.miniscriptCustomTemplateDestination(
         val event by viewModel.event.collectAsStateWithLifecycle()
         val snackbarHostState = remember { SnackbarHostState() }
         val coroutineScope = rememberCoroutineScope()
-        var showTaprootWarning by remember { mutableStateOf(false) }
-        var pendingTemplate by remember { mutableStateOf("") }
+        var showTaprootWarning by rememberSaveable { mutableStateOf(false) }
+        var pendingTemplate by rememberSaveable { mutableStateOf("") }
 
         val context = LocalContext.current
         val addressTypeChangedMessage = stringResource(R.string.nc_miniscript_address_type_changed)
@@ -146,12 +149,15 @@ fun MiniscriptCustomTemplateScreen(
     onTaprootWarningDismiss: () -> Unit = {},
     onTaprootWarningConfirm: () -> Unit = {}
 ) {
-    var miniscriptValue by remember { mutableStateOf(template) }
-    var initialValue by remember { mutableStateOf(template) }
+    var miniscriptValue by rememberSaveable { mutableStateOf(template) }
+    var initialValue by rememberSaveable { mutableStateOf(template) }
 
-    // Format the initial template if it's provided and not empty
+    // Format the initial template if it's provided and not empty, once per template: an edit
+    // restored after recreation must not be overwritten.
+    var formattedTemplate by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(template) {
-        if (template.isNotBlank()) {
+        if (template.isNotBlank() && formattedTemplate != template) {
+            formattedTemplate = template
             miniscriptValue = template.formatMiniscript()
             initialValue = template.formatMiniscript()
         }
@@ -189,6 +195,7 @@ fun MiniscriptCustomTemplateScreen(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
                     .fillMaxHeight()

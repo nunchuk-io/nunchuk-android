@@ -38,6 +38,7 @@ import com.nunchuk.android.core.util.hideLoading
 import com.nunchuk.android.core.util.showError
 import com.nunchuk.android.core.util.showLoading
 import com.nunchuk.android.model.Contact
+import com.nunchuk.android.nav.ContactNavigator
 import com.nunchuk.android.widget.NCDeleteConfirmationDialog
 import com.nunchuk.android.widget.NCToastMessage
 import com.nunchuk.android.widget.NCWarningDialog
@@ -63,6 +64,12 @@ class ContactsFragment : BaseFragment<FragmentContactsBinding>() {
         setupViews()
 
         observeEvent()
+        childFragmentManager.setFragmentResultListener(ContactNavigator.ADD_CONTACTS_DISMISSED_KEY, viewLifecycleOwner) { _, _ ->
+            viewModel.retrieveContacts()
+        }
+        childFragmentManager.setFragmentResultListener(ContactNavigator.PENDING_CONTACTS_DISMISSED_KEY, viewLifecycleOwner) { _, _ ->
+            viewModel.retrieveContacts()
+        }
     }
 
     override fun onResume() {
@@ -87,16 +94,16 @@ class ContactsFragment : BaseFragment<FragmentContactsBinding>() {
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext(), VERTICAL, false)
         binding.recyclerView.adapter = adapter
         binding.fab.setOnClickListener {
-            navigator.openAddContactsScreen(childFragmentManager, viewModel::retrieveContacts)
+            navigator.openAddContactsScreen(childFragmentManager)
         }
         binding.viewAll.setOnClickListener {
-            navigator.openPendingContactsScreen(childFragmentManager, viewModel::retrieveContacts)
+            navigator.openPendingContactsScreen(childFragmentManager)
         }
 
         setEmptyState()
 
         emptyStateView?.findViewById<View>(R.id.btnAddContacts)?.setOnClickListener {
-            navigator.openAddContactsScreen(childFragmentManager, viewModel::retrieveContacts)
+            navigator.openAddContactsScreen(childFragmentManager)
         }
     }
 

@@ -55,7 +55,22 @@ class ChatGroupInfoActivity : BaseActivity<ActivityGroupChatInfoBinding>() {
         setLightStatusBar()
         setupViews()
         observeEvent()
+        setupSheetResultListeners()
         viewModel.initialize(args.roomId)
+    }
+
+    private fun setupSheetResultListeners() {
+        supportFragmentManager.setFragmentResultListener(ChatGroupInfoBottomSheet.REQUEST_KEY, this) { _, bundle ->
+            when (bundle.getString(ChatGroupInfoBottomSheet.EXTRA_OPTION)?.let(ChatGroupInfoOption::valueOf)) {
+                EDIT -> openEditGroupName()
+                ADD -> openAddMembers()
+                LEAVE -> viewModel.handleLeaveGroup()
+                null -> Unit
+            }
+        }
+        supportFragmentManager.setFragmentResultListener(EditGroupNameBottomSheet.REQUEST_KEY, this) { _, bundle ->
+            bundle.getString(EditGroupNameBottomSheet.EXTRA_NAME)?.let(viewModel::handleEditName)
+        }
     }
 
     private fun setupViews() {
@@ -79,14 +94,7 @@ class ChatGroupInfoActivity : BaseActivity<ActivityGroupChatInfoBinding>() {
     }
 
     private fun onMoreSelected() {
-        val bottomSheet = ChatGroupInfoBottomSheet.show(fragmentManager = supportFragmentManager)
-        bottomSheet.listener = {
-            when (it) {
-                EDIT -> openEditGroupName()
-                ADD -> openAddMembers()
-                LEAVE -> viewModel.handleLeaveGroup()
-            }
-        }
+        ChatGroupInfoBottomSheet.show(fragmentManager = supportFragmentManager)
     }
 
     private fun openAddMembers() {
@@ -94,11 +102,10 @@ class ChatGroupInfoActivity : BaseActivity<ActivityGroupChatInfoBinding>() {
     }
 
     private fun openEditGroupName() {
-        val bottomSheet = EditGroupNameBottomSheet.show(
+        EditGroupNameBottomSheet.show(
             fragmentManager = supportFragmentManager,
             signerName = binding.name.text.toString()
         )
-        bottomSheet.setListener(viewModel::handleEditName)
     }
 
     private fun observeEvent() {

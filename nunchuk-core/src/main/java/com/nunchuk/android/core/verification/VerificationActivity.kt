@@ -62,7 +62,8 @@ class VerificationActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        if (!tokenReceived) {
+        // A recreation (rotation, fold, resize) is not a cancel: the waiting request would fail.
+        if (!tokenReceived && !isChangingConfigurations) {
             VerificationEventBus.instance().onVerificationCancelled()
         }
         webView.removeJavascriptInterface(JS_INTERFACE_NAME)

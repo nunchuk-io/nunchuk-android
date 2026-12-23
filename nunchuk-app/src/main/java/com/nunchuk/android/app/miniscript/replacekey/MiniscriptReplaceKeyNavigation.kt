@@ -142,8 +142,8 @@ fun MiniscriptReplaceKeyContent(
     onRemoveReplacedSigner: (String) -> Unit = {},
     onRemoveReplacedTimelock: (String) -> Unit = {}
 ) = NunchukTheme {
-    var showTimelockBottomSheet by remember { mutableStateOf(false) }
-    var selectedTimelockNode by remember { mutableStateOf<ScriptNode?>(null) }
+    var showTimelockBottomSheet by rememberSaveable { mutableStateOf(false) }
+    var selectedTimelockNode by rememberSaveable { mutableStateOf<ScriptNode?>(null) }
     val timelockSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     
     // Get current block height
@@ -155,7 +155,7 @@ fun MiniscriptReplaceKeyContent(
     var showRemoveConfirmation by rememberSaveable { mutableStateOf(false) }
     var keyToRemove by rememberSaveable { mutableStateOf("") }
     var showRemoveTimelockConfirmation by rememberSaveable { mutableStateOf(false) }
-    var timelockNodeToRemove by remember { mutableStateOf<ScriptNode?>(null) }
+    var timelockNodeToRemove by rememberSaveable { mutableStateOf<ScriptNode?>(null) }
     
     if (state.isLoading) {
         NcLoadingDialog()

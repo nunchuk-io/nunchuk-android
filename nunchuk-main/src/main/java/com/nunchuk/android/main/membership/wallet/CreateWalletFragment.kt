@@ -20,6 +20,8 @@
 package com.nunchuk.android.main.membership.wallet
 
 import android.app.Activity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -243,9 +245,21 @@ fun CreateWalletScreenContent(
                     }
                 )
             },
+            bottomBar = {
+                NcPrimaryDarkButton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    enabled = walletName.isNotEmpty(),
+                    onClick = { onContinueClicked(sendBsmsEmail) },
+                ) {
+                    Text(text = stringResource(id = R.string.nc_text_continue))
+                }
+            },
         ) { innerPadding ->
             Column(
                 modifier = Modifier.padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
             ) {
                 Text(
                     modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp),
@@ -286,18 +300,6 @@ fun CreateWalletScreenContent(
                         style = NunchukTheme.typography.body,
                         modifier = Modifier.padding(start = 8.dp)
                     )
-                }
-
-                Spacer(modifier = Modifier.weight(1.0f))
-
-                NcPrimaryDarkButton(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    enabled = walletName.isNotEmpty(),
-                    onClick = { onContinueClicked(sendBsmsEmail) },
-                ) {
-                    Text(text = stringResource(id = R.string.nc_text_continue))
                 }
             }
         }

@@ -20,6 +20,7 @@
 package com.nunchuk.android.main.membership.model
 
 import android.content.Context
+import android.os.Parcelable
 import com.nunchuk.android.core.signer.SignerModel
 import com.nunchuk.android.main.R
 import com.nunchuk.android.model.OnChainReplaceKeyStep
@@ -27,14 +28,16 @@ import com.nunchuk.android.model.VerifyType
 import com.nunchuk.android.model.WalletTimelock
 import com.nunchuk.android.model.isAddInheritanceKey
 import com.nunchuk.android.model.isTimelockStep
+import kotlinx.parcelize.Parcelize
 
 /**
  * Represents data for a single replace-key step within a card.
  */
+@Parcelize
 data class ReplaceStepData(
     val signer: SignerModel? = null,
     val verifyType: VerifyType = VerifyType.NONE,
-) {
+) : Parcelable {
     val isComplete: Boolean
         get() = signer != null || verifyType != VerifyType.NONE
 }
@@ -42,6 +45,7 @@ data class ReplaceStepData(
 /**
  * Replace-key flow card. Steps are ordered as [timelockStep, regularStep] when dual-slot.
  */
+@Parcelize
 data class AddReplaceKeyOnChainData(
     val steps: List<OnChainReplaceKeyStep>,
     val stepDataMap: Map<OnChainReplaceKeyStep, ReplaceStepData> = emptyMap(),
@@ -49,7 +53,7 @@ data class AddReplaceKeyOnChainData(
     val originalSigners: List<SignerModel> = emptyList(),
     val originalTimelock: WalletTimelock? = null,
     val newTimelock: WalletTimelock? = null
-) {
+) : Parcelable {
 
     val type: OnChainReplaceKeyStep
         get() = steps.lastOrNull() ?: OnChainReplaceKeyStep.HARDWARE_KEY

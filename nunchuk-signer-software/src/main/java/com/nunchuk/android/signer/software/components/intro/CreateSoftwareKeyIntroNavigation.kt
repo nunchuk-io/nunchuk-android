@@ -67,7 +67,7 @@ fun CreateSoftwareKeyIntroScreen(
     onRecoverXprvClicked: () -> Unit = {},
 ) {
     var showRecoverSheet by rememberSaveable { mutableStateOf(false) }
-    var selectedOption by remember { mutableIntStateOf(CreateOption.CreateAndBackup.ordinal) }
+    var selectedOption by rememberSaveable { mutableIntStateOf(CreateOption.CreateAndBackup.ordinal) }
 
     NunchukTheme {
         NcScaffold(

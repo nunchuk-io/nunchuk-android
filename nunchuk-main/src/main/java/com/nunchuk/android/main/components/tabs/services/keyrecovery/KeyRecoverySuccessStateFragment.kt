@@ -1,6 +1,7 @@
 package com.nunchuk.android.main.components.tabs.services.keyrecovery
 
 import android.os.Bundle
+import com.nunchuk.android.compose.NcScrollableColumn
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -88,7 +89,7 @@ fun KeyRecoverySuccessStateScreenContent(
 ) {
     NunchukTheme {
         Scaffold { innerPadding ->
-            Column(
+            NcScrollableColumn(
                 modifier = Modifier
                     .padding(innerPadding)
                     .statusBarsPadding()

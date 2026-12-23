@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.colorResource
@@ -53,7 +54,7 @@ fun TimeZoneSelectionDialog(
                     shape = RoundedCornerShape(12.dp)
                 )
         ) {
-            var search by remember { mutableStateOf("") }
+            var search by rememberSaveable { mutableStateOf("") }
             var timeZones by remember { mutableStateOf<List<TimeZoneDetail>>(emptyList()) }
             var filteredTimeZones by remember { mutableStateOf<List<TimeZoneDetail>>(emptyList()) }
 

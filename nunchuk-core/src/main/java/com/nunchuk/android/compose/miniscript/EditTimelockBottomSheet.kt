@@ -1,5 +1,7 @@
 package com.nunchuk.android.compose.miniscript
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import android.icu.text.SimpleDateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -40,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import com.nunchuk.android.compose.CalendarSaver
 import com.nunchuk.android.core.R
 import com.nunchuk.android.compose.NcDatePickerDialog
 import com.nunchuk.android.compose.NcPrimaryDarkButton
@@ -63,6 +67,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
+@Parcelize
 data class TimelockData(
     val timelockType: MiniscriptTimelockType,
     val timeUnit: MiniscriptTimelockBased,
@@ -75,7 +80,7 @@ data class TimelockData(
     val days: Long = 0L,
     val hours: Long = 0L,
     val minutes: Long = 0L
-)
+) : Parcelable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,14 +131,14 @@ fun EditTimelockContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onSave: (TimelockData) -> Unit = {}
 ) {
-    var timelockType by remember {
+    var timelockType by rememberSaveable {
         mutableStateOf(initialData?.timelockType ?: MiniscriptTimelockType.ABSOLUTE)
     }
-    var timeUnit by remember {
+    var timeUnit by rememberSaveable {
         mutableStateOf(initialData?.timeUnit ?: MiniscriptTimelockBased.TIME_LOCK)
     }
 
-    val calendar = remember {
+    val calendar = rememberSaveable(stateSaver = CalendarSaver) {
         mutableStateOf(
             if (initialData != null &&
                 initialData.timelockType == MiniscriptTimelockType.ABSOLUTE &&
@@ -151,7 +156,7 @@ fun EditTimelockContent(
     val selectedDateText by remember { derivedStateOf { dateFormat.format(calendar.value.time) } }
     val selectedTimeText by remember { derivedStateOf { timeFormat.format(calendar.value.time) } }
 
-    var selectedTimeZone by remember {
+    var selectedTimeZone by rememberSaveable {
         mutableStateOf(
             if (initialData != null && 
                 initialData.timelockType == MiniscriptTimelockType.ABSOLUTE && 
@@ -170,7 +175,7 @@ fun EditTimelockContent(
     }
 
     // State for relative time fields
-    var daysValue by remember {
+    var daysValue by rememberSaveable {
         mutableStateOf(
             if (initialData != null &&
                 initialData.timelockType == MiniscriptTimelockType.RELATIVE &&
@@ -187,7 +192,7 @@ fun EditTimelockContent(
             }
         )
     }
-    var hoursValue by remember {
+    var hoursValue by rememberSaveable {
         mutableStateOf(
             if (initialData != null &&
                 initialData.timelockType == MiniscriptTimelockType.RELATIVE &&
@@ -204,7 +209,7 @@ fun EditTimelockContent(
             }
         )
     }
-    var minutesValue by remember {
+    var minutesValue by rememberSaveable {
         mutableStateOf(
             if (initialData != null &&
                 initialData.timelockType == MiniscriptTimelockType.RELATIVE &&
@@ -224,7 +229,7 @@ fun EditTimelockContent(
 
 
 
-    var numericValue by remember {
+    var numericValue by rememberSaveable {
         mutableStateOf(
             if (initialData != null &&
                 !(initialData.timelockType == MiniscriptTimelockType.ABSOLUTE &&

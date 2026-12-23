@@ -23,16 +23,16 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.setFragmentResult
 import com.nunchuk.android.arch.args.FragmentArgs
 import com.nunchuk.android.core.base.BaseBottomSheet
 import com.nunchuk.android.messages.databinding.DialogUpdateGroupNameBottomSheetBinding
 import com.nunchuk.android.widget.util.addTextChangedCallback
 
 class EditGroupNameBottomSheet : BaseBottomSheet<DialogUpdateGroupNameBottomSheetBinding>() {
-
-    private lateinit var listener: (String) -> Unit
 
     private val args: EditGroupNameBottomSheetArgs by lazy { EditGroupNameBottomSheetArgs.deserializeFrom(arguments) }
 
@@ -61,7 +61,7 @@ class EditGroupNameBottomSheet : BaseBottomSheet<DialogUpdateGroupNameBottomShee
     private fun onSaveClicked() {
         val newName = binding.name.text.toString()
         if (newName != args.signerName) {
-            listener(newName)
+            setFragmentResult(REQUEST_KEY, bundleOf(EXTRA_NAME to newName))
         }
         dismiss()
     }
@@ -70,12 +70,10 @@ class EditGroupNameBottomSheet : BaseBottomSheet<DialogUpdateGroupNameBottomShee
         dismiss()
     }
 
-    fun setListener(listener: (String) -> Unit) {
-        this.listener = listener
-    }
-
     companion object {
         private const val TAG = "EditGroupNameBottomSheet"
+        const val REQUEST_KEY = "EditGroupNameBottomSheet"
+        const val EXTRA_NAME = "EXTRA_NAME"
 
         private fun newInstance(signerName: String) = EditGroupNameBottomSheet().apply {
             arguments = EditGroupNameBottomSheetArgs(signerName).buildBundle()

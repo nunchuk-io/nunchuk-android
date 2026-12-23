@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
@@ -97,7 +98,7 @@ private fun TimelockNoticeScreenContent(
     reusedAddresses: Set<String> = emptySet(),
     onContinue: (Boolean, List<UnspentOutput>) -> Unit
 ) {
-    var isSelectNotLockCoin by remember { mutableStateOf(true) }
+    var isSelectNotLockCoin by rememberSaveable { mutableStateOf(true) }
     var showDetails by remember { mutableStateOf(false) }
 
     val notLockCoins = timelockCoin.coins.filter {

@@ -1,6 +1,8 @@
 package com.nunchuk.android.transaction.components.address.saved
 
 import android.os.Bundle
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -162,6 +164,7 @@ fun SavedAddressListScreenContent(
             Column(
                 modifier = Modifier
                     .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .fillMaxHeight()
             ) {
 

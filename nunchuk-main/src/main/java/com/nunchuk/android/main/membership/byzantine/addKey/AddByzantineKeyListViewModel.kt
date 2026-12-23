@@ -101,6 +101,20 @@ class AddByzantineKeyListViewModel @Inject constructor(
     private val tapSignerKeyResolver: TapSignerKeyResolver,
     private val satochipKeyResolver: SatochipKeyResolver,
 ) : ViewModel() {
+
+    /** Tag of the key type being added; outlives the host recreating while the device flow is open. */
+    var selectedSignerTag: SignerTag?
+        get() = savedStateHandle.get<SignerTag>(KEY_SELECTED_SIGNER_TAG)
+        set(value) {
+            savedStateHandle[KEY_SELECTED_SIGNER_TAG] = value
+        }
+
+    /** Set when the add-key picker already offered the existing keys, so they are not offered again. */
+    var skipExistingKeyOffer: Boolean
+        get() = savedStateHandle.get<Boolean>(KEY_SKIP_EXISTING_KEY_OFFER) ?: false
+        set(value) {
+            savedStateHandle[KEY_SKIP_EXISTING_KEY_OFFER] = value
+        }
     private val _state = MutableStateFlow(AddKeyListState())
     val state = _state.asStateFlow()
     private val _event = MutableSharedFlow<AddKeyListEvent>()
@@ -588,3 +602,6 @@ data class AddKeyListState(
     /** Inheritance key waiting for the owner to pick how it reaches their Beneficiary. */
     val pendingClaimOptionsSigner: SignerModel? = null
 )
+
+private const val KEY_SELECTED_SIGNER_TAG = "AddByzantineKeyListViewModel.KEY_SELECTED_SIGNER_TAG"
+private const val KEY_SKIP_EXISTING_KEY_OFFER = "AddByzantineKeyListViewModel.KEY_SKIP_EXISTING_KEY_OFFER"

@@ -5,8 +5,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import com.nunchuk.android.compose.NcSelectableBottomSheetWithIcon
 import com.nunchuk.android.compose.SelectableItem
@@ -78,9 +78,10 @@ fun ExportImportSheets(
     onDismissOptions: () -> Unit,
     callbacks: ExportImportCallbacks,
 ) {
-    var showExportOptionsSheet by remember { mutableStateOf(false) }
-    var showImportOptionsSheet by remember { mutableStateOf(false) }
-    var saveShareFileRoute by remember { mutableStateOf<ExportRoute.File?>(null) }
+    var showExportOptionsSheet by rememberSaveable { mutableStateOf(false) }
+    var showImportOptionsSheet by rememberSaveable { mutableStateOf(false) }
+    // A method has at most one FILE route, so a saveable flag is enough to bring the sheet back.
+    var showSaveShareSheet by rememberSaveable { mutableStateOf(false) }
 
     val optionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val exportOptionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -88,7 +89,7 @@ fun ExportImportSheets(
 
     val export: (ExportRoute) -> Unit = { route ->
         when (route) {
-            is ExportRoute.File -> saveShareFileRoute = route
+            is ExportRoute.File -> showSaveShareSheet = true
             is ExportRoute.Qr -> callbacks.onExportQr(route)
             is ExportRoute.Nfc -> callbacks.onExportNfc(route)
         }
@@ -162,7 +163,7 @@ fun ExportImportSheets(
     }
 
     // Save / Share the exported file
-    saveShareFileRoute?.let { fileRoute ->
+    method.fileRoute?.takeIf { showSaveShareSheet }?.let { fileRoute ->
         NcSelectableBottomSheetWithIcon(
             sheetState = saveShareSheetState,
             items = listOf(
@@ -176,14 +177,14 @@ fun ExportImportSheets(
                 )
             ),
             onSelected = { index ->
-                saveShareFileRoute = null
+                showSaveShareSheet = false
                 when (index) {
                     0 -> callbacks.onSaveFile(fileRoute)
                     1 -> callbacks.onShareFile(fileRoute)
                 }
             },
             onDismiss = {
-                saveShareFileRoute = null
+                showSaveShareSheet = false
             }
         )
     }

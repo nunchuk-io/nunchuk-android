@@ -69,7 +69,6 @@ import com.nunchuk.android.core.wallet.AssistedWalletContent
 import com.nunchuk.android.core.wallet.WalletComposeBottomSheet
 import com.nunchuk.android.core.wallet.WalletsBottomSheetViewModel
 import com.nunchuk.android.model.MasterSigner
-import com.nunchuk.android.model.SingleSigner
 import com.nunchuk.android.model.VerificationType
 import com.nunchuk.android.signer.R
 import com.nunchuk.android.signer.components.details.exportxpub.ExportXpubActivity
@@ -99,21 +98,10 @@ class SignerInfoActivity : BaseComposePortalActivity() {
     @Inject
     lateinit var xpubExporters: XpubExporters
 
-    private var openTrezorSuiteDeeplink: String? by mutableStateOf(null)
-
-    /**
-     * Signer to run the in-app health check for; non-null shows that key type's sign-message
-     * sheet. One field per key type because each sheet drives its own transport, and only one
-     * can be up at a time.
-     */
-    private var ledgerHealthCheckSigner: SingleSigner? by mutableStateOf(null)
-    private var bitBoxHealthCheckSigner: SingleSigner? by mutableStateOf(null)
-
     private val viewModel: SignerInfoViewModel by viewModels()
     private val satochipKeyViewModel: SatochipKeyViewModel by viewModels()
     private val satochipFactoryResetViewModel: SatochipFactoryResetViewModel by viewModels()
     private val args by lazy { SignerInfoArgs.fromBundle(requireNotNull(intent.extras)) }
-    private var showWallets by mutableStateOf(false)
     private val walletsViewModel: WalletsBottomSheetViewModel by viewModels()
     private val dialogs = SignerDialogs()
 
@@ -151,6 +139,10 @@ class SignerInfoActivity : BaseComposePortalActivity() {
         var showOptions by rememberSaveable { mutableStateOf(false) }
         var editingName by rememberSaveable { mutableStateOf<String?>(null) }
         val uiState by viewModel.state.collectAsStateWithLifecycle()
+        // Held by the ViewModel so an open sheet survives a configuration change.
+        val openTrezorSuiteDeeplink by viewModel.openTrezorSuiteDeeplink.collectAsStateWithLifecycle()
+        val ledgerHealthCheckSigner by viewModel.ledgerHealthCheckSigner.collectAsStateWithLifecycle()
+        val bitBoxHealthCheckSigner by viewModel.bitBoxHealthCheckSigner.collectAsStateWithLifecycle()
         val isPrimaryKey =
             uiState.masterSigner?.let { viewModel.isPrimaryKey(it.device.masterFingerprint) } == true
         val satochipScreen by satochipKeyViewModel.screen.collectAsStateWithLifecycle()
@@ -258,9 +250,9 @@ class SignerInfoActivity : BaseComposePortalActivity() {
                     isPositiveButtonWrapContent = true,
                     onPositiveClick = {
                         openTrezorSuiteDeeplink?.let(this@SignerInfoActivity::openTrezorSuiteLink)
-                        openTrezorSuiteDeeplink = null
+                        viewModel.setOpenTrezorSuiteDeeplink(null)
                     },
-                    onDismiss = { openTrezorSuiteDeeplink = null }
+                    onDismiss = { viewModel.setOpenTrezorSuiteDeeplink(null) }
                 )
             }
 
@@ -268,7 +260,7 @@ class SignerInfoActivity : BaseComposePortalActivity() {
                 LedgerHealthCheckSheet(
                     masterFingerprint = signer.masterFingerprint,
                     derivationPath = signer.derivationPath,
-                    onDismiss = { ledgerHealthCheckSigner = null },
+                    onDismiss = { viewModel.setLedgerHealthCheckSigner(null) },
                     onResult = { isSuccess, errorMessage ->
                         viewModel.onHardwareHealthCheckResult(isSuccess, errorMessage)
                     },
@@ -279,7 +271,7 @@ class SignerInfoActivity : BaseComposePortalActivity() {
                 BitBoxHealthCheckSheet(
                     masterFingerprint = signer.masterFingerprint,
                     derivationPath = signer.derivationPath,
-                    onDismiss = { bitBoxHealthCheckSigner = null },
+                    onDismiss = { viewModel.setBitBoxHealthCheckSigner(null) },
                     onResult = { isSuccess, errorMessage ->
                         viewModel.onHardwareHealthCheckResult(isSuccess, errorMessage)
                     },
@@ -660,7 +652,7 @@ class SignerInfoActivity : BaseComposePortalActivity() {
             is SignerInfoEvent.Loading -> showOrHideLoading(event.loading)
             is SignerInfoEvent.SaveLocalFile -> showSaveFileState(event.isSuccess)
             is SignerInfoEvent.OpenTrezorSuite -> {
-                openTrezorSuiteDeeplink = event.deeplink
+                viewModel.setOpenTrezorSuiteDeeplink(event.deeplink)
             }
         }
     }
@@ -727,7 +719,7 @@ class SignerInfoActivity : BaseComposePortalActivity() {
                 viewModel.onHealthCheck(viewModel.getAssistedWalletIds().first())
             } else {
                 walletsViewModel.init(WalletComposeBottomSheet.ConfigArgs(), viewModel.getAssistedWalletIds(), emptyList(), emptyList())
-                showWallets = true
+                viewModel.setShowWallets(true)
             }
             return
         }
@@ -758,11 +750,11 @@ class SignerInfoActivity : BaseComposePortalActivity() {
             } else if (viewModel.isLedgerSigner()) {
                 // Ledger runs the health check (sign message + verify) over BLE/USB in-app,
                 // shown inline as a bottom sheet on this screen.
-                ledgerHealthCheckSigner = remoteSigner
+                viewModel.setLedgerHealthCheckSigner(remoteSigner)
             } else if (viewModel.isBitBoxSigner()) {
                 // Same in-app sign-message + verify round trip as Ledger, over the BitBox
                 // transport — Confluence "4. Sign message".
-                bitBoxHealthCheckSigner = remoteSigner
+                viewModel.setBitBoxHealthCheckSigner(remoteSigner)
             } else {
                 NCToastMessage(this).showWarning(getString(R.string.nc_health_check_is_unavailable_for_this_key))
             }
@@ -781,13 +773,14 @@ class SignerInfoActivity : BaseComposePortalActivity() {
     }
     @Composable
     private fun WalletSelectionSheet() {
+        val showWallets by viewModel.showWallets.collectAsStateWithLifecycle()
         if (showWallets) {
-            SignerInfoBottomSheet(onDismiss = { showWallets = false }) {
+            SignerInfoBottomSheet(onDismiss = { viewModel.setShowWallets(false) }) {
                 val state by walletsViewModel.state.collectAsStateWithLifecycle()
                 AssistedWalletContent(
                     uiState = state,
                     onWalletClick = { wallet ->
-                        showWallets = false
+                        viewModel.setShowWallets(false)
                         viewModel.onHealthCheck(wallet.wallet.id)
                     },
                 )

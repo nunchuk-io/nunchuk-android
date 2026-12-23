@@ -147,10 +147,12 @@ class MainActivity : BaseNfcActivity<ActivityMainBinding>() {
         viewModel.checkAppUpdateRecommend(false)
         syncInfoViewModel.init()
 
-        messages.forEachIndexed { index, message ->
-            NCToastMessage(this).showMessage(
-                message = message, dismissTime = (index + 1) * DISMISS_TIME
-            )
+        if (savedInstanceState == null) {
+            messages.forEachIndexed { index, message ->
+                NCToastMessage(this).showMessage(
+                    message = message, dismissTime = (index + 1) * DISMISS_TIME
+                )
+            }
         }
     }
 

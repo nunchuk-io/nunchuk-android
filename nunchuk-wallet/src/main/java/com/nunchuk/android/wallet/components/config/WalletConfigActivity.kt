@@ -147,6 +147,7 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isColdCardExportFlow = savedInstanceState?.getBoolean(KEY_COLDCARD_EXPORT_FLOW) ?: false
 
         binding.container.setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
@@ -175,7 +176,7 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
                     WalletUpdateBottomSheet.show(
                         fragmentManager = supportFragmentManager,
                         walletName = viewModel.walletName()
-                    ).setListener(viewModel::handleEditCompleteEvent)
+                    )
                 },
                 onDismissRegisterWalletOnLedger = { viewModel.setRegisterWalletOnLedger(false) },
                 onDismissRegisterWalletOnBitBox = { viewModel.setRegisterWalletOnBitBox(false) },
@@ -187,6 +188,13 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
 
         observeEvent()
         sharedViewModel.init(args.walletId)
+
+        supportFragmentManager.setFragmentResultListener(WalletUpdateBottomSheet.REQUEST_KEY, this) { _, bundle ->
+            bundle.getString(WalletUpdateBottomSheet.EXTRA_WALLET_NAME)?.let(viewModel::handleEditCompleteEvent)
+        }
+        supportFragmentManager.setFragmentResultListener(ConfigureGapLimitBottomSheetFragment.REQUEST_KEY, this) { _, bundle ->
+            viewModel.updateGapLimit(bundle.getInt(ConfigureGapLimitBottomSheetFragment.EXTRA_GAP_LIMIT))
+        }
 
         supportFragmentManager.setFragmentResultListener(
             WalletComposeBottomSheet.TAG,
@@ -425,14 +433,10 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
     }
 
     private fun showConfigureGapLimitDialog() {
-        val bottomSheet = ConfigureGapLimitBottomSheetFragment.show(
+        ConfigureGapLimitBottomSheetFragment.show(
             gapLimit = viewModel.walletGapLimit(),
             fragmentManager = supportFragmentManager
         )
-
-        bottomSheet.listener = {
-            viewModel.updateGapLimit(it)
-        }
     }
 
     private fun showForceRefreshWalletDialog() {
@@ -1025,7 +1029,13 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
         openDynamicQRScreen(args.walletId, ExportWalletQRCodeType.DESCRIPTOR_QR)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_COLDCARD_EXPORT_FLOW, isColdCardExportFlow)
+        super.onSaveInstanceState(outState)
+    }
+
     companion object {
+        private const val KEY_COLDCARD_EXPORT_FLOW = "KEY_COLDCARD_EXPORT_FLOW"
         private const val IMPORT_NUNCHUK_REQ = 2
         private const val IMPORT_BIP329_REQ = 3
         private const val CONFIRMATION_TEXT = "DELETE"

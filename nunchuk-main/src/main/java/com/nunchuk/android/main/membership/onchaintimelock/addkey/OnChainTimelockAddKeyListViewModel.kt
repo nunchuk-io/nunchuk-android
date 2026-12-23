@@ -26,6 +26,7 @@ import com.nunchuk.android.model.inheritance.DraftKeySlotMissingException
 import com.nunchuk.android.model.inheritance.RecoveredKeyRequiredException
 import com.nunchuk.android.core.signer.OnChainInheritanceGuide
 import com.nunchuk.android.core.signer.OnChainInheritanceRoute
+import android.os.Parcelable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -105,6 +106,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
+import kotlinx.parcelize.Parcelize
 
 @HiltViewModel
 class OnChainTimelockAddKeyListViewModel @Inject constructor(
@@ -137,6 +139,27 @@ class OnChainTimelockAddKeyListViewModel @Inject constructor(
     private val draftKeySlotHolder: DraftKeySlotHolder,
     private val satochipAccountReader: SatochipAccountReader,
 ) : ViewModel() {
+
+    /** Tag of the key type being added; outlives the host recreating while the device flow is open. */
+    var selectedSignerTag: SignerTag?
+        get() = savedStateHandle.get<SignerTag>(KEY_SELECTED_SIGNER_TAG)
+        set(value) {
+            savedStateHandle[KEY_SELECTED_SIGNER_TAG] = value
+        }
+
+    /** The card whose key is being added; saved so it survives the host recreating and process death. */
+    var currentKeyData: AddKeyOnChainData?
+        get() = savedStateHandle.get<AddKeyOnChainData>(KEY_CURRENT_KEY_DATA)
+        set(value) {
+            savedStateHandle[KEY_CURRENT_KEY_DATA] = value
+        }
+
+    /** Draft-slot options of the card being added, see [currentKeyData]. */
+    var currentDraftOptions: DraftAddOptions?
+        get() = savedStateHandle.get<DraftAddOptions>(KEY_CURRENT_DRAFT_OPTIONS)
+        set(value) {
+            savedStateHandle[KEY_CURRENT_DRAFT_OPTIONS] = value
+        }
     private val _state = MutableStateFlow(AddKeyListState())
     val state = _state.asStateFlow()
     private val _event = MutableSharedFlow<AddKeyListEvent>()
@@ -1576,6 +1599,7 @@ val DraftInheritanceCard.fallbackNumber: Int
  * @property accountIndex the account the slot needs (not "how many accounts the card holds").
  * @property sameDevice set when the account must come off a device already in this setup.
  */
+@Parcelize
 data class DraftAddOptions(
     val accountIndex: Int,
     val sameDevice: SignerModel? = null,
@@ -1585,7 +1609,7 @@ data class DraftAddOptions(
     val fallbackNumber: Int = 0,
     val showInheritanceGuide: Boolean,
     val showDeviceSafety: Boolean,
-)
+) : Parcelable
 
 /**
  * Primary-inheritance and fallback cards hold one account of the device, so their key gets the
@@ -1769,3 +1793,7 @@ data class AddKeyListState(
             }
         }
 }
+
+private const val KEY_SELECTED_SIGNER_TAG = "OnChainTimelockAddKeyListViewModel.KEY_SELECTED_SIGNER_TAG"
+private const val KEY_CURRENT_KEY_DATA = "OnChainTimelockAddKeyListViewModel.KEY_CURRENT_KEY_DATA"
+private const val KEY_CURRENT_DRAFT_OPTIONS = "OnChainTimelockAddKeyListViewModel.KEY_CURRENT_DRAFT_OPTIONS"
