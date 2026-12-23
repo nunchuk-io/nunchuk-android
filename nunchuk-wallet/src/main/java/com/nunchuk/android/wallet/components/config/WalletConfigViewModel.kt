@@ -42,6 +42,7 @@ import com.nunchuk.android.core.util.orUnknownError
 import com.nunchuk.android.core.wallet.InvoiceInfo
 import com.nunchuk.android.manager.AssistedWalletManager
 import com.nunchuk.android.messages.usecase.message.LeaveRoomUseCase
+import com.nunchuk.android.model.Bip138Backup
 import com.nunchuk.android.model.RoomWallet
 import com.nunchuk.android.model.ScriptNode
 import com.nunchuk.android.model.SingleSigner
@@ -60,6 +61,7 @@ import com.nunchuk.android.type.WalletType
 import com.nunchuk.android.usecase.CreateShareFileUseCase
 import com.nunchuk.android.usecase.DeleteWalletUseCase
 import com.nunchuk.android.usecase.ExportTransactionsHistoryUseCase
+import com.nunchuk.android.usecase.ExportBip138WalletUseCase
 import com.nunchuk.android.usecase.ExportWalletUseCase
 import com.nunchuk.android.usecase.GetLiquidAssetIdsUseCase
 import com.nunchuk.android.usecase.GetScriptNodeFromMiniscriptTemplateUseCase
@@ -135,6 +137,7 @@ internal class WalletConfigViewModel @Inject constructor(
     private val getScriptNodeFromMiniscriptTemplateUseCase: GetScriptNodeFromMiniscriptTemplateUseCase,
     private val parseSignerStringUseCase: ParseSignerStringUseCase,
     private val getWalletDescriptorUseCase: GetWalletDescriptorUseCase,
+    private val exportBip138WalletUseCase: ExportBip138WalletUseCase,
     private val singleSignerMapper: SingleSignerMapper,
     private val getLiquidAssetIdsUseCase: GetLiquidAssetIdsUseCase,
     @ApplicationContext private val context: Context,
@@ -604,6 +607,20 @@ internal class WalletConfigViewModel @Inject constructor(
             } else {
                 _event.emit(WalletConfigEvent.WalletDetailsError(result.exceptionOrNull()?.message.orUnknownError()))
             }
+        }.onFailure { showError(it) }
+    }
+
+    fun setExportEncryptedDescriptor(isOpen: Boolean) =
+        _state.update { it.copy(isExportEncryptedDescriptor = isOpen) }
+
+    fun exportEncryptedDescriptor() = viewModelScope.launch {
+        setExportEncryptedDescriptor(false)
+        // The wallet name becomes a file name, so it must not contain path separators.
+        val fileName = walletName().replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { walletId }
+        createShareFileUseCase("$fileName.${Bip138Backup.FILE_EXTENSION}").onSuccess { filePath ->
+            exportBip138WalletUseCase(ExportBip138WalletUseCase.Param(walletId, filePath))
+                .onSuccess { _event.emit(WalletConfigEvent.ExportEncryptedDescriptorSuccess(it)) }
+                .onFailure { showError(it) }
         }.onFailure { showError(it) }
     }
 

@@ -58,6 +58,17 @@ object ActivityManager : Application.ActivityLifecycleCallbacks {
         }
     }
 
+    /**
+     * Finishes everything above the top-most [AddKeyHost] that is waiting for a key.
+     * Returns false, and finishes nothing, when no screen is waiting.
+     */
+    fun popUntilAwaitingKeyHost(): Boolean {
+        val index = activityStack.indexOfLast { it is AddKeyHost && it.isAwaitingKey && !it.isFinishing }
+        if (index < 0) return false
+        popToLevel(index + 1)
+        return true
+    }
+
     fun <T : Activity> hasActivity(clazz: Class<T>): Boolean {
         return activityStack.any { it.javaClass == clazz }
     }

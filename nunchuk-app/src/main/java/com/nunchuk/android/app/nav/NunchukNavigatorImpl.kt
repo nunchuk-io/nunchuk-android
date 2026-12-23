@@ -119,6 +119,8 @@ internal class NunchukNavigatorImpl @Inject constructor() : NunchukNavigator,
     }
 
     override fun returnToMainScreen(activity: Activity) {
+        // A screen below is waiting for the key that was just added, so go back to it instead.
+        if (ActivityManager.popUntilAwaitingKeyHost()) return
         activity.startActivity(
             Intent(activity, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)

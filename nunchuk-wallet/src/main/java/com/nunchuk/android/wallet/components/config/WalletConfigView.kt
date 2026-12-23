@@ -83,6 +83,8 @@ internal fun WalletConfigView(
     onDismissRegisterWalletOnLedger: () -> Unit = {},
     onDismissRegisterWalletOnBitBox: () -> Unit = {},
     onRegisterWalletSuccess: () -> Unit = {},
+    onDismissExportEncryptedDescriptor: () -> Unit = {},
+    onExportEncryptedDescriptor: () -> Unit = {},
 ) {
     val wallet = state.walletExtended.wallet
     val miniscriptDisplaySignerMap = buildWalletConfigMiniscriptDisplaySignerMap(
@@ -344,6 +346,13 @@ internal fun WalletConfigView(
                 walletId = wallet.id,
                 onDismiss = onDismissRegisterWalletOnBitBox,
                 onSuccess = onRegisterWalletSuccess,
+            )
+        }
+
+        if (state.isExportEncryptedDescriptor) {
+            ExportEncryptedDescriptorSheet(
+                onDismiss = onDismissExportEncryptedDescriptor,
+                onExport = onExportEncryptedDescriptor,
             )
         }
     }

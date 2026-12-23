@@ -180,6 +180,8 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
                 onDismissRegisterWalletOnLedger = { viewModel.setRegisterWalletOnLedger(false) },
                 onDismissRegisterWalletOnBitBox = { viewModel.setRegisterWalletOnBitBox(false) },
                 onRegisterWalletSuccess = ::showRegisterWalletSuccess,
+                onDismissExportEncryptedDescriptor = { viewModel.setExportEncryptedDescriptor(false) },
+                onExportEncryptedDescriptor = { viewModel.exportEncryptedDescriptor() },
             )
         }
 
@@ -243,6 +245,7 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
             SheetOptionType.TYPE_SAVE_WALLET_CONFIG -> showSaveWalletConfigurationOption()
             SheetOptionType.TYPE_EXPORT_BSMS -> viewModel.handleExportBSMS()
             SheetOptionType.TYPE_EXPORT_DESCRIPTOR -> viewModel.exportDescriptor()
+            SheetOptionType.TYPE_EXPORT_ENCRYPTED_DESCRIPTOR -> viewModel.setExportEncryptedDescriptor(true)
             SheetOptionType.TYPE_EXPORT_PORTAL -> navigator.openPortalScreen(
                 launcher = exportWalletToPortalLauncher,
                 activity = this,
@@ -522,6 +525,7 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
             is WalletConfigEvent.UploadWalletConfigEvent -> showSaveShareOption(false)
             is WalletConfigEvent.ExportTxCoinControlSuccess -> shareConfigurationFile(event.filePath)
             is WalletConfigEvent.ExportDescriptorSuccess -> showSaveShareOption(true)
+            is WalletConfigEvent.ExportEncryptedDescriptorSuccess -> shareConfigurationFile(event.filePath)
             WalletConfigEvent.ImportTxCoinControlSuccess -> NCToastMessage(this).showMessage(
                 message = getString(
                     R.string.nc_import_completed
@@ -873,6 +877,14 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
                 stringId = R.string.nc_descriptor
             )
         )
+        if (!isLiquid) {
+            options.add(
+                SheetOption(
+                    SheetOptionType.TYPE_EXPORT_ENCRYPTED_DESCRIPTOR,
+                    stringId = R.string.nc_encrypted_descriptor_bip138
+                )
+            )
+        }
 
         // Registering the wallet over BLE/USB, offered per device because each speaks its own
         // protocol — and only for a wallet that actually holds that device's key, since a device

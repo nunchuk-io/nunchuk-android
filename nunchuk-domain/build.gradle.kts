@@ -14,4 +14,8 @@ dependencies {
     api(libs.hilt.android)
 
     implementation(libs.bundles.network)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
 }

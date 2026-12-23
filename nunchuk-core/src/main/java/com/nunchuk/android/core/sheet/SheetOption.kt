@@ -195,4 +195,7 @@ object SheetOptionType {
 
     // Wallet config > More: list the coins on reused addresses
     const val TYPE_CHECK_REUSED_ADDRESSES = 113
+
+    // Wallet config > Export wallet configuration: encrypted descriptor (BIP-138)
+    const val TYPE_EXPORT_ENCRYPTED_DESCRIPTOR = 114
 }

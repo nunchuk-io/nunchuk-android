@@ -48,6 +48,9 @@ internal class RecoverWalletActionBottomSheet :
     private fun setupViews() {
         binding.btnUsingQrCode.setOnClickListener { onActionClicked(RecoverWalletOption.QrCode) }
         binding.btnUsingBSMSFile.setOnClickListener { onActionClicked(RecoverWalletOption.BSMSFile) }
+        binding.btnRecoverEncryptedDescriptor.setOnClickListener {
+            onActionClicked(RecoverWalletOption.EncryptedDescriptor)
+        }
         binding.btnRecoverFromColdcard.setOnClickListener { onActionClicked(RecoverWalletOption.ColdCard) }
         binding.btnRecoverHotWallet.setOnClickListener { onActionClicked(RecoverWalletOption.HotWallet) }
         binding.btnRecoverPortalWallet.setOnClickListener { onActionClicked(RecoverWalletOption.PortalWallet) }
@@ -72,6 +75,7 @@ internal class RecoverWalletActionBottomSheet :
 sealed class RecoverWalletOption {
     data object QrCode : RecoverWalletOption()
     data object BSMSFile : RecoverWalletOption()
+    data object EncryptedDescriptor : RecoverWalletOption()
     data object ColdCard : RecoverWalletOption()
     data object HotWallet : RecoverWalletOption()
     data object PortalWallet : RecoverWalletOption()

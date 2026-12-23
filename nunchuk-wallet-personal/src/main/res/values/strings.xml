@@ -71,5 +71,11 @@
     <string name="nc_wallet_select_unassisted_wallet_type">Select unassisted wallet type:</string>
     <string name="nc_wallet_remaining_assisted_wallets">(%1$d remaining)</string>
     <string name="nc_wallet_required_signs_of_total_type">%1$d/%2$d %3$s</string>
+    <string name="nc_txt_recover_using_encrypted_descriptor">Recover via encrypted descriptor (BIP-138)</string>
+    <string name="nc_encrypted_descriptor_opening">Opening your backup…</string>
+    <string name="nc_encrypted_descriptor_trying_key">Trying key %1$d of %2$d</string>
+    <string name="nc_encrypted_descriptor_cannot_open">Can’t open this backup</string>
+    <string name="nc_encrypted_descriptor_no_key">None of your keys can open it. Add one of this wallet’s keys, then try again.</string>
+    <string name="nc_encrypted_descriptor_invalid">This file isn’t a valid encrypted descriptor.</string>
 </resources>
 

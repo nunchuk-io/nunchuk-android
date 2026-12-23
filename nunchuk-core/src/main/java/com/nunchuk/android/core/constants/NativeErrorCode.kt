@@ -6,6 +6,10 @@ object NativeErrorCode {
     const val SIGNER_EXISTS = -2009
     const val GROUP_WALLET_JOINED = -7012
     const val INVALID_SIGNED_MESSAGE = -1017
+    const val INVALID_FORMAT = -1020
+
+    /** No key on this device can open the encrypted (BIP-138) backup. */
+    const val DECRYPT_FAIL = -1025
 
     /** The device firmware cannot do what was asked (e.g. a Satochip without Taproot support). */
     const val VERSION_NOT_SUPPORTED = -1023

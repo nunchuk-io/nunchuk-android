@@ -23,7 +23,7 @@ import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 
 enum class RecoverWalletType {
-    QR_CODE, FILE, COLDCARD, GROUP_WALLET
+    QR_CODE, FILE, COLDCARD, GROUP_WALLET, ENCRYPTED_DESCRIPTOR
 }
 
 @Parcelize

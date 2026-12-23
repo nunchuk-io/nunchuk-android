@@ -25,6 +25,7 @@ import androidx.activity.result.ActivityResultLauncher
 import com.nunchuk.android.core.data.model.ClaimInheritanceTxParam
 import com.nunchuk.android.core.data.model.QuickWalletParam
 import com.nunchuk.android.core.domain.membership.WalletsExistingKey
+import com.nunchuk.android.core.manager.ActivityManager
 import com.nunchuk.android.core.signer.KeyFlow
 import com.nunchuk.android.core.signer.RecoverWalletMode
 import com.nunchuk.android.model.PrimaryKey
@@ -69,6 +70,8 @@ interface SignerNavigatorDelegate : SignerNavigator {
         customMessage: String,
         existingKey: WalletsExistingKey?
     ) {
+        // A screen below is waiting for this key: go back to it instead of showing key info.
+        if (justAdded && ActivityManager.popUntilAwaitingKeyHost()) return
         SignerInfoActivity.start(
             activityContext = activityContext,
             isMasterSigner = isMasterSigner,

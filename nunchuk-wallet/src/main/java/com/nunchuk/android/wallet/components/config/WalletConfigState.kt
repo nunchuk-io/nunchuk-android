@@ -50,4 +50,6 @@ data class WalletConfigState(
     val isRegisterWalletOnLedger: Boolean = false,
     /** True while the "BitBox" export option's register-wallet sheet is open. */
     val isRegisterWalletOnBitBox: Boolean = false,
+    /** True while the "Encrypted descriptor (BIP-138)" export sheet is open. */
+    val isExportEncryptedDescriptor: Boolean = false,
 )

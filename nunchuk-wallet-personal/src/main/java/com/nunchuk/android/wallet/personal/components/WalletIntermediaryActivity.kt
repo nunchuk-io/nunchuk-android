@@ -25,8 +25,10 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +41,7 @@ import com.nunchuk.android.core.base.BaseComposeCameraActivity
 import com.nunchuk.android.core.data.model.QuickWalletParam
 import com.nunchuk.android.core.guestmode.SignInModeHolder
 import com.nunchuk.android.core.guestmode.isGuestMode
+import com.nunchuk.android.core.manager.AddKeyHost
 import com.nunchuk.android.core.portal.PortalDeviceArgs
 import com.nunchuk.android.core.portal.PortalDeviceFlow
 import com.nunchuk.android.core.signer.RecoverWalletMode
@@ -62,6 +65,8 @@ import com.nunchuk.android.share.ColdcardAction
 import com.nunchuk.android.utils.parcelable
 import com.nunchuk.android.utils.viewModelProviderFactoryOf
 import com.nunchuk.android.wallet.personal.R
+import com.nunchuk.android.wallet.personal.components.recover.Bip138RecoveryDialog
+import com.nunchuk.android.wallet.personal.components.recover.Bip138RecoveryState
 import com.nunchuk.android.wallet.personal.components.recover.RecoverWalletActionBottomSheet
 import com.nunchuk.android.wallet.personal.components.recover.RecoverWalletOption
 import com.nunchuk.android.wallet.personal.components.stablecoin.StablecoinWalletActivity
@@ -73,7 +78,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptionListener {
+class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptionListener,
+    AddKeyHost {
+
+    override val isAwaitingKey: Boolean
+        get() = viewModel.isAwaitingKeyForBip138Recovery
 
     @Inject
     lateinit var signInModeHolder: SignInModeHolder
@@ -107,7 +116,16 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
                 result.data?.data?.let { uri ->
-                    viewModel.extractFilePath(uri, isGroupWallet = false)
+                    viewModel.openRecoverFile(uri, requireEncrypted = false)
+                }
+            }
+        }
+
+    private val encryptedDescriptorFileLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                result.data?.data?.let { uri ->
+                    viewModel.openRecoverFile(uri, requireEncrypted = true)
                 }
             }
         }
@@ -145,6 +163,7 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
                     },
                     onRecoverWalletClicked = { openRecoverWalletScreen() },
                     onScanQRClicked = {
+                        viewModel.cancelBip138Recovery()
                         checkRunOutGroupWallet {
                             navigator.openScanQrCodeScreen(
                                 this,
@@ -154,9 +173,25 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
                         }
                     },
                     onJoinGroupWalletClicked = {
+                        viewModel.cancelBip138Recovery()
                         checkRunOutGroupWallet { showInputGroupWalletLinkDialog() }
                     },
                 )
+
+                Bip138RecoveryDialog(
+                    state = state.bip138Recovery,
+                    onCancel = viewModel::cancelBip138Recovery,
+                    onAddKey = {
+                        viewModel.onAddKeyForBip138Recovery()
+                        navigator.openSignerIntroScreen(activityContext = this)
+                    },
+                )
+
+                val recoveredWalletId =
+                    (state.bip138Recovery as? Bip138RecoveryState.Recovered)?.walletId
+                LaunchedEffect(recoveredWalletId) {
+                    if (recoveredWalletId != null) openNameRecoveredWallet(recoveredWalletId)
+                }
 
                 if (showUnassistedSheet) {
                     UnassistedWalletTypeSheet(
@@ -174,6 +209,7 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
     override fun onResume() {
         super.onResume()
         viewModel.getAssistedWalletConfig()
+        viewModel.retryBip138Recovery()
     }
 
     override fun onCameraPermissionGranted(fromUser: Boolean) {
@@ -221,13 +257,14 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
                 requestCameraPermissionOrExecuteAction()
             }
 
-            SheetOptionType.TYPE_RECOVER_GROUP_WALLET_BSMS -> launchFileChooser(isGroupWallet = true)
+            SheetOptionType.TYPE_RECOVER_GROUP_WALLET_BSMS -> launchFileChooser(groupWalletFileLauncher)
 
             else -> Unit
         }
     }
 
     private fun onWalletTypeSelected(walletType: WalletType) {
+        viewModel.cancelBip138Recovery()
         when (walletType) {
             WalletType.ASSISTED -> createAssistedWallet()
 
@@ -321,6 +358,16 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
         }
     }
 
+    private fun openNameRecoveredWallet(walletId: String) {
+        viewModel.onBip138RecoveryHandled()
+        navigator.openAddRecoverWalletScreen(
+            this,
+            RecoverWalletData(type = RecoverWalletType.ENCRYPTED_DESCRIPTOR, walletId = walletId),
+            quickWalletParam = quickWalletParam,
+        )
+        finish()
+    }
+
     private fun showNoSignerDialog() {
         if (isHideAddKeyDialog) return
         NCInfoDialog(this).init(
@@ -357,6 +404,7 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
     }
 
     private fun openRecoverWalletScreen() {
+        viewModel.cancelBip138Recovery()
         val sheet = RecoverWalletActionBottomSheet.show(supportFragmentManager)
         sheet.listener = { option ->
             when (option) {
@@ -365,7 +413,8 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
                     requestCameraPermissionOrExecuteAction()
                 }
 
-                RecoverWalletOption.BSMSFile -> launchFileChooser(isGroupWallet = false)
+                RecoverWalletOption.BSMSFile -> launchFileChooser(recoverWalletFileLauncher)
+                RecoverWalletOption.EncryptedDescriptor -> launchFileChooser(encryptedDescriptorFileLauncher)
                 RecoverWalletOption.ColdCard -> showOptionImportFromColdCard()
                 RecoverWalletOption.HotWallet -> navigator.openRecoverSeedScreen(
                     activityContext = this,
@@ -542,14 +591,10 @@ class WalletIntermediaryActivity : BaseComposeCameraActivity(), BottomSheetOptio
         ).show(supportFragmentManager, "BottomSheetOption")
     }
 
-    private fun launchFileChooser(isGroupWallet: Boolean) {
+    private fun launchFileChooser(launcher: ActivityResultLauncher<Intent>) {
         val intent = Intent().setType("*/*").setAction(Intent.ACTION_GET_CONTENT)
         val chooser = Intent.createChooser(intent, getString(R.string.nc_text_select_file))
-        if (isGroupWallet) {
-            groupWalletFileLauncher.launch(chooser)
-        } else {
-            recoverWalletFileLauncher.launch(chooser)
-        }
+        launcher.launch(chooser)
     }
 
     companion object {

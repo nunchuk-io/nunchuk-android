@@ -168,4 +168,9 @@
         <item quantity="other">Created %d transactions. Sign them to move your coins.</item>
     </plurals>
     <string name="nc_check_for_reused_addresses">Check for reused addresses</string>
+    <string name="nc_encrypted_descriptor">Encrypted descriptor</string>
+    <string name="nc_encrypted_descriptor_bip138">Encrypted descriptor (BIP-138)</string>
+    <string name="nc_encrypted_descriptor_what">We use your wallet’s keys to encrypt its descriptor (BIP-138).</string>
+    <string name="nc_encrypted_descriptor_who">To decrypt it later, you only need one of those keys. Even just its xpub is enough.</string>
+    <string name="nc_encrypted_descriptor_export">Export</string>
 </resources>
