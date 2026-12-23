@@ -228,7 +228,11 @@ class ClaimSatochipSigningTest {
             signSatochipPsbtUseCase = signPsbt,
             getMasterSignerUseCase = mockk(relaxed = true),
             sendSignerPassphraseUseCase = mockk(relaxed = true),
-            inheritanceClaimingClaimUseCase = mockk(relaxed = true),
+            inheritanceClaimingClaimUseCase = mockk {
+                // A relaxed Result holds a plain Object: reading it throws, and the uncaught
+                // exception fails whichever test runs next.
+                coEvery { this@mockk(any()) } returns Result.failure(IllegalStateException())
+            },
             createShareFileUseCase = mockk(relaxed = true),
             saveLocalFileUseCase = mockk(relaxed = true),
             exportRawPsbtToMk4UseCase = mockk(relaxed = true),

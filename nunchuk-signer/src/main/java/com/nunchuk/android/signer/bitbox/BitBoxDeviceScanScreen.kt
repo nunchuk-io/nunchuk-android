@@ -1,5 +1,6 @@
 package com.nunchuk.android.signer.bitbox
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,8 @@ fun NavGraphBuilder.bitBoxDeviceScan(
     @StringRes connectButtonText: Int = com.nunchuk.android.core.R.string.nc_ledger_connect,
 ) {
     composable<BitBoxDeviceScanRoute> {
+        // System back has to drop the connection too, or the picker stays blocked on it.
+        BackHandler(onBack = onBack)
         BitBoxDeviceScanScreen(
             onBack = onBack,
             isScanning = isScanning(),

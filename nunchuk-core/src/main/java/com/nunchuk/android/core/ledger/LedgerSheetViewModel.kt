@@ -183,6 +183,9 @@ class LedgerSheetViewModel @Inject constructor(
     private val _event = Channel<LedgerSheetEvent>(Channel.BUFFERED)
     val event = _event.receiveAsFlow()
 
+    /** Counts the sheets shown so far, so a result can be matched to the one that asked for it. */
+    private var attempt = 0
+
     /** Set while a health check is in flight; the signature arrives as a command result. */
     private var pendingHealthCheck: LedgerSheetAction.HealthCheck? = null
 
@@ -304,6 +307,7 @@ class LedgerSheetViewModel @Inject constructor(
     }
 
     private fun signTransaction(action: LedgerSheetAction.SignTransaction) = viewModelScope.launch {
+        val attempt = attempt
         runCatching {
             ledgerTransactionSigner.sign(
                 executor = executor,
@@ -312,9 +316,9 @@ class LedgerSheetViewModel @Inject constructor(
                 expectedXfp = action.masterFingerprint,
             )
         }.onSuccess {
-            _event.send(LedgerSheetEvent.SignTransactionSuccess)
+            deliver(attempt, LedgerSheetEvent.SignTransactionSuccess, isBusy = true)
         }.onFailure { e ->
-            emitSignFailure(e)
+            emitSignFailure(attempt, e)
         }
     }
 
@@ -339,12 +343,14 @@ class LedgerSheetViewModel @Inject constructor(
     }
 
     private fun signPsbt(sign: suspend () -> String) = viewModelScope.launch {
+        val attempt = attempt
         runCatching { sign() }
-            .onSuccess { signedPsbt -> _event.send(LedgerSheetEvent.SignPsbtSuccess(signedPsbt)) }
-            .onFailure { e -> emitSignFailure(e) }
+            .onSuccess { signedPsbt -> deliver(attempt, LedgerSheetEvent.SignPsbtSuccess(signedPsbt), isBusy = true) }
+            .onFailure { e -> emitSignFailure(attempt, e) }
     }
 
     private fun signMessage(action: LedgerSheetAction.SignMessage) = viewModelScope.launch {
+        val attempt = attempt
         runCatching {
             ledgerMessageSigner.sign(
                 executor = executor,
@@ -353,14 +359,14 @@ class LedgerSheetViewModel @Inject constructor(
                 message = action.message,
             )
         }.onSuccess { signature ->
-            _state.update { it.copy(isBusy = false) }
-            _event.send(LedgerSheetEvent.SignMessageSuccess(signature))
+            deliver(attempt, LedgerSheetEvent.SignMessageSuccess(signature))
         }.onFailure { e ->
-            emitSignFailure(e)
+            emitSignFailure(attempt, e)
         }
     }
 
     private fun verifyAddress(action: LedgerSheetAction.VerifyAddress) = viewModelScope.launch {
+        val attempt = attempt
         runCatching {
             ledgerAddressVerifier.verify(
                 executor = executor,
@@ -368,30 +374,28 @@ class LedgerSheetViewModel @Inject constructor(
                 address = action.address,
             )
         }.onSuccess { isMatch ->
-            _state.update { it.copy(isBusy = false) }
-            _event.send(LedgerSheetEvent.VerifyAddressResult(isMatch))
+            deliver(attempt, LedgerSheetEvent.VerifyAddressResult(isMatch))
         }.onFailure { e ->
-            emitSignFailure(e)
+            emitSignFailure(attempt, e)
         }
     }
 
     private fun registerWallet(action: LedgerSheetAction.RegisterWallet) = viewModelScope.launch {
+        val attempt = attempt
         runCatching {
             ledgerWalletRegistrar.registerWallet(executor = executor, walletId = action.walletId)
         }.onSuccess {
-            _state.update { it.copy(isBusy = false) }
-            _event.send(LedgerSheetEvent.RegisterWalletSuccess)
+            deliver(attempt, LedgerSheetEvent.RegisterWalletSuccess)
         }.onFailure { e ->
-            emitSignFailure(e)
+            emitSignFailure(attempt, e)
         }
     }
 
     /** Reports a failed command and leaves the sheet retryable (e.g. after connecting the right device). */
-    private suspend fun emitSignFailure(e: Throwable) {
-        _state.update { it.copy(isBusy = false) }
+    private suspend fun emitSignFailure(attempt: Int, e: Throwable) {
         when (e) {
-            is LedgerWrongDeviceException -> _event.send(LedgerSheetEvent.WrongDevice)
-            else -> _event.send(LedgerSheetEvent.Error(UiText.Dynamic(e.message.orUnknownError())))
+            is LedgerWrongDeviceException -> deliver(attempt, LedgerSheetEvent.WrongDevice)
+            else -> deliver(attempt, LedgerSheetEvent.Error(UiText.Dynamic(e.message.orUnknownError())))
         }
     }
 
@@ -403,6 +407,7 @@ class LedgerSheetViewModel @Inject constructor(
     private fun verifyHealthCheck(signature: String) {
         val action = pendingHealthCheck ?: return
         pendingHealthCheck = null
+        val attempt = attempt
         viewModelScope.launch {
             getRemoteSignerUseCase(
                 GetRemoteSignerUseCase.Data(
@@ -417,12 +422,12 @@ class LedgerSheetViewModel @Inject constructor(
                         signature = signature,
                     )
                 ).onSuccess { status ->
-                    emitHealthCheckResult(isSuccess = status == HealthStatus.SUCCESS)
+                    emitHealthCheckResult(attempt, isSuccess = status == HealthStatus.SUCCESS)
                 }.onFailure { e ->
-                    emitHealthCheckResult(isSuccess = false, errorMessage = e.message)
+                    emitHealthCheckResult(attempt, isSuccess = false, errorMessage = e.message)
                 }
             }.onFailure { e ->
-                emitHealthCheckResult(isSuccess = false, errorMessage = e.message)
+                emitHealthCheckResult(attempt, isSuccess = false, errorMessage = e.message)
             }
         }
     }
@@ -438,9 +443,20 @@ class LedgerSheetViewModel @Inject constructor(
         _state.update { it.copy(isBusy = false) }
     }
 
-    private suspend fun emitHealthCheckResult(isSuccess: Boolean, errorMessage: String? = null) {
-        _state.update { it.copy(isBusy = false) }
-        _event.send(LedgerSheetEvent.HealthCheckResult(isSuccess, errorMessage))
+    private suspend fun emitHealthCheckResult(
+        attempt: Int,
+        isSuccess: Boolean,
+        errorMessage: String? = null,
+    ) = deliver(attempt, LedgerSheetEvent.HealthCheckResult(isSuccess, errorMessage))
+
+    /**
+     * Reports the result of [attempt], unless its sheet is gone: the work itself still finishes
+     * (e.g. importing the signature), but the next sheet must not take the result for its own.
+     */
+    private suspend fun deliver(attempt: Int, event: LedgerSheetEvent, isBusy: Boolean = false) {
+        if (attempt != this.attempt) return
+        _state.update { it.copy(isBusy = isBusy) }
+        _event.send(event)
     }
 
     /**
@@ -449,7 +465,11 @@ class LedgerSheetViewModel @Inject constructor(
      * [onCleared] — otherwise a second attempt would resume a stale session.
      */
     fun closeSession() {
+        attempt++
         controller.close()
+        // End a command still waiting on the device, or the next sheet's transport error would be
+        // taken for its answer and never shown.
+        if (executor.isAwaiting) executor.deliverFailure(statusWord = 0, message = "")
         pendingHealthCheck = null
         _state.update { LedgerSheetUiState() }
         // A finished attempt's leftovers must not reach the next sheet.

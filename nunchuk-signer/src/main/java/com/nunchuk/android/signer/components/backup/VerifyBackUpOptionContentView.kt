@@ -3,12 +3,9 @@ package com.nunchuk.android.signer.components.backup
 import androidx.compose.foundation.layout.Arrangement
 import com.nunchuk.android.compose.NcScrollableColumn
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,11 +57,11 @@ fun VerifyBackUpOptionContent(
                 text = stringResource(R.string.nc_verify_back_up_desc),
                 style = NunchukTheme.typography.body,
             )
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
+            Column(
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(options) { item ->
+                options.forEach { item ->
                     TsVerifyBackUpOption(
                         modifier = Modifier.fillMaxWidth(),
                         isSelected = selectedOption == item,

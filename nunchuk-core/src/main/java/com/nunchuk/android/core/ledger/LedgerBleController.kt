@@ -377,7 +377,7 @@ class LedgerBleController(
             mainHandler.post {
                 val spec = LEDGER_BLE_SPECS.firstOrNull { gatt.getService(it.serviceUuid) != null }
                 if (spec != null && status == BluetoothGatt.GATT_SUCCESS) completeBleReady(gatt)
-                else listener.onError(context.withAppLocale().getString(R.string.nc_ledger_error_ble_notification_setup_failed))
+                else fail(context.withAppLocale().getString(R.string.nc_ledger_error_ble_notification_setup_failed))
             }
         }
 
@@ -412,6 +412,10 @@ class LedgerBleController(
                 // written, resume() answers "no command to resume after app switch"). Fail
                 // the command instead so the user can reconnect and retry.
                 conn.commandActive -> fail(context.withAppLocale().getString(R.string.nc_ledger_error_disconnected))
+                // Never became ready (device off, out of range): nothing else would tell the host
+                // that the connection it is waiting for is gone.
+                pendingReadyAction != null ->
+                    fail(context.withAppLocale().getString(R.string.nc_ledger_error_disconnected))
             }
         }
     }
@@ -937,6 +941,7 @@ class LedgerBleController(
     private fun fail(message: String) {
         Timber.tag(TAG).e("fail: $message (activeRequest=${connection?.activeRequest})")
         connection?.finishCommand()
+        pendingReadyAction = null
         listener.onError(message)
     }
     // endregion

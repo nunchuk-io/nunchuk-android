@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.nunchuk.android.compose.NcOutlineButton
 import com.nunchuk.android.compose.NcPrimaryDarkButton
 import com.nunchuk.android.compose.NcSpannedText
 import com.nunchuk.android.compose.NunchukTheme
@@ -34,6 +35,7 @@ fun NcConfirmationDialog(
     positiveButtonText: String = stringResource(id = R.string.nc_text_yes),
     negativeButtonText: String = stringResource(id = R.string.nc_text_no),
     isPositiveButtonWrapContent: Boolean = false,
+    isNegativeButtonOutlined: Boolean = false,
     onPositiveClick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -69,16 +71,27 @@ fun NcConfirmationDialog(
                     .fillMaxWidth()
                     .padding(top = 24.dp),
             ) {
-                TextButton(
-                    modifier = Modifier.weight(1f),
-                    onClick = onDismiss
-                ) {
-                    Text(
-                        text = negativeButtonText,
-                        style = NunchukTheme.typography.title,
-                        color = MaterialTheme.colorScheme.textPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
+                if (isNegativeButtonOutlined) {
+                    NcOutlineButton(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 16.dp),
+                        onClick = onDismiss
+                    ) {
+                        Text(text = negativeButtonText)
+                    }
+                } else {
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss
+                    ) {
+                        Text(
+                            text = negativeButtonText,
+                            style = NunchukTheme.typography.title,
+                            color = MaterialTheme.colorScheme.textPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 NcPrimaryDarkButton(
                     modifier = if (isPositiveButtonWrapContent) {

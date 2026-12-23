@@ -252,8 +252,15 @@ fun EditTimelockContent(
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
+    // The type and unit numericValue belongs to. Saved, so the effect running again after
+    // recreation doesn't take the restored choice for a change and reset what the user typed.
+    var numericValueKey by rememberSaveable { mutableStateOf("$timelockType|$timeUnit") }
+
     // Update numericValue when timeUnit or timelockType changes (but not for initial data)
     LaunchedEffect(timeUnit, timelockType) {
+        val key = "$timelockType|$timeUnit"
+        if (key == numericValueKey) return@LaunchedEffect
+        numericValueKey = key
         if (initialData == null ||
             (initialData.timelockType == MiniscriptTimelockType.ABSOLUTE &&
                     initialData.timeUnit == MiniscriptTimelockBased.TIME_LOCK)

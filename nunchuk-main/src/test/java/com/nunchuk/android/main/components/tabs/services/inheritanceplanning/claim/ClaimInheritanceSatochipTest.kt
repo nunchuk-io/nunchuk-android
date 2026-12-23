@@ -226,7 +226,11 @@ class ClaimInheritanceSatochipTest {
     ) = ClaimInheritanceViewModel(
         createSoftwareSignerUseCase = mockk(relaxed = true),
         getDefaultSignerFromMasterSignerUseCase = mockk(relaxed = true),
-        downloadWalletForClaimUseCase = mockk(relaxed = true),
+        downloadWalletForClaimUseCase = mockk {
+            // A relaxed Result holds a plain Object: reading it throws, and the uncaught
+            // exception fails whichever test runs next.
+            coEvery { this@mockk(any()) } returns Result.failure(IllegalStateException())
+        },
         getInheritanceClaimStateUseCase = mockk(relaxed = true),
         getMasterFingerprintUseCase = mockk(relaxed = true),
         deleteMasterSignerUseCase = mockk(relaxed = true),

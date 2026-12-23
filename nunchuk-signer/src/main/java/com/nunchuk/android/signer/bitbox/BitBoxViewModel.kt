@@ -274,7 +274,7 @@ class BitBoxViewModel @Inject constructor(
         }
 
         override fun onBluetoothDisabled() {
-            setScanning(false)
+            _state.update { it.copy(isScanning = false, isProcessing = false) }
             send(BitBoxScanEvent.RequestEnableBluetooth)
         }
     }

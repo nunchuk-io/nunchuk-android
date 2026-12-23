@@ -1,5 +1,6 @@
 package com.nunchuk.android.signer.ledger
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,8 @@ fun NavGraphBuilder.ledgerDeviceScan(
     @StringRes connectButtonText: Int = R.string.nc_ledger_connect,
 ) {
     composable<LedgerDeviceScanRoute> {
+        // System back has to drop the connection too, or the picker stays blocked on it.
+        BackHandler(onBack = onBack)
         LedgerDeviceScanScreen(
             onBack = onBack,
             isScanning = isScanning(),

@@ -55,6 +55,7 @@ internal fun Bip138RecoveryDialog(
             message = stringResource(R.string.nc_encrypted_descriptor_no_key),
             positiveButtonText = stringResource(R.string.nc_add_key),
             negativeButtonText = stringResource(R.string.nc_cancel),
+            isNegativeButtonOutlined = true,
             onPositiveClick = onAddKey,
             onDismiss = onCancel,
         )

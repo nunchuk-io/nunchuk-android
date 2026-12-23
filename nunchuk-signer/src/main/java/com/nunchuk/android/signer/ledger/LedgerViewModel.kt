@@ -217,7 +217,7 @@ class LedgerViewModel @Inject constructor(
         }
 
         override fun onBluetoothDisabled() {
-            setScanning(false)
+            _state.update { it.copy(isScanning = false, isConnecting = false) }
             send(LedgerScanEvent.RequestEnableBluetooth)
         }
     }
