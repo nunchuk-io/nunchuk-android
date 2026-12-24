@@ -1,7 +1,6 @@
 package com.nunchuk.android.usecase.addressreuse
 
 import com.nunchuk.android.domain.di.IoDispatcher
-import com.nunchuk.android.exception.NCNativeException
 import com.nunchuk.android.model.Amount
 import com.nunchuk.android.model.SigningPath
 import com.nunchuk.android.nativelib.NunchukNativeSdk
@@ -19,42 +18,16 @@ class EstimateConsolidateFeeForSigningPathsUseCase @Inject constructor(
 ) : UseCase<EstimateConsolidateFeeForSigningPathsUseCase.Params, List<Pair<SigningPath, Amount>>>(ioDispatcher) {
 
     /**
-     * The library lists the signing paths, but its fees include locked coins, so each path's fee is
-     * summed again over the app-side batches ([prepareConsolidateBatches]). A batch
-     * that can't pay its fee adds nothing; a path that fails for another reason (e.g. a timelock not
-     * reached yet) is left out, and when every path fails the first error is thrown.
+     * The library returns a fee of 0 for a path it can't build any transaction with (e.g. a timelock
+     * not reached yet). Such a path is left out, unless there is no other.
      */
     override suspend fun execute(parameters: Params): List<Pair<SigningPath, Amount>> {
         val paths = nativeSdk.estimateConsolidateFeeForSigningPaths(
             walletId = parameters.walletId,
             feeRate = parameters.feeRate,
             separateAddress = parameters.separateAddress,
-        ).map { it.first }
-        if (paths.isEmpty()) return emptyList()
-        val batches = nativeSdk.prepareConsolidateBatches(parameters.walletId, parameters.separateAddress)
-        var error: NCNativeException? = null
-        val fees = paths.mapNotNull { path ->
-            try {
-                val fee = batches.mapSkippingUnaffordable { batch ->
-                    nativeSdk.draftTransaction(
-                        walletId = parameters.walletId,
-                        outputs = mapOf(batch.address to batch.amount),
-                        inputs = batch.txInputs,
-                        feeRate = parameters.feeRate,
-                        subtractFeeFromAmount = true,
-                        replaceTxId = "",
-                        useScriptPath = true,
-                        signingPath = path,
-                    ).fee.value
-                }.sum()
-                path to Amount(fee)
-            } catch (e: NCNativeException) {
-                error = error ?: e
-                null
-            }
-        }
-        error?.let { if (fees.isEmpty()) throw it }
-        return fees
+        )
+        return paths.filter { (_, fee) -> fee.value > 0 }.ifEmpty { paths }
     }
 
     /** @param feeRate -1 lets the library pick the rate. */

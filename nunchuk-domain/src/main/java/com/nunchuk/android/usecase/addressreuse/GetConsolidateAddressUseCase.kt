@@ -10,7 +10,8 @@ import javax.inject.Inject
 /**
  * The address that a move to one destination ("Move to a new address", "Consolidate into 1 address")
  * sends the reused coins to: the wallet's first unused receive address, as in Consolidate coins and
- * on iOS and Desktop. Only Move to separate addresses uses fresh ones ([freshReceiveAddresses]).
+ * on iOS and Desktop. Only Move to separate addresses uses fresh ones, picked by the
+ * library ([CreateConsolidateTransactionsUseCase]).
  */
 class GetConsolidateAddressUseCase @Inject constructor(
     @IoDispatcher ioDispatcher: CoroutineDispatcher,
