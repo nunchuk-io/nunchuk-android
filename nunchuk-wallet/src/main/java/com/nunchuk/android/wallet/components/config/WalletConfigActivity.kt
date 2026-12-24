@@ -839,7 +839,7 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
                 options.add(
                     SheetOption(
                         SheetOptionType.TYPE_CHECK_REUSED_ADDRESSES,
-                        R.drawable.ic_warning_outline,
+                        R.drawable.ic_warning_outline_24,
                         R.string.nc_check_for_reused_addresses,
                     )
                 )
