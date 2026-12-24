@@ -1,3 +1,15 @@
+FIX in this build — Wallet config (2.9.8 branch)
+
+1. Encrypted descriptor (BIP-138) export: Wallet config → ⋯ → Export wallet configuration →
+   Encrypted descriptor (BIP-138) → Export now asks Save file / Share file, like BSMS and Descriptor.
+   - Save file: "<wallet name>.bip138" is in Downloads and can be used to recover the wallet.
+   - Share file: the share sheet opens with the same file.
+2. Open the COLDCARD export, dismiss it, then export BSMS / Descriptor / Encrypted descriptor:
+   Save and Share now give the format you picked, not the COLDCARD file.
+3. "Check for reused addresses" in the ⋯ menu has the same icon size as the other rows.
+
+────────────────────────────────────────
+
 NEW in this build — On-chain Primary Inheritance with fallbacks (hb-primary-inheritance merged into 2.9.6)
 
 Use a new draft wallet. TAPSIGNER can't be a primary-inheritance or fallback key.
