@@ -529,7 +529,7 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
             is WalletConfigEvent.UploadWalletConfigEvent -> showSaveShareOption(false)
             is WalletConfigEvent.ExportTxCoinControlSuccess -> shareConfigurationFile(event.filePath)
             is WalletConfigEvent.ExportDescriptorSuccess -> showSaveShareOption(true)
-            is WalletConfigEvent.ExportEncryptedDescriptorSuccess -> shareConfigurationFile(event.filePath)
+            is WalletConfigEvent.ExportEncryptedDescriptorSuccess -> showSaveShareOption(false)
             WalletConfigEvent.ImportTxCoinControlSuccess -> NCToastMessage(this).showMessage(
                 message = getString(
                     R.string.nc_import_completed
@@ -709,6 +709,8 @@ class WalletConfigActivity : BaseWalletConfigActivity<ActivityWalletConfigBindin
     }
 
     private fun showMoreOptions() {
+        // A dismissed COLDCARD export must not hijack the Save/Share of the next export.
+        isColdCardExportFlow = false
         var options = mutableListOf<SheetOption>()
         if (viewModel.getRole().isFacilitatorAdmin) {
             options.add(

@@ -619,7 +619,10 @@ internal class WalletConfigViewModel @Inject constructor(
         val fileName = walletName().replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { walletId }
         createShareFileUseCase("$fileName.${Bip138Backup.FILE_EXTENSION}").onSuccess { filePath ->
             exportBip138WalletUseCase(ExportBip138WalletUseCase.Param(walletId, filePath))
-                .onSuccess { _event.emit(WalletConfigEvent.ExportEncryptedDescriptorSuccess(it)) }
+                .onSuccess {
+                    filePathInteracting = it
+                    _event.emit(WalletConfigEvent.ExportEncryptedDescriptorSuccess(it))
+                }
                 .onFailure { showError(it) }
         }.onFailure { showError(it) }
     }
