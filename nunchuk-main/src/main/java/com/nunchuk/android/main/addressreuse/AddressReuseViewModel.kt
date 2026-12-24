@@ -448,7 +448,7 @@ class AddressReuseViewModel @Inject constructor(
             savedStateHandle[KEY_SEPARATE_PARAMS] = value
         }
 
-    /** Moves every movable coin on reused addresses to one fresh receive address of this wallet. */
+    /** Moves every movable coin on reused addresses to this wallet's first unused receive address. */
     private fun consolidate() {
         if (consolidateJob?.isActive == true) return
         val movable = _state.value.addresses.withMovableCoins()
@@ -458,15 +458,15 @@ class AddressReuseViewModel @Inject constructor(
         consolidateJob = viewModelScope.launch {
             _event.emit(AddressReuseEvent.Loading(true))
             val address = getConsolidateAddressUseCase(walletId)
-            val freshAddress = address.getOrNull()
-            if (freshAddress.isNullOrEmpty()) {
+            val destination = address.getOrNull()
+            if (destination.isNullOrEmpty()) {
                 _event.emit(AddressReuseEvent.Loading(false))
                 _event.emit(AddressReuseEvent.Error(address.exceptionOrNull()?.message.orUnknownError()))
                 return@launch
             }
             val isMiniscript = getWalletDetail2UseCase(walletId).getOrNull()?.miniscript.isNullOrEmpty().not()
             val params = ConsolidateParams(
-                address = freshAddress,
+                address = destination,
                 inputs = inputs,
                 isMiniscript = isMiniscript,
                 spentFromAddresses = spentFromAddresses,

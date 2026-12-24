@@ -20,6 +20,7 @@ import com.nunchuk.android.usecase.addressreuse.EstimateConsolidateFeeForSigning
 import com.nunchuk.android.usecase.addressreuse.GetConsolidateAddressUseCase
 import com.nunchuk.android.usecase.addressreuse.SeparateTransactionsSummary
 import com.nunchuk.android.usecase.addressreuse.toSeparateTransactionsSummary
+import com.nunchuk.android.usecase.wallet.GetUnusedWalletAddressUseCase
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,6 +42,8 @@ class SeparateAddressesUseCasesTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val create = CreateConsolidateTransactionsUseCase(dispatcher, nativeSdk, repository)
     private val draft = DraftConsolidateTransactionsUseCase(dispatcher, nativeSdk)
+    private val getConsolidateAddress =
+        GetConsolidateAddressUseCase(dispatcher, nativeSdk, GetUnusedWalletAddressUseCase(nativeSdk, dispatcher))
 
     private val transactions = listOf(
         Transaction(txId = "tx1", psbt = "psbt1", outputs = listOf(TxOutput("addr1", Amount(748_500))), fee = Amount(1_500)),
@@ -490,18 +493,22 @@ class SeparateAddressesUseCasesTest {
     }
 
     @Test
-    fun `consolidate's address follows the same rule and derives nothing into the wallet`() = runTest {
+    fun `consolidate goes to the first unused address, not a fresh one`() = runTest {
         stubCreate()
-        every { nativeSdk.getTransactionHistory(WALLET_ID, any(), 0) } returns listOf(
-            Transaction(txId = "earlier-move", outputs = listOf(TxOutput("fresh1", Amount(1_000))), status = TransactionStatus.PENDING_CONFIRMATION),
-        )
-        every { nativeSdk.getReusedAddresses(WALLET_ID, true) } returns reused + ReusedAddress("fresh2", emptyList(), hasSpent = true)
-        val getConsolidateAddress = GetConsolidateAddressUseCase(dispatcher, nativeSdk)
+        every { nativeSdk.getAddresses(WALLET_ID, false, false) } returns listOf("unused1", "unused2")
 
-        assertEquals("fresh3", getConsolidateAddress(WALLET_ID).getOrThrow())
-        assertEquals("fresh3", getConsolidateAddress(WALLET_ID).getOrThrow())
+        assertEquals("unused1", getConsolidateAddress(WALLET_ID).getOrThrow())
         verify(exactly = 0) { nativeSdk.newAddress(any(), any()) }
-        verify(exactly = 0) { nativeSdk.getAddressByIndex(any(), less(5), any()) }
+        verify(exactly = 0) { nativeSdk.getAddressByIndex(any(), any(), any()) }
+    }
+
+    @Test
+    fun `consolidate generates an address when the wallet has no unused one`() = runTest {
+        stubCreate()
+        every { nativeSdk.getAddresses(WALLET_ID, false, false) } returns emptyList()
+        every { nativeSdk.newAddress(WALLET_ID, false) } returns "generated"
+
+        assertEquals("generated", getConsolidateAddress(WALLET_ID).getOrThrow())
     }
 
     @Test
@@ -509,7 +516,7 @@ class SeparateAddressesUseCasesTest {
         stubCreate()
         every { nativeSdk.getWallet(WALLET_ID) } returns Wallet(id = WALLET_ID, escrow = true)
 
-        val error = GetConsolidateAddressUseCase(dispatcher, nativeSdk)(WALLET_ID).exceptionOrNull()
+        val error = getConsolidateAddress(WALLET_ID).exceptionOrNull()
 
         assertEquals("Escrow wallet has a single address", error?.message)
     }
